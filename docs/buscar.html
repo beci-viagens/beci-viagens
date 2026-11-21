@@ -1,21 +1,14 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Beci Viagens · Buscar</title>
-<style>
-:root{--bg:#f5f6f8;--card:#fff;--tx:#1a1d23;--mut:#667;--ac:#0a7d4f;--bd:#e2e4e8}
-@media(prefers-color-scheme:dark){:root{--bg:#111418;--card:#1b1f25;--tx:#e8eaed;--mut:#9aa;--ac:#3ecf8e;--bd:#2a2f37}}
-body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
-main{max-width:800px;margin:auto;padding:16px}small{color:var(--mut)}a{color:var(--ac)}
-nav a{margin-right:14px;font-weight:600;text-decoration:none}nav a.on{border-bottom:2px solid var(--ac)}
-.b{display:flex;gap:8px;margin:12px 0}textarea{flex:1;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;min-height:60px}
-button{padding:10px 14px;border-radius:10px;border:0;background:var(--ac);color:#fff;font-weight:700;cursor:pointer}
-button.mic{font-size:22px;background:var(--card);border:1px solid var(--bd)}button.mic.rec{background:#d33}
-.e{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;margin:8px 0}
-.v{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:8px 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.v:first-of-type{border-color:var(--ac)}.h{font-size:20px;font-weight:700}.r{color:var(--ac);font-size:20px;font-weight:700;text-align:right}
-</style></head><body><main>
-<nav><a href="index.html">Ofertas</a><a class="on" href="buscar.html">Buscar</a></nav>
-<h2>🎙️ Fale ou escreva o que precisa</h2>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet"><link rel="stylesheet" href="estilo.css"><style>
+main{max-width:800px}h2{margin:.2em 0;font-size:20px}h2 em{font-family:"Playfair Display",Georgia,serif}
+.b{display:flex;gap:8px;margin:12px 0}textarea{flex:1;min-height:64px}
+button.mic{font-size:22px;background:var(--card);border:1px solid var(--bd)}button.mic.rec{background:var(--verm)}
+.e{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;margin:8px 0}
+.v{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:8px 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.v:first-of-type{border:2px solid var(--verm)}.h{font-size:20px;font-weight:700}.r small{font-size:13px;font-weight:400}.r{color:var(--verm);font-size:20px;font-weight:700;text-align:right}
+</style></head><body><header><div class="topo"><img src="logo.png" alt="Beci Viagens"><h1>Passagens em <em>milhas</em></h1></div><nav><a href="index.html">Ofertas</a><a href="buscar.html" class=on>Buscar</a></nav></header><main><h2>🎙️ Fale ou escreva <em>o que precisa</em></h2>
 <small>Ex.: "Tabitha, São Paulo para Belém dia 15 de dezembro de manhã" · "Rio para Lisboa 20/01 depois das 14h, 2 pessoas, direto"</small>
 <div class="b"><textarea id="q"></textarea><div style="display:grid;gap:6px"><button class="mic" id="mic" title="Falar">🎤</button><button id="go">Buscar</button></div></div>
 <div id="e"></div><div id="res"></div></main>
