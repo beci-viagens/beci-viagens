@@ -1,8 +1,8 @@
 /* Beci Viagens — painel de milhas. Visual escuro único (vinho-noite), deliberado.
    Layout: barra de vidro fixa · hero com globo de rotas · letreiro · grade de cartões de embarque */
 :root{
-  --bg:#0c0406;--bg2:#16070a;--vidro:rgba(251,243,234,.045);--vidro2:rgba(251,243,234,.08);
-  --linha:rgba(251,243,234,.10);--creme:#fbf3ea;--mut:#b8999a;--fraco:#7d6466;
+  --bg:#3a1117;--bg2:#4a161e;--vidro:rgba(251,243,234,.07);--vidro2:rgba(251,243,234,.12);
+  --linha:rgba(251,243,234,.16);--creme:#fdf7f1;--mut:#e3c9c5;--fraco:#bf9d9a;
   --verm:#ff3b4a;--verm2:#ff7a59;--vinho:#5a1418;--vinho3:#8b1e2a;--ok:#4ade80;
   --f-disp:"Space Grotesk",system-ui,sans-serif;--f-txt:Inter,system-ui,sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,monospace;--f-serif:"Playfair Display",Georgia,serif;
@@ -10,8 +10,9 @@
 }
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.5 var(--f-txt);color:var(--creme);background:var(--bg);
-  background-image:radial-gradient(900px 500px at 15% -10%,rgba(139,30,42,.55),transparent 60%),
-  radial-gradient(700px 500px at 100% 10%,rgba(255,59,74,.12),transparent 60%);background-attachment:fixed;min-height:100vh}
+  background-image:radial-gradient(1000px 600px at 15% -10%,rgba(160,40,52,.75),transparent 65%),
+  radial-gradient(800px 600px at 100% 10%,rgba(255,90,80,.22),transparent 60%),
+  linear-gradient(180deg,#5a1a22 0,var(--bg) 700px);background-attachment:fixed;min-height:100vh}
 body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
   background-image:linear-gradient(var(--linha) 1px,transparent 1px),linear-gradient(90deg,var(--linha) 1px,transparent 1px);
   background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at 50% 0,#000 10%,transparent 70%);mask-image:radial-gradient(ellipse at 50% 0,#000 10%,transparent 70%);opacity:.35}
@@ -22,7 +23,7 @@ a{color:var(--verm2)}small{color:var(--mut)}
 
 /* Barra superior */
 .bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);
-  background:rgba(12,4,6,.6);border-bottom:1px solid var(--linha)}
+  background:rgba(70,20,28,.7);border-bottom:1px solid var(--linha)}
 .bar .w{display:flex;align-items:center;gap:12px 16px;padding-block:10px;flex-wrap:wrap}
 .bar img{height:34px;display:block}
 nav{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--vidro);border:1px solid var(--linha);margin-left:auto}
