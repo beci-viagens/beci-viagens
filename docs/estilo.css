@@ -159,7 +159,7 @@ dialog::backdrop{background:rgba(8,2,3,.7);backdrop-filter:blur(6px)}
 .resumo{display:grid;gap:2px;padding:14px;border-radius:14px;background:linear-gradient(90deg,rgba(255,59,74,.12),var(--vidro));border:1px solid rgba(255,59,74,.3)}
 .resumo b{font:700 26px var(--f-mono)}.resumo span{font-weight:600}
 .msg{white-space:pre-wrap;font:13px/1.5 var(--f-mono);background:var(--bg);border:1px solid var(--linha);border-radius:12px;padding:12px;margin:0;max-height:260px;overflow:auto}
-.btn.wa{justify-content:center;background:linear-gradient(135deg,#1fae5b,#25d366);box-shadow:0 8px 30px -8px rgba(37,211,102,.6)}
+.btn.wa{color:var(--creme);justify-content:center;background:linear-gradient(135deg,#1fae5b,#25d366);box-shadow:0 8px 30px -8px rgba(37,211,102,.6)}
 .peds{display:grid;gap:10px;padding-bottom:40px}
 .ped{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:var(--vidro);border:1px solid var(--linha)}
 .ped b{font:700 18px var(--f-mono);display:block}
