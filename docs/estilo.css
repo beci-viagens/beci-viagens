@@ -1,19 +1,36 @@
 /* Identidade Beci Viagens: vinho, creme e vermelho */
-:root{--vinho:#5a1418;--vinho2:#3a0e12;--creme:#fbf3ea;--verm:#b3121b;--bg:#f7f1ec;--card:#fff;--tx:#2a1215;--mut:#7a5f62;--bd:#ead9d3}
-@media(prefers-color-scheme:dark){:root{--bg:#1c0b0d;--card:#2a1316;--tx:#fbf3ea;--mut:#c9a9a6;--bd:#4a2226;--verm:#e0434b}}
+:root{--vinho:#5a1418;--vinho2:#3a0e12;--vinho3:#7a1e24;--creme:#fbf3ea;--creme-borda:rgba(251,243,234,.35);--verm:#b3121b;--bg:#f7f1ec;--card:#fff;--tx:#2a1215;--mut:#7a5f62;--bd:#ead9d3;--branco:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c0b0d;--card:#2a1316;--tx:#fbf3ea;--mut:#c9a9a6;--bd:#4a2226;--verm:#e0434b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c0b0d;--card:#2a1316;--tx:#fbf3ea;--mut:#c9a9a6;--bd:#4a2226;--verm:#e0434b;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;font:15px Poppins,system-ui,sans-serif;background:var(--bg);color:var(--tx)}
-header{background:radial-gradient(circle at 20% 0,#7a1e24,var(--vinho) 45%,var(--vinho2));color:var(--creme);padding:16px 16px 22px}
-.topo{max-width:1000px;margin:auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{background:radial-gradient(circle at 20% 0,var(--vinho3),var(--vinho) 45%,var(--vinho2));color:var(--creme);padding-block:16px 22px;margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 16px)}
+.w{max-width:1000px;margin:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.topo{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .topo img{height:56px}
-.topo h1{margin:0;font-weight:700;font-size:22px;line-height:1.1}
-.topo h1 em{font-family:"Playfair Display",Georgia,serif;font-weight:700}
-nav{max-width:1000px;margin:14px auto 0;display:flex;gap:8px}
-nav a{color:var(--creme);text-decoration:none;font-weight:600;padding:7px 16px;border-radius:999px;border:1px solid #fbf3ea55}
+.topo h1{margin:0;font-weight:700;font-size:22px;line-height:1.1;text-wrap:balance}
+.topo h1 em,h2 em{font-family:"Playfair Display",Georgia,serif;font-weight:700}
+nav{display:flex;gap:8px;margin-top:14px}
+nav a{color:var(--creme);text-decoration:none;font-weight:600;padding:7px 16px;border-radius:999px;border:1px solid var(--creme-borda)}
 nav a.on{background:var(--creme);color:var(--vinho)}
-main{max-width:1000px;margin:auto;padding:16px}
+main{padding-block:16px}
 small{color:var(--mut)}a{color:var(--verm)}
 select,input,textarea{padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit}
-button{padding:10px 16px;border-radius:999px;border:0;background:var(--verm);color:#fff;font-weight:700;cursor:pointer;font:inherit;font-weight:700}
-.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--bd);margin-top:4px}
+button{padding:10px 16px;border-radius:999px;border:0;background:var(--verm);color:var(--branco);cursor:pointer;font:inherit;font-weight:700}
+:focus-visible{outline:2px solid var(--verm);outline-offset:2px}
 .preco{color:var(--verm);font-weight:700;font-size:20px}
+/* Ofertas */
+.f{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px;align-items:center}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
+.c.p{border:2px solid var(--verm)}.r{font-weight:700;font-size:18px}.m{font-weight:700;font-size:17px;margin-top:6px}
+.t{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--bd);margin-top:6px}
+/* Buscar */
+#buscar{max-width:800px}h2{margin:.2em 0;font-size:20px}
+.b{display:flex;gap:8px;margin:12px 0}textarea{flex:1;min-width:0;min-height:64px}
+.bt{display:grid;gap:6px;align-content:start}
+button.mic{font-size:22px;background:var(--card);border:1px solid var(--bd)}button.mic.rec{background:var(--verm)}
+.e{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;margin:8px 0}
+.v{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:8px 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.v:first-of-type{border:2px solid var(--verm)}.h{font-size:20px;font-weight:700}
+.v .r{color:var(--verm);font-size:20px;text-align:right}.v .r small{font-size:13px;font-weight:400}

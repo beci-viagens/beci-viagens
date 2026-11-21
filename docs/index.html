@@ -1,28 +1,105 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!--artifact-start-->
 <title>Beci Viagens</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet"><link rel="stylesheet" href="estilo.css"><style>
-.f{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px;align-items:center}
-.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
-.c{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
-.c.p{border:2px solid var(--verm)}.r{font-weight:700;font-size:18px}.m{color:var(--tx);font-weight:700;font-size:17px;margin-top:6px}
-.t{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--bd);margin-top:6px}
-</style></head><body><header><div class="topo"><img src="logo.png" alt="Beci Viagens"><h1>Passagens em <em>milhas</em></h1></div><nav><a href="index.html" class=on>Ofertas</a><a href="buscar.html">Buscar</a></nav></header><main><small id="u"></small>
-<div class="f"><select id="o"><option value="">Todas origens</option></select>
-<select id="r"><option value="">Todas regiões</option></select>
-<select id="pg"><option value="">Todos programas</option></select>
-<input id="mx" type="number" placeholder="Máx. R$" step="100">
-<label><input id="pr" type="checkbox" checked> Só promoções</label></div>
-<div class="g" id="g"></div></main>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<!--artifact-head-end-->
+</head><body>
+<header><div class="w">
+  <div class="topo"><img src="logo.png" alt="Beci Viagens"><h1>Passagens em <em>milhas</em></h1></div>
+  <nav><a href="#ofertas" id="t-ofertas" class="on">Ofertas</a><a href="#buscar" id="t-buscar">Buscar</a></nav>
+</div></header>
+
+<main class="w" id="ofertas">
+  <small id="u"></small>
+  <div class="f">
+    <select id="o" aria-label="Origem"><option value="">Todas origens</option></select>
+    <select id="r" aria-label="Região"><option value="">Todas regiões</option></select>
+    <select id="pg" aria-label="Programa"><option value="">Todos programas</option></select>
+    <input id="mx" type="number" placeholder="Máx. R$" step="100" aria-label="Valor máximo em reais">
+    <label><input id="pr" type="checkbox" checked> Só promoções</label>
+  </div>
+  <div class="g" id="g"></div>
+</main>
+
+<main class="w" id="buscar" hidden>
+  <h2>🎙️ Fale ou escreva <em>o que precisa</em></h2>
+  <small>Ex.: "Tabitha, São Paulo para Belém dia 15 de dezembro de manhã" · "Rio para Lisboa 20/01 depois das 14h, 2 pessoas, direto"</small>
+  <div class="b"><textarea id="q" aria-label="O que você precisa"></textarea>
+    <div class="bt"><button class="mic" id="mic" title="Falar">🎤</button><button id="go">Buscar</button></div></div>
+  <div id="e"></div><div id="res"></div>
+</main>
+
+<script src="parser.js"></script>
 <script>
-let D=[];const $=i=>document.getElementById(i);
-const fill=(id,k)=>[...new Set(D.map(o=>o[k]))].sort().forEach(v=>$(id).add(new Option(v,v)));
-function show(){const o=$('o').value,r=$('r').value,p=$('pg').value,m=+$('mx').value||1e9,pr=$('pr').checked;
-$('g').innerHTML=D.filter(x=>(!o||x.origem==o)&&(!r||x.regiao_pt==r)&&(!p||x.programa==p)&&x.reais<=m&&(!pr||x.promo)).slice(0,300).map(x=>
-`<div class="c ${x.promo?'p':''}"><div class="r">${x.origem} → ${x.destino}</div><small>${x.regiao_pt} · ${x.data}</small>
-<div class="m">${x.milhas.toLocaleString('pt-BR')} milhas</div><small>+ ${Math.round(x.taxas)} ${x.moeda_taxas} de taxas · <span class=preco>≈ R$ ${x.reais.toLocaleString('pt-BR')}</span></small><br>
-<span class="t">${x.programa}</span> <span class="t">${x.direto?'direto':'conexão'}</span> <span class="t">${x.assentos} assento(s)</span></div>`).join('')||'<p>Nenhuma oferta.</p>'}
-fetch('ofertas.json?'+Date.now()).then(r=>r.json()).then(j=>{D=j.ofertas;$('u').textContent='Atualizado: '+new Date(j.atualizado).toLocaleString('pt-BR');
-fill('o','origem');fill('r','regiao_pt');fill('pg','programa');show()});
-['o','r','pg','mx','pr'].forEach(i=>$(i).oninput=show);
-</script></body></html>
+// >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
+const WORKER = "";
+const $ = i => document.getElementById(i);
+let D = [], cfg = { milheiro: {}, cotacao: { BRL: 1, USD: 5.6, EUR: 6.1 } };
+
+// Abas
+function aba() {
+  const b = location.hash === "#buscar";
+  $("ofertas").hidden = b; $("buscar").hidden = !b;
+  $("t-ofertas").classList.toggle("on", !b); $("t-buscar").classList.toggle("on", b);
+}
+addEventListener("hashchange", aba); aba();
+
+// Ofertas
+const fill = (id, k) => [...new Set(D.map(o => o[k]))].sort().forEach(v => $(id).add(new Option(v, v)));
+function show() {
+  const o = $("o").value, r = $("r").value, p = $("pg").value, m = +$("mx").value || 1e9, pr = $("pr").checked;
+  $("g").innerHTML = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && (!p || x.programa == p) && x.reais <= m && (!pr || x.promo)).slice(0, 300).map(x =>
+    `<div class="c ${x.promo ? "p" : ""}"><div class="r">${x.origem} → ${x.destino}</div><small>${x.regiao_pt} · ${x.data}</small>
+    <div class="m">${x.milhas.toLocaleString("pt-BR")} milhas</div><small>+ ${Math.round(x.taxas)} ${x.moeda_taxas} de taxas · <span class="preco">≈ R$ ${x.reais.toLocaleString("pt-BR")}</span></small><br>
+    <span class="t">${x.programa}</span> <span class="t">${x.direto ? "direto" : "conexão"}</span> <span class="t">${x.assentos} assento(s)</span></div>`).join("") || "<p>Nenhuma oferta com esses filtros.</p>";
+}
+fetch("ofertas.json?" + Date.now()).then(r => r.json()).then(j => {
+  D = j.ofertas; if (j.milheiro) cfg = j;
+  $("u").textContent = "Atualizado: " + new Date(j.atualizado).toLocaleString("pt-BR") + (j.demo ? " · dados de demonstração" : "");
+  fill("o", "origem"); fill("r", "regiao_pt"); fill("pg", "programa"); show();
+}).catch(() => $("g").innerHTML = "<p>Não foi possível carregar as ofertas.</p>");
+["o", "r", "pg", "mx", "pr"].forEach(i => $(i).oninput = show);
+
+// Buscar
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) {
+  const sr = new SR(); sr.lang = "pt-BR";
+  sr.onresult = e => { $("q").value = e.results[0][0].transcript; buscar(); };
+  sr.onend = () => $("mic").classList.remove("rec");
+  sr.onerror = () => { $("mic").hidden = true; $("e").innerHTML = '<div class="e">Microfone indisponível aqui. Use o microfone do teclado do celular.</div>'; };
+  $("mic").onclick = () => { $("mic").classList.add("rec"); try { sr.start(); } catch { sr.onerror(); } };
+} else $("mic").hidden = true;
+
+const hora = s => s ? s.slice(11, 16) : "--:--";
+const brl = n => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+async function buscar() {
+  const p = entender($("q").value);
+  const falta = [!p.origem && "origem", !p.destino && "destino", !p.data && "data"].filter(Boolean);
+  $("e").innerHTML = `<div class="e">${p.nome ? "👤 <b>" + p.nome + "</b> · " : ""}🛫 ${p.origem || "?"} → ${p.destino || "?"} · 📅 ${p.data ? p.data.split("-").reverse().join("/") : "?"}
+    ${p.horario ? `· 🕐 ${p.horario[0]}h–${p.horario[1]}h` : ""} · ${p.passageiros} pessoa(s)${p.direto ? " · direto" : ""} · ${p.cabine}</div>`;
+  if (falta.length) return $("res").innerHTML = `<p>Não entendi: ${falta.join(", ")}. Tente de novo.</p>`;
+  const gf = `https://www.google.com/travel/flights?q=${encodeURIComponent(`voos de ${p.origem.split(",")[0]} para ${p.destino.split(",")[0]} em ${p.data} só ida`)}`;
+  if (!WORKER) return $("res").innerHTML = `<p>A busca em milhas ainda não está ligada neste site. <a href="${gf}" target="_blank" rel="noopener">Ver preço em dinheiro no Google Voos ↗</a></p>`;
+  $("res").innerHTML = "<p>Buscando…</p>";
+  try {
+    const u = `${WORKER}?origem=${p.origem}&destino=${p.destino}&data=${p.data}&cabine=${p.cabine}&direto=${p.direto ? 1 : 0}`;
+    const j = await (await fetch(u)).json();
+    if (j.erro) throw new Error(j.erro);
+    let v = j.voos.filter(x => x.assentos == 0 || x.assentos >= p.passageiros);
+    if (p.horario) v = v.filter(x => { const h = +hora(x.sai).slice(0, 2); return h >= p.horario[0] && h < p.horario[1]; });
+    v.forEach(x => x.reais = Math.round(x.milhas / 1000 * (cfg.milheiro[x.programa] ?? 30) + x.taxas * (cfg.cotacao[x.moeda] ?? 1)));
+    v.sort((a, b) => a.reais - b.reais);
+    $("res").innerHTML = (v.length ? `<small>${v.length} voo(s), do mais barato ao mais caro (total para ${p.passageiros} pessoa(s)):</small>` + v.slice(0, 50).map(x => `<div class="v">
+      <div><div class="h">${hora(x.sai)} → ${hora(x.chega)}</div><small>${x.origem} → ${x.destino} · ✈️ ${x.voos} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + Math.floor(x.duracao / 60) + "h" + String(x.duracao % 60).padStart(2, "0") : ""}</small></div>
+      <div class="r">${brl(x.reais * p.passageiros)}<br><small>${x.milhas.toLocaleString("pt-BR")} milhas ${x.programa} + ${Math.round(x.taxas)} ${x.moeda}</small></div></div>`).join("")
+      : "<p>Nenhum voo em milhas com esses filtros.</p>") + `<p><a href="${gf}" target="_blank" rel="noopener">Comparar com o preço em dinheiro no Google Voos ↗</a></p>`;
+  } catch (e) { $("res").innerHTML = `<p>Erro: ${e.message}</p>`; }
+}
+$("go").onclick = buscar;
+$("q").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); buscar(); } };
+</script>
+</body></html>

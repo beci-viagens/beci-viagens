@@ -21,4 +21,4 @@ Ele mostra cada voo com número, horário, milhas, programa e valor em R$ (calcu
 Para ligar (grátis, uns 5 minutos):
 1. Crie uma conta em cloudflare.com, vá em *Workers → Create*, cole o conteúdo de `worker/worker.js` e clique em *Deploy*.
 2. Em *Settings → Variables*, adicione o secret `SEATS_AERO_KEY`.
-3. Copie o endereço do worker (algo como `https://xxx.workers.dev`) e cole em `const WORKER = ""` no arquivo `docs/buscar.html`.
+3. Copie o endereço do worker (algo como `https://xxx.workers.dev`) e cole em `const WORKER = ""` no arquivo `docs/index.html`.
