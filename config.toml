@@ -56,7 +56,7 @@ eurobonus = 50
 saudia = 40
 
 # Ofertas vistas há mais tempo que isto saem do site e dos alertas
-idade_maxima_horas = 24
+idade_maxima_horas = 72        # preços em dinheiro vêm de buscas recentes de outras pessoas (até 3 dias)
 
 # Cotação para converter as taxas em R$ (valores reserva: o robô usa a cotação oficial do Banco Central do dia)
 [cotacao]

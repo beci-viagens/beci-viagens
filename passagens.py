@@ -74,12 +74,12 @@ def buscar(cfg, key):
 # ---------- Preços reais em dinheiro (Travelpayouts / Aviasales, grátis) ----------
 PAIS_REGIAO = {
   "South America": "Argentina Chile Uruguay Paraguay Bolivia Peru Ecuador Colombia Venezuela Guyana Suriname French Guiana",
-  "North America": "United States Canada Mexico Cuba Dominican Republic Puerto Rico Jamaica Bahamas Aruba Curacao Panama Costa Rica Guatemala Honduras El Salvador Nicaragua Belize Haiti Barbados Trinidad and Tobago Cayman Islands Bermuda",
-  "Europe": "Portugal Spain France Italy Germany United Kingdom Ireland Netherlands Belgium Switzerland Austria Greece Turkey Poland Czech Republic Hungary Sweden Norway Denmark Finland Iceland Croatia Romania Bulgaria Serbia Russia Ukraine Luxembourg Malta Cyprus Slovenia Slovakia Estonia Latvia Lithuania Albania Montenegro",
+  "North America": "United States Canada Mexico Cuba Dominican Republic Puerto Rico Jamaica Bahamas Aruba Curacao Panama Costa Rica Guatemala Honduras El Salvador Nicaragua Belize Haiti Barbados Trinidad and Tobago Cayman Islands Bermuda Netherlands Antilles Sint Maarten Bonaire Guadeloupe Martinique Saint Lucia Grenada Antigua and Barbuda Turks and Caicos Islands Virgin Islands British Virgin Islands",
+  "Europe": "Portugal Spain France Italy Germany United Kingdom Ireland Netherlands Belgium Switzerland Austria Greece Turkey Poland Czech Republic Hungary Sweden Norway Denmark Finland Iceland Croatia Romania Bulgaria Serbia Russia Ukraine Luxembourg Malta Cyprus Slovenia Slovakia Estonia Latvia Lithuania Albania Montenegro Belarus Georgia Armenia Azerbaijan Moldova Bosnia and Herzegovina Macedonia North Macedonia Kosovo Monaco Andorra Faroe Islands Gibraltar",
   "Middle East": "United Arab Emirates Qatar Saudi Arabia Israel Jordan Lebanon Oman Bahrain Kuwait Iran Iraq",
-  "Africa": "South Africa Egypt Morocco Angola Mozambique Kenya Ethiopia Nigeria Cape Verde Senegal Tunisia Algeria Ghana Tanzania Mauritius Namibia Madagascar",
+  "Africa": "South Africa Egypt Morocco Angola Mozambique Kenya Ethiopia Nigeria Cape Verde Senegal Tunisia Algeria Ghana Tanzania Mauritius Namibia Madagascar Sao Tome and Principe Congo (Kinshasa) Congo (Brazzaville) Seychelles Cameroon Ivory Coast Cote d'Ivoire Gabon Zambia Zimbabwe Botswana Uganda Rwanda Libya Sudan Mali Guinea-Bissau Equatorial Guinea Reunion",
   "Asia": "Japan China Hong Kong South Korea Thailand Singapore Malaysia Indonesia Philippines Vietnam India Sri Lanka Maldives Nepal Taiwan Cambodia Qatar",
-  "Oceania": "Australia New Zealand Fiji French Polynesia New Caledonia",
+  "Oceania": "Australia New Zealand Fiji French Polynesia New Caledonia Vanuatu Samoa Tonga Papua New Guinea",
 }
 _AERO_PAIS = None
 def regiao_de(iata):
@@ -93,6 +93,13 @@ def regiao_de(iata):
     for reg, nomes in PAIS_REGIAO.items():
         if pais and pais in nomes: return reg
     return "Asia" if pais else "South America"
+
+
+def data_busca(link):
+    """Data em que o preço foi encontrado (vem no link do Aviasales como search_date=DDMMAAAA)."""
+    import re
+    m = re.search(r"search_date=(\d{2})(\d{2})(\d{4})", link or "")
+    return f"{m[3]}-{m[2]}-{m[1]}T12:00:00+00:00" if m else None
 
 
 def buscar_travelpayouts(cfg, token):
@@ -110,9 +117,10 @@ def buscar_travelpayouts(cfg, token):
             k = f"{cid}-{mes}"
             if k in cache and agora - datetime.fromisoformat(cache[k]["em"]) < timedelta(hours=horas): continue
             q = urllib.parse.urlencode({"origin": cid, "departure_at": mes, "unique": "true", "sorting": "price", "direct": "false",
-                                        "currency": "brl", "limit": 100, "page": 1, "one_way": "true", "market": "br", "token": token})
+                                        "currency": "brl", "limit": 100, "page": 1, "one_way": "true", "market": "br"})
             try:
-                r = json.load(urllib.request.urlopen(f"https://api.travelpayouts.com/aviasales/v3/prices_for_dates?{q}", timeout=30))
+                req = urllib.request.Request(f"https://api.travelpayouts.com/aviasales/v3/prices_for_dates?{q}", headers={"X-Access-Token": token})
+                r = json.load(urllib.request.urlopen(req, timeout=30))
                 cache[k] = {"em": agora.isoformat(), "dados": r.get("data", [])}
             except Exception as e:
                 print(f"[travelpayouts {k}] erro: {e}", file=sys.stderr)
@@ -126,7 +134,7 @@ def buscar_travelpayouts(cfg, token):
             yield {"origem": d.get("origin_airport") or d.get("origin"), "destino": dst, "data": str(d.get("departure_at", ""))[:10],
                    "hora": str(d.get("departure_at", ""))[11:16], "preco_mercado": round(d["price"]), "cias": d.get("airline", ""),
                    "direto": d.get("transfers", 1) == 0, "assentos": None, "programa": "dinheiro", "milhas": 0, "taxas": 0,
-                   "moeda_taxas": "BRL", "regiao": regiao_de(dst), "link": link, "visto": v["em"]}
+                   "moeda_taxas": "BRL", "regiao": regiao_de(dst), "link": link, "visto": data_busca(d.get("link", "")) or v["em"]}
 
 
 def demo():
@@ -291,7 +299,7 @@ def main():
     for o in melhor_d.values():
         o.update(milheiro_usado="dinheiro", reais=o["preco_mercado"], preco=o["preco_mercado"],
                  promo=o["preco_mercado"] <= lim.get(o["regiao"], 0), regiao_pt=REG_PT.get(o["regiao"], o["regiao"]),
-                 id=hashlib.md5(f'{o["origem"]}{o["destino"]}'.encode()).hexdigest()[:8], assentos=o["assentos"] or 1)
+                 id=hashlib.md5(f'{o["origem"]}{o["destino"]}'.encode()).hexdigest()[:8])
     ofertas = ofertas + list(melhor_d.values())
     ofertas.sort(key=lambda o: o["reais"])
 
@@ -342,6 +350,7 @@ def main():
     interno = {"atualizado": agora.isoformat(), "milheiro": mil, "milheiro_fonte": cfg.get("milheiro_fonte"),
                "cotacao": cfg["cotacao"], "cambio_fonte": cfg.get("cambio_fonte"), "margem": margem, "rotas": {k: v[:8] for k, v in rotas.items()}}
     supabase_interno(interno)
+    json.dump(interno, open("data/interno.json", "w"), ensure_ascii=False)   # cópia local (pasta privada)
     demo_path = "docs/interno-demo.json"   # só existe no modo demonstração
     if eh_demo: json.dump(interno, open(demo_path, "w"), ensure_ascii=False)
     elif os.path.exists(demo_path): os.remove(demo_path)

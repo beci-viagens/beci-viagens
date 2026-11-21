@@ -150,7 +150,7 @@ function show() {
     <div class="cia">${logoCia(x.cias) || "<span>✈</span>"}Voa <b>${nomeCia(x.cias)}</b></div>
     <div class="corte"></div>
     <div class="p-bot"><div><small>Data</small><b>${dataBR(x.data)}</b></div><div><small>Voo</small><b>${x.direto ? "Direto" : "Conexão"}</b></div><div class="val"><small>A partir de</small><b>${brl(x.preco)}</b></div></div>
-    <div class="meta">por pessoa · ${x.assentos} lugar(es) neste preço${x.visto ? " · atualizado " + idade(x.visto) : ""}</div>${ad ? interno(x) : ""}
+    <div class="meta">por pessoa${x.assentos ? ` · ${x.assentos} lugar(es) neste preço` : ""}${x.visto ? " · preço visto " + idade(x.visto) : ""}</div>${ad ? interno(x) : ""}
     <div class="quero">Quero esta oferta <span>→</span></div></article>`).join("") || '<p class="aviso">Nenhuma oferta com esses filtros.</p>';
 }
 $("g").addEventListener("pointermove", e => { const c = e.target.closest(".pass"); if (!c) return; const b = c.getBoundingClientRect();
