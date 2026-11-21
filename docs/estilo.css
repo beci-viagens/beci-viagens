@@ -4,9 +4,10 @@
   --bg:#3a1117;--bg2:#4a161e;--vidro:rgba(251,243,234,.07);--vidro2:rgba(251,243,234,.12);
   --linha:rgba(251,243,234,.16);--cartao:#25090e;--cartao2:#30101a;--creme:#fdf7f1;--mut:#e3c9c5;--fraco:#bf9d9a;
   --verm:#ff3b4a;--verm2:#ff7a59;--vinho:#5a1418;--vinho3:#8b1e2a;--ok:#4ade80;
-  /* Fonte oficial da Beci: Raleway em tudo */
-  --f-disp:Raleway,system-ui,sans-serif;--f-txt:Raleway,system-ui,sans-serif;
-  --f-mono:Raleway,system-ui,sans-serif;--f-serif:Raleway,system-ui,sans-serif;
+  /* Fonte oficial da Beci: Raleway nas letras. Os números usam Space Grotesk
+     (carregada só com os dígitos 0–9, então as letras continuam em Raleway). */
+  --f-disp:"Space Grotesk",Raleway,system-ui,sans-serif;--f-txt:"Space Grotesk",Raleway,system-ui,sans-serif;
+  --f-mono:"Space Grotesk",Raleway,system-ui,sans-serif;--f-serif:"Space Grotesk",Raleway,system-ui,sans-serif;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
