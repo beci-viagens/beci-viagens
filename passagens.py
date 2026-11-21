@@ -117,7 +117,7 @@ def main():
 
     novas = sorted(novas, key=lambda o: o["reais"] / lim.get(o["regiao"], 1))[: cfg["max_alertas_por_execucao"]]
     if novas:
-        linhas = ["✈️ *Passagens baratas em milhas*\n"]
+        linhas = ["✈️ *Beci Viagens · Passagens em milhas*\n"]
         for o in novas:
             linhas.append(f'*{o["origem"]} → {o["destino"]}* ({o["regiao_pt"]})\n'
                           f'💎 {o["milhas"]:,} milhas {o["programa"]} + {o["taxas"]:.0f} {o["moeda_taxas"]} taxas\n'
