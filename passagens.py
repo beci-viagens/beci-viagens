@@ -71,6 +71,64 @@ def buscar(cfg, key):
             and agora - datetime.fromisoformat(v["em"]) < timedelta(hours=24) for o in v["ofertas"]]
 
 
+# ---------- Preços reais em dinheiro (Travelpayouts / Aviasales, grátis) ----------
+PAIS_REGIAO = {
+  "South America": "Argentina Chile Uruguay Paraguay Bolivia Peru Ecuador Colombia Venezuela Guyana Suriname French Guiana",
+  "North America": "United States Canada Mexico Cuba Dominican Republic Puerto Rico Jamaica Bahamas Aruba Curacao Panama Costa Rica Guatemala Honduras El Salvador Nicaragua Belize Haiti Barbados Trinidad and Tobago Cayman Islands Bermuda",
+  "Europe": "Portugal Spain France Italy Germany United Kingdom Ireland Netherlands Belgium Switzerland Austria Greece Turkey Poland Czech Republic Hungary Sweden Norway Denmark Finland Iceland Croatia Romania Bulgaria Serbia Russia Ukraine Luxembourg Malta Cyprus Slovenia Slovakia Estonia Latvia Lithuania Albania Montenegro",
+  "Middle East": "United Arab Emirates Qatar Saudi Arabia Israel Jordan Lebanon Oman Bahrain Kuwait Iran Iraq",
+  "Africa": "South Africa Egypt Morocco Angola Mozambique Kenya Ethiopia Nigeria Cape Verde Senegal Tunisia Algeria Ghana Tanzania Mauritius Namibia Madagascar",
+  "Asia": "Japan China Hong Kong South Korea Thailand Singapore Malaysia Indonesia Philippines Vietnam India Sri Lanka Maldives Nepal Taiwan Cambodia Qatar",
+  "Oceania": "Australia New Zealand Fiji French Polynesia New Caledonia",
+}
+_AERO_PAIS = None
+def regiao_de(iata):
+    global _AERO_PAIS
+    if iata in BR: return "Brasil"
+    if _AERO_PAIS is None:
+        try: _AERO_PAIS = {c: pais for c, cid, pais, n in json.load(open("docs/aeroportos.json"))}
+        except Exception: _AERO_PAIS = {}
+    pais = _AERO_PAIS.get(iata, "")
+    if pais == "Brazil": return "Brasil"
+    for reg, nomes in PAIS_REGIAO.items():
+        if pais and pais in nomes: return reg
+    return "Asia" if pais else "South America"
+
+
+def buscar_travelpayouts(cfg, token):
+    """Menores preços por rota saindo das cidades do Brasil, mês a mês. Os dados do Travelpayouts mudam
+    poucas vezes por dia, então cada consulta fica guardada por algumas horas (economiza chamadas)."""
+    arq = "data/tp_cache.json"
+    cache = json.load(open(arq)) if os.path.exists(arq) else {}
+    agora, horas = datetime.now(timezone.utc), cfg.get("travelpayouts_horas", 6)
+    hoje = date.today(); meses = []
+    for i in range(cfg.get("travelpayouts_meses", 6)):
+        m = (hoje.month - 1 + i) % 12 + 1; a = hoje.year + (hoje.month - 1 + i) // 12; meses.append(f"{a}-{m:02d}")
+    marker = cfg.get("travelpayouts_marker", "")
+    for cid in cfg.get("origens_cidades", ["SAO", "RIO"]):
+        for mes in meses:
+            k = f"{cid}-{mes}"
+            if k in cache and agora - datetime.fromisoformat(cache[k]["em"]) < timedelta(hours=horas): continue
+            q = urllib.parse.urlencode({"origin": cid, "departure_at": mes, "unique": "true", "sorting": "price", "direct": "false",
+                                        "currency": "brl", "limit": 100, "page": 1, "one_way": "true", "market": "br", "token": token})
+            try:
+                r = json.load(urllib.request.urlopen(f"https://api.travelpayouts.com/aviasales/v3/prices_for_dates?{q}", timeout=30))
+                cache[k] = {"em": agora.isoformat(), "dados": r.get("data", [])}
+            except Exception as e:
+                print(f"[travelpayouts {k}] erro: {e}", file=sys.stderr)
+            time.sleep(0.3)
+    os.makedirs("data", exist_ok=True); json.dump(cache, open(arq, "w"))
+    for k, v in cache.items():
+        for d in v["dados"]:
+            dst = d.get("destination_airport") or d.get("destination")
+            if not d.get("price") or not dst: continue
+            link = "https://www.aviasales.com" + d.get("link", "") + (f"&marker={marker}" if marker and d.get("link") else "")
+            yield {"origem": d.get("origin_airport") or d.get("origin"), "destino": dst, "data": str(d.get("departure_at", ""))[:10],
+                   "hora": str(d.get("departure_at", ""))[11:16], "preco_mercado": round(d["price"]), "cias": d.get("airline", ""),
+                   "direto": d.get("transfers", 1) == 0, "assentos": None, "programa": "dinheiro", "milhas": 0, "taxas": 0,
+                   "moeda_taxas": "BRL", "regiao": regiao_de(dst), "link": link, "visto": v["em"]}
+
+
 def demo():
     import random
     random.seed(1)
@@ -193,9 +251,10 @@ def supabase_interno(dados):
 def main():
     import hashlib
     cfg = tomllib.load(open("config.toml", "rb"))
-    key = os.getenv("SEATS_AERO_KEY")
-    eh_demo = "--demo" in sys.argv or not key
-    ofertas = list(demo() if eh_demo else buscar(cfg, key))
+    key, tok = os.getenv("SEATS_AERO_KEY"), os.getenv("TRAVELPAYOUTS_TOKEN")
+    eh_demo = "--demo" in sys.argv or not (key or tok)
+    ofertas = list(demo()) if eh_demo else (list(buscar(cfg, key)) if key else [])
+    dinheiro = [] if eh_demo or not tok else list(buscar_travelpayouts(cfg, tok))
 
     # melhor oferta por rota e programa
     melhor = {}
@@ -224,23 +283,36 @@ def main():
         o["promo"] = o["reais"] <= lim.get(o["regiao"], 0)
         o["regiao_pt"] = REG_PT.get(o["regiao"], o["regiao"])
         o["id"] = hashlib.md5(f'{o["origem"]}{o["destino"]}'.encode()).hexdigest()[:8]
+    # Preço em dinheiro (mercado): o cliente pagaria isso comprando direto. Vira o preço público quando não há milhas mais baratas.
+    melhor_d = {}
+    for o in [o for o in dinheiro if recente(o)]:
+        k = (o["origem"], o["destino"])
+        if k not in melhor_d or o["preco_mercado"] < melhor_d[k]["preco_mercado"]: melhor_d[k] = o
+    for o in melhor_d.values():
+        o.update(milheiro_usado="dinheiro", reais=o["preco_mercado"], preco=o["preco_mercado"],
+                 promo=o["preco_mercado"] <= lim.get(o["regiao"], 0), regiao_pt=REG_PT.get(o["regiao"], o["regiao"]),
+                 id=hashlib.md5(f'{o["origem"]}{o["destino"]}'.encode()).hexdigest()[:8], assentos=o["assentos"] or 1)
+    ofertas = ofertas + list(melhor_d.values())
     ofertas.sort(key=lambda o: o["reais"])
 
-    # Público: uma oferta por rota (a mais barata), SEM milhas, programa ou custo.
+    # Público: uma oferta por rota, com o MENOR preço de venda (milhas + margem, ou preço de mercado),
+    # SEM milhas, programa ou custo.
     rotas = {}
     for o in ofertas: rotas.setdefault(o["id"], []).append(o)
-    publico = [{**{k: v[0][k] for k in ("id", "origem", "destino", "data", "regiao_pt", "direto", "assentos", "preco", "promo")},
-                "cias": v[0]["cias"], "visto": v[0].get("visto")} for v in rotas.values()]   # companhia aérea que opera o voo (não revela o programa)
+    def vitrine(v):
+        b = min(v, key=lambda o: o["preco"])
+        return {**{k: b[k] for k in ("id", "origem", "destino", "data", "regiao_pt", "direto", "assentos", "preco", "promo")}, "cias": b["cias"], "visto": b.get("visto")}
+    publico = sorted((vitrine(v) for v in rotas.values()), key=lambda o: o["preco"])   # companhia aérea que opera o voo (não revela o programa)
 
     # evita alerta repetido: só realerta se cair 5%+ ou depois de 3 dias
     est = json.load(open(DATA)) if os.path.exists(DATA) else {}
     agora = datetime.now(timezone.utc)
     novas = []
     for v in rotas.values():
-        o = v[0]
+        o = min(v, key=lambda x: x["preco"])
         if not o["promo"]: continue
         ant = est.get(o["id"])
-        if ant and o["reais"] > ant["reais"] * .95 and agora - datetime.fromisoformat(ant["em"]) < timedelta(days=3):
+        if ant and o["reais"] > ant.get("reais", 1e9) * .95 and agora - datetime.fromisoformat(ant["em"]) < timedelta(days=3):
             continue
         est[o["id"]] = {"reais": o["reais"], "em": agora.isoformat()}
         novas.append(o)
@@ -259,7 +331,7 @@ def main():
         # Interno (só o dono): tudo
         if os.getenv("WHATSAPP_INTERNO"):
             dono = ["🔒 *Interno · novas promoções*\n"] + [
-                f'*{o["origem"]} → {o["destino"]}* · {dt(o["data"])} · voa {voa(o)}\n💎 {o["milhas"]:,} mi {o["milheiro_usado"]} + {o["taxas"]:.0f} {o["moeda_taxas"]}\n'
+                f'*{o["origem"]} → {o["destino"]}* · {dt(o["data"])} · voa {voa(o)}\n' + (f'💵 preço de mercado (compra direta): {o.get("link", "")}\n' if o["milheiro_usado"] == "dinheiro" else f'💎 {o["milhas"]:,} mi {o["milheiro_usado"]} + {o["taxas"]:.0f} {o["moeda_taxas"]}\n') +
                 f'💰 custo R$ {o["reais"]:,} · venda R$ {o["preco"]:,} · lucro R$ {o["preco"] - o["reais"]:,}\n'.replace(",", ".") for o in novas]
             whatsapp("\n".join(dono), os.getenv("WHATSAPP_INTERNO"))
 

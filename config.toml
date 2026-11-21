@@ -1,6 +1,12 @@
 # Aeroportos de origem (Brasil)
 origens = ["GRU", "GIG", "BSB", "CNF", "VCP", "REC", "FOR", "SSA", "POA", "CWB", "FLN", "BEL", "MAO", "NAT"]
 
+# Preços reais em dinheiro (Travelpayouts, grátis): cidades de origem (código de cidade) e meses à frente
+origens_cidades = ["SAO", "RIO", "BSB", "BHZ", "REC", "FOR", "SSA", "POA", "CWB", "FLN", "BEL", "MAO", "NAT"]
+travelpayouts_meses = 6
+travelpayouts_horas = 6          # guarda cada consulta por 6 h (os dados mudam poucas vezes por dia)
+travelpayouts_marker = ""        # seu código de afiliado (opcional): rende comissão em quem comprar pelo link
+
 # Programas de milhas pesquisados (códigos do Seats.aero). Os que o Seats.aero não tiver aparecem
 # como "não suportado" no log do GitHub Actions e são ignorados.
 programas = ["smiles", "azul", "latampass", "iberia", "tap", "american", "united", "delta", "aeroplan",

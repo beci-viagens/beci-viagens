@@ -20,7 +20,7 @@
   <div>
     <div class="eyebrow">Radar de passagens · Brasil → Mundo</div>
     <h1>Seu próximo destino <em>pelo menor preço</em></h1>
-    <p>Nosso radar vasculha companhias aéreas do mundo todo a cada 15 minutos e mostra as passagens mais baratas saindo do Brasil. Gostou de uma? Clique e fale com a gente.</p>
+    <p>Nosso radar vasculha companhias aéreas do mundo todo a cada 30 minutos e mostra as passagens mais baratas saindo do Brasil. Gostou de uma? Clique e fale com a gente.</p>
     <div class="ctas"><a class="btn pri" href="#ofertas" id="ver">Ver ofertas →</a></div>
     <div class="stats"><div><b id="s-rotas">—</b><small>rotas no radar</small></div><div><b id="s-promo">—</b><small>promoções</small></div><div><b id="s-min">—</b><small>menor valor</small></div></div>
   </div>
@@ -106,7 +106,7 @@ FRA:[50,8.6,"Frankfurt"],AMS:[52.3,4.8,"Amsterdã"],MIA:[25.8,-80.3,"Miami"],MCO
 CUN:[21,-86.9,"Cancún"],SCL:[-33.4,-70.8,"Santiago"],EZE:[-34.8,-58.5,"Buenos Aires"],MVD:[-34.8,-56,"Montevidéu"],LIM:[-12,-77.1,"Lima"],BOG:[4.7,-74.1,"Bogotá"],
 PTY:[9.1,-79.4,"Cidade do Panamá"],DXB:[25.3,55.4,"Dubai"],DOH:[25.3,51.6,"Doha"],NRT:[35.8,140.4,"Tóquio"],JNB:[-26.1,28.2,"Joanesburgo"],YYZ:[43.7,-79.6,"Toronto"],PUJ:[18.6,-68.4,"Punta Cana"]};
 const cidade = c => AP[c]?.[2] || (typeof aeroInfo == "function" && aeroInfo(c)?.[0]) || c;
-const NOMES = {smiles:"Smiles",azul:"Azul Fidelidade",azul_mundo:"Azul pelo Mundo",latampass:"LATAM Pass",iberia:"Iberia Plus",tap:"TAP Miles&Go",
+const NOMES = {dinheiro:"Compra em dinheiro",smiles:"Smiles",azul:"Azul Fidelidade",azul_mundo:"Azul pelo Mundo",latampass:"LATAM Pass",iberia:"Iberia Plus",tap:"TAP Miles&Go",
 american:"AAdvantage",united:"United MileagePlus",delta:"Delta SkyMiles",aeroplan:"Aeroplan",flyingblue:"Flying Blue",qatar:"Qatar Privilege Club",
 emirates:"Emirates Skywards",etihad:"Etihad Guest",turkish:"Turkish Miles&Smiles",lifemiles:"LifeMiles",connectmiles:"Copa ConnectMiles",alaska:"Alaska Mileage Plan",
 virginatlantic:"Virgin Atlantic",aeromexico:"Aeroméxico Club Premier",jetblue:"JetBlue TrueBlue",singapore:"KrisFlyer",qantas:"Qantas",velocity:"Velocity",
@@ -162,7 +162,11 @@ const ofertaDe = x => ({ id: x.id, origem: x.origem, destino: x.destino, cidade:
 // Linha interna do cartão (só dono): milhas, programa, custo e lucro
 function interno(x) {
   const ops = window.INT?.rotas?.[x.id]; if (!ops) return "";
-  return `<div class="int"><div class="int-t">🔒 Como emitir · ${ops.length} opção(ões)</div>` + ops.slice(0, 4).map((op, k) => `<div class="op${k ? "" : " melhor"}">
+  return `<div class="int"><div class="int-t">🔒 Como emitir · ${ops.length} opção(ões)</div>` + ops.slice(0, 4).map((op, k) => op.milheiro_usado == "dinheiro" ? `<div class="op">
+    <div><b>💵 Compra em dinheiro</b> <i>preço de mercado</i></div>
+    <div class="op-cia">${logoCia(op.cias, "p")}${brl(op.reais)} · voo ${nomeCia(op.cias)}${op.hora ? " · sai " + op.hora : ""}</div>
+    <div>${x.preco < op.reais ? `<b>sua oferta em milhas está ${brl(op.reais - x.preco)} abaixo do mercado</b>` : "sem opção em milhas mais barata (ligue o Seats.aero para ver milhas)"}</div>
+    <div class="op-rod">${op.visto ? `<span>visto ${idade(op.visto)}</span>` : ""}${op.link ? `<a href="${op.link}" target="_blank" rel="noopener">Ver voo ↗</a>` : ""}</div></div>` : `<div class="op${k ? "" : " melhor"}">
     <div><b>${nome(op.milheiro_usado)}</b>${donoProg(op.milheiro_usado) ? ` <i>programa ${donoProg(op.milheiro_usado)}</i>` : ""}</div>
     <div class="op-cia">${logoCia(op.cias, "p")}${fmt(op.milhas)} mi + ${Math.round(op.taxas)} ${op.moeda_taxas} · voo ${nomeCia(op.cias)}${op.cias ? ` (${op.cias})` : ""}</div>
     <div>custo ${brl(op.reais)} · venda ${brl(x.preco)} · <b>lucro ${brl(x.preco - op.reais)}</b></div>
