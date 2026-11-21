@@ -1,6 +1,6 @@
 # ✈️ Passagens baratas em milhas
 
-Busca a cada 4 horas passagens **em milhas** saindo do Brasil (Smiles, Azul, American, United, Aeroplan, Flying Blue...), manda **alerta num grupo de WhatsApp**, mostra o **valor em R$ pelo milheiro médio do balcão** e publica um **painel web** com filtros.
+Busca a cada 15 minutos passagens **em milhas** saindo do Brasil (Smiles, Azul, American, United, Aeroplan, Flying Blue...), manda **alerta num grupo de WhatsApp**, mostra o **valor em R$ pelo milheiro médio do balcão** e publica um **painel web** com filtros.
 
 ## Como ligar (uns 10 minutos)
 1. **Chave de milhas:** assine o Seats.aero Pro (cerca de US$ 10 por mês) em seats.aero. Depois vá em *Settings → API* e copie a chave.

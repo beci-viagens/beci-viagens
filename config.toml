@@ -14,6 +14,10 @@ balcao_url = ""
 cabine = "economy"          # economy | premium | business | first
 max_alertas_por_execucao = 15
 
+# Limite de consultas ao Seats.aero por execução. Rodando a cada 15 min (96x/dia),
+# 10 consultas = ~960/dia, dentro do limite de ~1.000/dia do plano Pro.
+consultas_por_execucao = 10
+
 # Preço médio do milheiro no balcão (R$ por 1.000 milhas).
 [milheiro]
 # Valores reserva: usados só quando a leitura do Balcão de Milhas falhar.

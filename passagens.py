@@ -1,4 +1,4 @@
-"""Busca passagens em milhas saindo do Brasil e alerta em grupo de WhatsApp."""
+"""Busca (a cada 15 min, em rodízio) passagens em milhas saindo do Brasil e alerta em grupo de WhatsApp."""
 import json, os, sys, time, tomllib, urllib.parse, urllib.request
 from datetime import date, datetime, timedelta, timezone
 
@@ -9,6 +9,7 @@ REG_PT = {"Brasil": "Brasil", "South America": "América do Sul", "North America
 BR = {"GRU","CGH","VCP","GIG","SDU","BSB","CNF","REC","FOR","SSA","POA","CWB","FLN","BEL","MAO","NAT","MCZ",
       "JPA","AJU","THE","SLZ","CGB","CGR","GYN","VIX","IGU","NVT","JOI","LDB","MGF","UDI","RAO","PMW","PVH","RBR","MCP","BVB","PNZ","IOS","BPS","FEN"}
 DATA = "data/estado.json"
+CACHE = "data/cache.json"
 
 
 def get(params, key):
@@ -18,34 +19,56 @@ def get(params, key):
         return json.load(r)
 
 
+def buscar_programa(prog, cfg, key, max_consultas):
+    """Busca um programa. Devolve (ofertas, consultas_usadas, deu_certo)."""
+    c, hoje, cursor, ofertas, usadas = CAB[cfg["cabine"]], date.today(), None, [], 0
+    while usadas < min(5, max_consultas):
+        p = {"source": prog, "cabin": cfg["cabine"], "origin_region": "South America",
+             "start_date": hoje.isoformat(), "end_date": (hoje + timedelta(days=330)).isoformat(), "take": 1000}
+        if cursor: p["cursor"] = cursor
+        usadas += 1
+        try:
+            r = get(p, key)
+        except Exception as e:
+            print(f"[{prog}] não suportado ou erro no Seats.aero: {e}", file=sys.stderr)
+            return ofertas, usadas, False
+        for a in r.get("data", []):
+            rt = a["Route"]
+            if rt["OriginAirport"] not in cfg["origens"] or not a.get(f"{c}Available"):
+                continue
+            milhas = int(a.get(f"{c}MileageCost") or 0)
+            if not milhas: continue
+            dst = rt["DestinationAirport"]
+            ofertas.append({"origem": rt["OriginAirport"], "destino": dst, "data": a["Date"], "milhas": milhas,
+                   "taxas": a.get(f"{c}TotalTaxes", 0) / 100, "moeda_taxas": a.get("TaxesCurrency", ""),
+                   "direto": bool(a.get(f"{c}Direct")), "assentos": a.get(f"{c}RemainingSeats", 0),
+                   "programa": prog, "regiao": "Brasil" if dst in BR else rt["DestinationRegion"],
+                   "cias": a.get(f"{c}Airlines", "")})
+        cursor = r.get("cursor")
+        if not r.get("hasMore"): break
+        time.sleep(1)
+    return ofertas, usadas, True
+
+
 def buscar(cfg, key):
-    c = CAB[cfg["cabine"]]
-    hoje = date.today()
-    for prog in cfg["programas"]:
-        cursor = None
-        for _ in range(5):  # até 5 páginas por programa
-            p = {"source": prog, "cabin": cfg["cabine"], "origin_region": "South America",
-                 "start_date": hoje.isoformat(), "end_date": (hoje + timedelta(days=330)).isoformat(), "take": 1000}
-            if cursor: p["cursor"] = cursor
-            try:
-                r = get(p, key)
-            except Exception as e:
-                print(f"[{prog}] não suportado ou erro no Seats.aero: {e}", file=sys.stderr); break
-            for a in r.get("data", []):
-                rt = a["Route"]
-                if rt["OriginAirport"] not in cfg["origens"] or not a.get(f"{c}Available"):
-                    continue
-                milhas = int(a.get(f"{c}MileageCost") or 0)
-                if not milhas: continue
-                dst = rt["DestinationAirport"]
-                yield {"origem": rt["OriginAirport"], "destino": dst, "data": a["Date"], "milhas": milhas,
-                       "taxas": a.get(f"{c}TotalTaxes", 0) / 100, "moeda_taxas": a.get("TaxesCurrency", ""),
-                       "direto": bool(a.get(f"{c}Direct")), "assentos": a.get(f"{c}RemainingSeats", 0),
-                       "programa": prog, "regiao": "Brasil" if dst in BR else rt["DestinationRegion"],
-                       "cias": a.get(f"{c}Airlines", "")}
-            cursor = r.get("cursor")
-            if not r.get("hasMore"): break
-            time.sleep(1)
+    """Rodízio: a cada execução atualiza os programas com dados mais antigos, dentro do limite
+    de consultas, e devolve o cache completo (dados de até 24 h)."""
+    cache = json.load(open(CACHE)) if os.path.exists(CACHE) else {}
+    agora = datetime.now(timezone.utc)
+    velho = lambda prog: datetime.fromisoformat(cache[prog]["em"]) if prog in cache else datetime.min.replace(tzinfo=timezone.utc)
+    resta = cfg.get("consultas_por_execucao", 10)
+    for prog in sorted(cfg["programas"], key=velho):
+        if resta <= 0: break
+        if cache.get(prog, {}).get("erro") and agora - velho(prog) < timedelta(hours=24):
+            continue  # programa não suportado: tenta de novo só amanhã
+        ofs, usadas, ok = buscar_programa(prog, cfg, key, resta)
+        resta -= usadas
+        cache[prog] = {"em": agora.isoformat(), "ofertas": ofs, "erro": not ok}
+        print(f"[{prog}] {len(ofs)} ofertas ({usadas} consulta(s))")
+    os.makedirs("data", exist_ok=True)
+    json.dump(cache, open(CACHE, "w"))
+    return [o for prog, v in cache.items() if prog in cfg["programas"] and not v["erro"]
+            and agora - datetime.fromisoformat(v["em"]) < timedelta(hours=24) for o in v["ofertas"]]
 
 
 def demo():
