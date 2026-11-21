@@ -233,6 +233,7 @@
         <label>Preço final ao cliente<input type="number" class="c-preco" value="${p.preco_final ?? ""}" min="0" step="10"></label>
         <div class="c-res"></div>
         <div class="c-sug">💡 Sugestão <b class="c-sv"></b> <span>${esc(s.motivo)} · confiança ${s.conf}</span> <button type="button" class="btn sec mini c-usar">Usar sugestão</button></div>
+        <label class="c-conf"><input type="checkbox" class="c-chk"${p.conferido ? " checked" : ""}> Conferi milhas e taxas no site do programa agora</label>
         <div class="c-bt"><button type="button" class="btn pri mini c-salvar">Salvar cotação</button><a class="btn mini c-enviar wa" target="_blank" rel="noopener">Enviar cotação ao cliente</a><span class="c-ok"></span></div>
       </div></article>`;
   }
@@ -244,12 +245,15 @@
       q(".c-res").classList.toggle("neg", !!(c && pr && pr < c));
       const msg = `Olá, ${el.dataset.nome}! Aqui é da Beci Viagens ✈️\n\nSua cotação nº ${id}:\n*${el.dataset.rota}* · ${el.dataset.datas}\n\n💰 *${brl(pr)}* no total (${brl(pr / pax)} por pessoa)\n\nValores sujeitos à disponibilidade. Para garantir, é só responder aqui!`;
       q(".c-enviar").href = pr ? `https://wa.me/${el.dataset.tel}?text=${encodeURIComponent(msg)}` : "#"; };
+    const trava = () => q(".c-enviar").classList.toggle("off", !q(".c-chk").checked);
+    q(".c-chk").onchange = trava; trava();
     q(".c-custo").oninput = q(".c-preco").oninput = atual;
     q(".c-usar").onclick = () => { const c = +q(".c-custo").value || 0; if (c) { q(".c-preco").value = Math.ceil(c * (1 + sug) / 10) * 10; atual(); } };
     q(".c-salvar").onclick = async () => { const c = +q(".c-custo").value || null, pr = +q(".c-preco").value || null;
-      await API.salvarCotacao(id, { custo: c, preco_final: pr, cotado_em: new Date().toISOString(), ...(TODOS.find(p => p.id == id)?.status == "novo" ? { status: "cotando" } : {}) });
+      await API.salvarCotacao(id, { custo: c, preco_final: pr, conferido: q(".c-chk").checked, cotado_em: new Date().toISOString(), ...(TODOS.find(p => p.id == id)?.status == "novo" ? { status: "cotando" } : {}) });
       q(".c-ok").textContent = "Salvo ✓"; setTimeout(painel, 600); };
-    q(".c-enviar").onclick = e => { if (!(+q(".c-preco").value)) { e.preventDefault(); q(".c-ok").textContent = "Defina o preço primeiro"; } };
+    q(".c-enviar").onclick = e => { if (!(+q(".c-preco").value)) { e.preventDefault(); q(".c-ok").textContent = "Defina o preço primeiro"; }
+      else if (!q(".c-chk").checked) { e.preventDefault(); q(".c-ok").textContent = "Confira no programa e marque a caixa antes de enviar"; } };
     atual();
   }
   $("a-filtro").innerHTML = '<option value="">Todos os status</option>' + Object.entries(STATUS).map(([s, n]) => `<option value="${s}">${n}</option>`).join("");

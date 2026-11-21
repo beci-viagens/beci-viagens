@@ -49,7 +49,10 @@ ethiopian = 50
 eurobonus = 50
 saudia = 40
 
-# Cotação para converter as taxas em R$
+# Ofertas vistas há mais tempo que isto saem do site e dos alertas
+idade_maxima_horas = 24
+
+# Cotação para converter as taxas em R$ (valores reserva: o robô usa a cotação oficial do Banco Central do dia)
 [cotacao]
 BRL = 1
 USD = 5.6

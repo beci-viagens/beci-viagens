@@ -71,3 +71,4 @@ alter table pedidos add column if not exists custo numeric;         -- custo tot
 alter table pedidos add column if not exists preco_final numeric;   -- preço total cotado ao cliente
 alter table pedidos add column if not exists programa text;         -- programa usado para emitir
 alter table pedidos add column if not exists cotado_em timestamptz;
+alter table pedidos add column if not exists conferido boolean default false;  -- dono conferiu no programa antes de enviar

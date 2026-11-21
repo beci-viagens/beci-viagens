@@ -123,6 +123,8 @@ const logoCia = (s, cls = "") => [...new Set(String(s || "").split(",").map(c =>
   LOGOS[c] ? `<span class="lg ${cls}"><img src="${urlLogo(c)}" alt="${CIAS.cias[c] || c}"></span>` : `<span class="lg sem ${cls}">${c}</span>`).join("");
 const nomeCia = s => [...new Set(String(s || "").split(",").map(c => c.trim()).filter(Boolean).map(c => CIAS.cias[c] || c))].join(" + ") || "a confirmar";
 const donoProg = p => CIAS.programas[p] || "";
+// "há 25 min", "há 3 h"
+const idade = s => { const m = Math.max(1, Math.round((Date.now() - new Date(s)) / 6e4)); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} dia(s)`; };
 
 // ---------- Abas ----------
 const ABAS = ["ofertas", "buscar", "pedidos", "admin"];
@@ -148,7 +150,7 @@ function show() {
     <div class="cia">${logoCia(x.cias) || "<span>✈</span>"}Voa <b>${nomeCia(x.cias)}</b></div>
     <div class="corte"></div>
     <div class="p-bot"><div><small>Data</small><b>${dataBR(x.data)}</b></div><div><small>Voo</small><b>${x.direto ? "Direto" : "Conexão"}</b></div><div class="val"><small>A partir de</small><b>${brl(x.preco)}</b></div></div>
-    <div class="meta">por pessoa · ${x.assentos} lugar(es) neste preço</div>${ad ? interno(x) : ""}
+    <div class="meta">por pessoa · ${x.assentos} lugar(es) neste preço${x.visto ? " · atualizado " + idade(x.visto) : ""}</div>${ad ? interno(x) : ""}
     <div class="quero">Quero esta oferta <span>→</span></div></article>`).join("") || '<p class="aviso">Nenhuma oferta com esses filtros.</p>';
 }
 $("g").addEventListener("pointermove", e => { const c = e.target.closest(".pass"); if (!c) return; const b = c.getBoundingClientRect();
@@ -163,14 +165,16 @@ function interno(x) {
   return `<div class="int"><div class="int-t">🔒 Como emitir · ${ops.length} opção(ões)</div>` + ops.slice(0, 4).map((op, k) => `<div class="op${k ? "" : " melhor"}">
     <div><b>${nome(op.milheiro_usado)}</b>${donoProg(op.milheiro_usado) ? ` <i>programa ${donoProg(op.milheiro_usado)}</i>` : ""}</div>
     <div class="op-cia">${logoCia(op.cias, "p")}${fmt(op.milhas)} mi + ${Math.round(op.taxas)} ${op.moeda_taxas} · voo ${nomeCia(op.cias)}${op.cias ? ` (${op.cias})` : ""}</div>
-    <div>custo ${brl(op.reais)} · venda ${brl(x.preco)} · <b>lucro ${brl(x.preco - op.reais)}</b></div></div>`).join("") + "</div>";
+    <div>custo ${brl(op.reais)} · venda ${brl(x.preco)} · <b>lucro ${brl(x.preco - op.reais)}</b></div>
+    <div class="op-rod">${op.visto ? `<span>visto ${idade(op.visto)}</span>` : ""}${CIAS.sites?.[op.milheiro_usado] ? `<a href="${CIAS.sites[op.milheiro_usado]}" target="_blank" rel="noopener">Conferir no ${nome(op.milheiro_usado)} ↗</a>` : ""}</div></div>`).join("") + "</div>";
 }
 // Quando o dono entra: mostra milheiro e dados internos
 function painelDono() {
   const I = window.INT;
   if (admin() && I) {
     const lidos = new Set(I.milheiro_fonte?.lidos || []);
-    $("mfonte").textContent = (I.milheiro_fonte ? "Balcão de Milhas · " + new Date(I.milheiro_fonte.em).toLocaleDateString("pt-BR") : "valores de referência") + ` · margem ${I.margem}%`;
+    $("mfonte").textContent = (I.milheiro_fonte ? "Balcão de Milhas · " + new Date(I.milheiro_fonte.em).toLocaleDateString("pt-BR") : "milheiro de referência") + ` · margem ${I.margem}% · câmbio ` +
+      (I.cambio_fonte ? `Banco Central: US$ ${I.cotacao.USD?.toFixed(2).replace(".", ",")} · € ${I.cotacao.EUR?.toFixed(2).replace(".", ",")}` : `fixo (US$ ${I.cotacao.USD})`);
     $("mil").innerHTML = Object.entries(I.milheiro).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<div class="${lidos.has(k) ? "hoje" : ""}"><small>${nome(k)}</small><b>${brl2(v)}</b></div>`).join("");
   }
   aba(); show();

@@ -43,7 +43,7 @@ def buscar_programa(prog, cfg, key, max_consultas):
                    "taxas": a.get(f"{c}TotalTaxes", 0) / 100, "moeda_taxas": a.get("TaxesCurrency", ""),
                    "direto": bool(a.get(f"{c}Direct")), "assentos": a.get(f"{c}RemainingSeats", 0),
                    "programa": prog, "regiao": "Brasil" if dst in BR else rt["DestinationRegion"],
-                   "cias": a.get(f"{c}Airlines", "")})
+                   "cias": a.get(f"{c}Airlines", ""), "visto": a.get("UpdatedAt") or a.get("CreatedAt")})
         cursor = r.get("cursor")
         if not r.get("hasMore"): break
         time.sleep(1)
@@ -83,7 +83,7 @@ def demo():
             yield {"origem": o, "destino": d, "data": (date.today()+timedelta(days=random.randint(20,300))).isoformat(),
                    "milhas": int(base[reg]*random.uniform(.7,1.5)//500*500), "taxas": random.randint(50,900), "moeda_taxas": "BRL",
                    "direto": random.random()<.4, "assentos": random.randint(1,9), "programa": (prog := random.choice(["smiles","azul","azul","latampass","iberia","qatar","delta","tap","american","flyingblue"])),
-                   "regiao": reg, "cias": {"smiles":"G3","azul":random.choice(["AD","TP","AD,TP","UA"]),"latampass":"LA","iberia":"IB","qatar":"QR","delta":"DL","tap":"TP","american":"AA","flyingblue":random.choice(["AF","KL"])}[prog]}
+                   "regiao": reg, "cias": {"smiles":"G3","azul":random.choice(["AD","TP","AD,TP","UA"]),"latampass":"LA","iberia":"IB","qatar":"QR","delta":"DL","tap":"TP","american":"AA","flyingblue":random.choice(["AF","KL"])}[prog], "visto": (datetime.now(timezone.utc) - timedelta(minutes=random.randint(5, 600))).isoformat()}
 
 
 # Nomes como aparecem no Balcão de Milhas -> chave do [milheiro]. Os mais específicos primeiro.
@@ -121,6 +121,27 @@ def milheiro_balcao(url):
                         break
             if chave in achados: break
     return achados
+
+
+def atualizar_cambio(cfg):
+    """Cotação oficial de venda (PTAX) do Banco Central para as moedas das taxas. Mantém o config.toml se falhar."""
+    hoje, lidas = date.today(), {}
+    for moeda in [m for m in cfg["cotacao"] if m != "BRL"]:
+        for atras in range(7):  # fim de semana/feriado: volta até achar o último dia útil
+            d = (hoje - timedelta(days=atras)).strftime("%m-%d-%Y")
+            url = ("https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaDia(moeda=@moeda,dataCotacao=@dataCotacao)"
+                   f"?@moeda='{moeda}'&@dataCotacao='{d}'&$format=json")
+            try:
+                v = json.load(urllib.request.urlopen(url, timeout=20)).get("value", [])
+            except Exception:
+                break
+            if v:
+                lidas[moeda] = round(v[-1]["cotacaoVenda"], 4); break
+    if lidas:
+        cfg["cotacao"].update(lidas); cfg["cambio_fonte"] = {"fonte": "Banco Central (PTAX)", "em": datetime.now(timezone.utc).isoformat(), "valores": lidas}
+        print(f"Câmbio do Banco Central: {lidas}")
+    else:
+        print("Não consegui ler o câmbio do Banco Central; usando valores do config.toml", file=sys.stderr)
 
 
 def atualizar_milheiro(cfg):
@@ -184,6 +205,13 @@ def main():
             melhor[k] = o
     ofertas = list(melhor.values())
     atualizar_milheiro(cfg)
+    if not eh_demo: atualizar_cambio(cfg)
+    # descarta vagas vistas há mais de 24 h (podem não existir mais)
+    limite_idade = datetime.now(timezone.utc) - timedelta(hours=cfg.get("idade_maxima_horas", 24))
+    def recente(o):
+        try: return datetime.fromisoformat(str(o.get("visto")).replace("Z", "+00:00")) >= limite_idade
+        except Exception: return True
+    ofertas = [o for o in ofertas if recente(o)]
     lim, mil, margem = cfg["limite_reais"], cfg["milheiro"], cfg.get("margem_percentual", 15)
     for o in ofertas:
         taxas_brl = o["taxas"] * cfg["cotacao"].get(o["moeda_taxas"], 1)
@@ -202,7 +230,7 @@ def main():
     rotas = {}
     for o in ofertas: rotas.setdefault(o["id"], []).append(o)
     publico = [{**{k: v[0][k] for k in ("id", "origem", "destino", "data", "regiao_pt", "direto", "assentos", "preco", "promo")},
-                "cias": v[0]["cias"]} for v in rotas.values()]   # companhia aérea que opera o voo (não revela o programa)
+                "cias": v[0]["cias"], "visto": v[0].get("visto")} for v in rotas.values()]   # companhia aérea que opera o voo (não revela o programa)
 
     # evita alerta repetido: só realerta se cair 5%+ ou depois de 3 dias
     est = json.load(open(DATA)) if os.path.exists(DATA) else {}
@@ -240,7 +268,7 @@ def main():
     json.dump({"atualizado": agora.isoformat(), "demo": eh_demo, "ofertas": publico[:2000]},
               open("docs/ofertas.json", "w"), ensure_ascii=False)
     interno = {"atualizado": agora.isoformat(), "milheiro": mil, "milheiro_fonte": cfg.get("milheiro_fonte"),
-               "cotacao": cfg["cotacao"], "margem": margem, "rotas": {k: v[:8] for k, v in rotas.items()}}
+               "cotacao": cfg["cotacao"], "cambio_fonte": cfg.get("cambio_fonte"), "margem": margem, "rotas": {k: v[:8] for k, v in rotas.items()}}
     supabase_interno(interno)
     demo_path = "docs/interno-demo.json"   # só existe no modo demonstração
     if eh_demo: json.dump(interno, open(demo_path, "w"), ensure_ascii=False)
