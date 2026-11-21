@@ -41,3 +41,12 @@ Sem o Supabase configurado, o site funciona em **modo demonstração**: as conta
 - Os dados internos ficam na tabela `interno` do Supabase, que só o dono consegue ler. Configure no GitHub os secrets `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` (a chave *service_role*, que nunca vai no site).
 - **Alerta interno opcional:** com o secret `WHATSAPP_INTERNO` (seu número ou um grupo só seu), você recebe as mesmas promoções com milhas, custo e lucro.
 - **Repositório privado:** o código mostra como o robô funciona. Por isso, recomendo deixar o repositório do GitHub **privado** e publicar o site pelo Cloudflare Pages, que aceita repositório privado de graça.
+
+## WhatsApp automático a cada cadastro e pedido
+Quando alguém se cadastra no site, chegam duas mensagens sozinhas, enviadas pelo banco de dados via Z-API, sem o cliente clicar em nada:
+- **Para a Beci:** "🆕 Novo cadastro", com nome, WhatsApp, e-mail e um link para chamar o cliente.
+- **Para o cliente:** uma mensagem de boas-vindas da Beci Viagens. Dá para desligar com `boas_vindas = false`.
+
+A cada **pedido novo**, a Beci também recebe automaticamente o resumo completo (rota, pessoas, datas, classe, bagagem, observações).
+
+Para ligar: depois do `schema.sql`, rode `supabase/whatsapp.sql` no *SQL Editor* do Supabase. No fim do arquivo, preencha os dados da Z-API e o número da Beci. As credenciais ficam numa tabela que o site não consegue ler.
