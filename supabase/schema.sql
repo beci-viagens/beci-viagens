@@ -52,3 +52,10 @@ create policy pedidos_admin on pedidos for update using (is_admin());
 
 -- Depois de criar SUA conta no site, rode esta linha com o seu e-mail para virar dono:
 -- update perfis set papel = 'admin' where email = 'seu-email@exemplo.com';
+
+-- Dados internos do robô (milhas, programas, milheiro, custos). Só o dono lê.
+-- O robô grava usando a chave "service_role" (secret SUPABASE_SERVICE_KEY no GitHub).
+create table if not exists interno (id int primary key, dados jsonb, atualizado timestamptz);
+alter table interno enable row level security;
+drop policy if exists interno_admin on interno;
+create policy interno_admin on interno for select using (is_admin());

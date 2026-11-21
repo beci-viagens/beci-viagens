@@ -1,8 +1,16 @@
 // Cloudflare Worker (grátis): repassa a busca ao Seats.aero sem expor sua chave no site.
-// Variável secreta: SEATS_AERO_KEY. Opcional: SITE (ex.: https://seuusuario.github.io) para só o seu site usar.
+// Variáveis: SEATS_AERO_KEY (secreta), SUPABASE_URL, SUPABASE_ANON_KEY e SITE (ex.: https://seuusuario.github.io).
+// Só responde para quem está logado com conta de DONO (papel admin) no site.
 export default {
   async fetch(req, env) {
-    const cors = { "Access-Control-Allow-Origin": env.SITE || "*", "Content-Type": "application/json" };
+    const cors = { "Access-Control-Allow-Origin": env.SITE || "*", "Access-Control-Allow-Headers": "Authorization", "Content-Type": "application/json" };
+    if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+    // Confere se quem pede é o dono
+    const tok = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+    const sb = (path) => fetch(env.SUPABASE_URL + path, { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: "Bearer " + tok } });
+    const ru = tok ? await sb("/auth/v1/user") : null, user = ru?.ok ? await ru.json() : null;
+    const perfil = user ? (await (await sb(`/rest/v1/perfis?select=papel&id=eq.${user.id}`)).json())[0] : null;
+    if (perfil?.papel !== "admin") return new Response(JSON.stringify({ erro: "Acesso restrito ao dono." }), { status: 403, headers: cors });
     const u = new URL(req.url), q = u.searchParams;
     if (!q.get("origem") || !q.get("destino") || !q.get("data"))
       return new Response(JSON.stringify({ erro: "faltam origem, destino ou data" }), { status: 400, headers: cors });

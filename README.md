@@ -20,7 +20,7 @@ Ele mostra cada voo com número, horário, milhas, programa e valor em R$ (calcu
 
 Para ligar (grátis, uns 5 minutos):
 1. Crie uma conta em cloudflare.com, vá em *Workers → Create*, cole o conteúdo de `worker/worker.js` e clique em *Deploy*.
-2. Em *Settings → Variables*, adicione o secret `SEATS_AERO_KEY`.
+2. Em *Settings → Variables*, adicione `SEATS_AERO_KEY` (secreta), `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE` (o endereço do seu site). O worker só responde para a conta de dono.
 3. Copie o endereço do worker (algo como `https://xxx.workers.dev`) e cole em `const WORKER = ""` no arquivo `docs/index.html`.
 
 ## Contas (cliente e dono) e pedidos pelo WhatsApp
@@ -34,3 +34,10 @@ Para ligar (grátis, uns 10 minutos):
 4. Crie sua conta no site e rode no *SQL Editor*: `update perfis set papel = 'admin' where email = 'seu-email';`. Pronto: você vira dono.
 
 Sem o Supabase configurado, o site funciona em **modo demonstração**: as contas ficam só no navegador. Um e-mail que começa com "admin" vira dono.
+
+## O que o cliente vê × o que só o dono vê
+- **Público (site e grupo de clientes no WhatsApp):** destino, data, voo direto ou com conexão, e o **preço de venda** (custo + `margem_percentual` do `config.toml`). Nada de milhas, programas ou milheiro, nem no arquivo `docs/ofertas.json`.
+- **Dono (logado como admin):** em cada oferta aparecem milhas, programa, custo e lucro, além do milheiro do dia. A aba Buscar (que mostra voos em milhas) é só do dono. No Painel, cada pedido mostra o custo real.
+- Os dados internos ficam na tabela `interno` do Supabase, que só o dono consegue ler. Configure no GitHub os secrets `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` (a chave *service_role*, que nunca vai no site).
+- **Alerta interno opcional:** com o secret `WHATSAPP_INTERNO` (seu número ou um grupo só seu), você recebe as mesmas promoções com milhas, custo e lucro.
+- **Repositório privado:** o código mostra como o robô funciona. Por isso, recomendo deixar o repositório do GitHub **privado** e publicar o site pelo Cloudflare Pages, que aceita repositório privado de graça.

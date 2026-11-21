@@ -141,9 +141,8 @@ def post(url, data, headers):
     urllib.request.urlopen(req, timeout=30)
 
 
-def whatsapp(txt):
-    """Envia para grupo de WhatsApp via Z-API ou Evolution API."""
-    grupo = os.getenv("WHATSAPP_GRUPO")
+def whatsapp(txt, grupo):
+    """Envia para um grupo/número de WhatsApp via Z-API ou Evolution API."""
     if os.getenv("ZAPI_INSTANCIA") and grupo:
         post(f'https://api.z-api.io/instances/{os.getenv("ZAPI_INSTANCIA")}/token/{os.getenv("ZAPI_TOKEN")}/send-text',
              {"phone": grupo, "message": txt}, {"Client-Token": os.getenv("ZAPI_CLIENT_TOKEN", "")})
@@ -154,59 +153,97 @@ def whatsapp(txt):
         print(txt)
 
 
+def preco_venda(custo, margem):
+    """Custo + margem, arredondado para cima em dezenas (ex.: 1.317 -> 1.320)."""
+    return int(-(-custo * (1 + margem / 100) // 10) * 10)
+
+
+def supabase_interno(dados):
+    """Grava os dados internos (milhas, programas, custos) numa tabela que só o dono lê."""
+    url, chave = os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SERVICE_KEY")
+    if not url or not chave: return
+    try:
+        post(f"{url.rstrip('/')}/rest/v1/interno", {"id": 1, "dados": dados, "atualizado": dados["atualizado"]},
+             {"apikey": chave, "Authorization": f"Bearer {chave}", "Prefer": "resolution=merge-duplicates"})
+    except Exception as e:
+        print(f"Não consegui gravar os dados internos no Supabase: {e}", file=sys.stderr)
+
+
 def main():
+    import hashlib
     cfg = tomllib.load(open("config.toml", "rb"))
     key = os.getenv("SEATS_AERO_KEY")
-    ofertas = list(demo() if "--demo" in sys.argv or not key else buscar(cfg, key))
+    eh_demo = "--demo" in sys.argv or not key
+    ofertas = list(demo() if eh_demo else buscar(cfg, key))
 
-    # melhor oferta por rota (origem, destino, programa)
+    # melhor oferta por rota e programa
     melhor = {}
     for o in ofertas:
         k = (o["origem"], o["destino"], o["programa"])
         if k not in melhor or o["milhas"] < melhor[k]["milhas"]:
             melhor[k] = o
-    ofertas = sorted(melhor.values(), key=lambda o: o["milhas"])  # reordenado abaixo
+    ofertas = list(melhor.values())
     atualizar_milheiro(cfg)
-    lim, mil = cfg["limite_reais"], cfg["milheiro"]
+    lim, mil, margem = cfg["limite_reais"], cfg["milheiro"], cfg.get("margem_percentual", 15)
     for o in ofertas:
         taxas_brl = o["taxas"] * cfg["cotacao"].get(o["moeda_taxas"], 1)
         prog = o["programa"]
         if prog == "azul" and o["cias"] and set(o["cias"].replace(" ", "").split(",")) - {"AD"}:
             prog = "azul_mundo"  # resgate Azul em companhia parceira
         o["milheiro_usado"] = prog
-        o["reais"] = round(o["milhas"] / 1000 * mil.get(prog, 30) + taxas_brl)
+        o["reais"] = round(o["milhas"] / 1000 * mil.get(prog, 30) + taxas_brl)   # custo
+        o["preco"] = preco_venda(o["reais"], margem)                              # venda
         o["promo"] = o["reais"] <= lim.get(o["regiao"], 0)
         o["regiao_pt"] = REG_PT.get(o["regiao"], o["regiao"])
-
+        o["id"] = hashlib.md5(f'{o["origem"]}{o["destino"]}'.encode()).hexdigest()[:8]
     ofertas.sort(key=lambda o: o["reais"])
+
+    # Público: uma oferta por rota (a mais barata), SEM milhas, programa ou custo.
+    rotas = {}
+    for o in ofertas: rotas.setdefault(o["id"], []).append(o)
+    publico = [{k: v[0][k] for k in ("id", "origem", "destino", "data", "regiao_pt", "direto", "assentos", "preco", "promo")}
+               for v in rotas.values()]
 
     # evita alerta repetido: só realerta se cair 5%+ ou depois de 3 dias
     est = json.load(open(DATA)) if os.path.exists(DATA) else {}
     agora = datetime.now(timezone.utc)
     novas = []
-    for o in ofertas:
+    for v in rotas.values():
+        o = v[0]
         if not o["promo"]: continue
-        k = f'{o["origem"]}-{o["destino"]}-{o["programa"]}'
-        ant = est.get(k)
-        if ant and o["milhas"] > ant["milhas"] * .95 and agora - datetime.fromisoformat(ant["em"]) < timedelta(days=3):
+        ant = est.get(o["id"])
+        if ant and o["reais"] > ant["reais"] * .95 and agora - datetime.fromisoformat(ant["em"]) < timedelta(days=3):
             continue
-        est[k] = {"milhas": o["milhas"], "em": agora.isoformat()}
+        est[o["id"]] = {"reais": o["reais"], "em": agora.isoformat()}
         novas.append(o)
-
     novas = sorted(novas, key=lambda o: o["reais"] / lim.get(o["regiao"], 1))[: cfg["max_alertas_por_execucao"]]
+
     if novas:
-        linhas = ["✈️ *Beci Viagens · Passagens em milhas*\n"]
-        for o in novas:
-            linhas.append(f'*{o["origem"]} → {o["destino"]}* ({o["regiao_pt"]})\n'
-                          f'💎 {o["milhas"]:,} milhas {o["programa"]} + {o["taxas"]:.0f} {o["moeda_taxas"]} taxas\n'
-                          f'💰 ≈ R$ {o["reais"]:,} (milheiro balcão)\n'
-                          f'📅 {o["data"]} · {"direto" if o["direto"] else "com conexão"} · {o["assentos"]} assento(s)\n'.replace(",", "."))
-        whatsapp("\n".join(linhas))
+        dt = lambda s: "/".join(reversed(s.split("-")))
+        # Grupo de clientes: só destino, data e preço
+        cli = ["✈️ *Beci Viagens · Alerta de passagens*\n"] + [
+            f'*{o["origem"]} → {o["destino"]}* ({o["regiao_pt"]})\n💰 a partir de *R$ {o["preco"]:,}* por pessoa\n'
+            f'📅 {dt(o["data"])} · {"voo direto" if o["direto"] else "com conexão"}\n'.replace(",", ".") for o in novas]
+        cli.append("Quer essa? Chama a gente aqui no WhatsApp! 💬")
+        whatsapp("\n".join(cli), os.getenv("WHATSAPP_GRUPO"))
+        # Interno (só o dono): tudo
+        if os.getenv("WHATSAPP_INTERNO"):
+            dono = ["🔒 *Interno · novas promoções*\n"] + [
+                f'*{o["origem"]} → {o["destino"]}* · {dt(o["data"])}\n💎 {o["milhas"]:,} mi {o["milheiro_usado"]} + {o["taxas"]:.0f} {o["moeda_taxas"]}\n'
+                f'💰 custo R$ {o["reais"]:,} · venda R$ {o["preco"]:,} · lucro R$ {o["preco"] - o["reais"]:,}\n'.replace(",", ".") for o in novas]
+            whatsapp("\n".join(dono), os.getenv("WHATSAPP_INTERNO"))
 
     os.makedirs("data", exist_ok=True)
     json.dump(est, open(DATA, "w"))
-    json.dump({"atualizado": agora.isoformat(), "demo": not key or "--demo" in sys.argv, "milheiro": mil, "milheiro_fonte": cfg.get("milheiro_fonte"), "cotacao": cfg["cotacao"], "ofertas": ofertas[:2000]}, open("docs/ofertas.json", "w"), ensure_ascii=False)
-    print(f"{len(ofertas)} rotas, {len(novas)} alertas enviados")
+    json.dump({"atualizado": agora.isoformat(), "demo": eh_demo, "ofertas": publico[:2000]},
+              open("docs/ofertas.json", "w"), ensure_ascii=False)
+    interno = {"atualizado": agora.isoformat(), "milheiro": mil, "milheiro_fonte": cfg.get("milheiro_fonte"),
+               "cotacao": cfg["cotacao"], "margem": margem, "rotas": {k: v[:8] for k, v in rotas.items()}}
+    supabase_interno(interno)
+    demo_path = "docs/interno-demo.json"   # só existe no modo demonstração
+    if eh_demo: json.dump(interno, open(demo_path, "w"), ensure_ascii=False)
+    elif os.path.exists(demo_path): os.remove(demo_path)
+    print(f"{len(publico)} rotas, {len(novas)} alertas enviados")
 
 
 if __name__ == "__main__":

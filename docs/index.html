@@ -17,10 +17,10 @@
 
 <section class="w hero">
   <div>
-    <div class="eyebrow">Radar de milhas · Brasil → Mundo</div>
-    <h1>Seu próximo destino <em>em milhas</em></h1>
-    <p>Monitoramos Smiles, LATAM Pass, Azul, Iberia, Qatar, Delta, TAP e mais 20 programas a cada 15 minutos, convertendo tudo para reais pelo milheiro atualizado do Balcão de Milhas.</p>
-    <div class="ctas"><a class="btn pri" href="#buscar">Buscar uma passagem →</a><a class="btn sec" href="#ofertas" id="ver">Ver ofertas</a></div>
+    <div class="eyebrow">Radar de passagens · Brasil → Mundo</div>
+    <h1>Seu próximo destino <em>pelo menor preço</em></h1>
+    <p>Nosso radar vasculha companhias aéreas do mundo todo a cada 15 minutos e mostra as passagens mais baratas saindo do Brasil. Gostou de uma? Clique e fale com a gente.</p>
+    <div class="ctas"><a class="btn pri" href="#ofertas" id="ver">Ver ofertas →</a></div>
     <div class="stats"><div><b id="s-rotas">—</b><small>rotas no radar</small></div><div><b id="s-promo">—</b><small>promoções</small></div><div><b id="s-min">—</b><small>menor valor</small></div></div>
   </div>
   <div class="globo"><canvas id="cv" aria-label="Globo com rotas saindo do Brasil" role="img"></canvas><div class="leg">CONEXÕES AO VIVO · MUNDO</div></div>
@@ -28,8 +28,8 @@
 
 <div class="ticker" aria-hidden="true"><div class="trilho" id="tk"></div></div>
 
-<section class="w" id="milheiro-sec">
-  <div class="sec-tit"><h2>Milheiro <em>hoje</em></h2><small id="mfonte"></small></div>
+<section class="w" id="milheiro-sec" hidden>
+  <div class="sec-tit"><h2>🔒 Milheiro <em>hoje</em></h2><small id="mfonte"></small></div>
   <div class="mil" id="mil"></div>
 </section>
 
@@ -38,7 +38,6 @@
   <div class="filtros">
     <select id="o" aria-label="Origem"><option value="">Todas origens</option></select>
     <select id="r" aria-label="Região"><option value="">Todas regiões</option></select>
-    <select id="pg" aria-label="Programa"><option value="">Todos programas</option></select>
     <input id="mx" type="number" placeholder="Máx. R$" step="100" aria-label="Valor máximo em reais">
     <label class="chk"><input id="pr" type="checkbox" checked> Só promoções</label>
   </div>
@@ -69,7 +68,7 @@
 
 <dialog id="dlg"></dialog>
 
-<footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · VALORES EM R$ ESTIMADOS PELO MILHEIRO MÉDIO DO BALCÃO</div></footer>
+<footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · PREÇOS POR PESSOA, SUJEITOS A DISPONIBILIDADE</div></footer>
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -79,7 +78,9 @@
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
 const WORKER = "";
 const $ = i => document.getElementById(i);
-let D = [], cfg = { milheiro: {}, cotacao: { BRL: 1, USD: 5.6, EUR: 6.1 } };
+let D = [];
+const cfg = () => window.INT || { milheiro: {}, cotacao: { BRL: 1, USD: 5.6, EUR: 6.1 }, margem: 15 };
+const admin = () => window.Conta?.eu()?.papel == "admin";
 const fmt = n => n.toLocaleString("pt-BR");
 const brl2 = n => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 });
 const brl = n => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -105,9 +106,9 @@ const nome = c => NOMES[c] || c;
 // ---------- Abas ----------
 const ABAS = ["ofertas", "buscar", "pedidos", "admin"];
 function aba() {
-  const h = location.hash.slice(1), a = ABAS.includes(h) && !(h != "ofertas" && h != "buscar" && $("t-" + h).hidden) ? h : "ofertas";
+  const h = location.hash.slice(1), a = ABAS.includes(h) && !(h != "ofertas" && $("t-" + h).hidden) ? h : "ofertas";
   ABAS.forEach(x => { $(x).hidden = x != a; $("t-" + x).classList.toggle("on", x == a); });
-  $("milheiro-sec").hidden = a == "admin" || a == "pedidos";
+  $("milheiro-sec").hidden = !admin() || a == "pedidos" || !window.INT;
   if (a == "buscar") setTimeout(() => $("q").focus({ preventScroll: true }), 50);
   window.Conta?.render(a);
 }
@@ -116,46 +117,58 @@ addEventListener("hashchange", aba); aba();
 // ---------- Ofertas ----------
 const fill = (id, k) => [...new Set(D.map(o => o[k]))].sort().forEach(v => $(id).add(new Option(k == "programa" ? nome(v) : v, v)));
 function show() {
-  const o = $("o").value, r = $("r").value, p = $("pg").value, m = +$("mx").value || 1e9, pr = $("pr").checked;
-  const L = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && (!p || x.programa == p) && x.reais <= m && (!pr || x.promo)).slice(0, 300);
+  const o = $("o").value, r = $("r").value, m = +$("mx").value || 1e9, pr = $("pr").checked, ad = admin() && window.INT;
+  const L = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && x.preco <= m && (!pr || x.promo)).slice(0, 300);
   $("cont").textContent = `${L.length} resultado(s)`;
   VIS = L;
   $("g").innerHTML = L.map((x, i) => `<article class="pass ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}" data-i="${i}" tabindex="0" role="button" aria-label="Pedir cotação ${x.origem} para ${x.destino}">
-    <div class="p-top"><span class="prog">${nome(x.milheiro_usado || x.programa)}</span>${x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
+    <div class="p-top"><span class="prog">${x.regiao_pt}</span>${x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
     <div class="rota"><div><b>${x.origem}</b><small>${cidade(x.origem)}</small></div><div class="voo"></div><div><b>${x.destino}</b><small>${cidade(x.destino)}</small></div></div>
     <div class="corte"></div>
-    <div class="p-bot"><div><small>Milhas</small><b>${fmt(x.milhas)}</b></div><div><small>Taxas</small><b>${Math.round(x.taxas)} ${x.moeda_taxas}</b></div><div class="val"><small>≈ Valor</small><b>${brl(x.reais)}</b></div></div>
-    <div class="meta">${dataBR(x.data)} · ${x.regiao_pt} · ${x.direto ? "direto" : "conexão"} · ${x.assentos} assento(s)</div>
+    <div class="p-bot"><div><small>Data</small><b>${dataBR(x.data)}</b></div><div><small>Voo</small><b>${x.direto ? "Direto" : "Conexão"}</b></div><div class="val"><small>A partir de</small><b>${brl(x.preco)}</b></div></div>
+    <div class="meta">por pessoa · ${x.assentos} lugar(es) neste preço</div>${ad ? interno(x) : ""}
     <div class="quero">Quero esta oferta <span>→</span></div></article>`).join("") || '<p class="aviso">Nenhuma oferta com esses filtros.</p>';
 }
 $("g").addEventListener("pointermove", e => { const c = e.target.closest(".pass"); if (!c) return; const b = c.getBoundingClientRect();
   c.style.setProperty("--mx", e.clientX - b.left + "px"); c.style.setProperty("--my", e.clientY - b.top + "px"); });
-["o", "r", "pg", "mx", "pr"].forEach(i => $(i).oninput = show);
+["o", "r", "mx", "pr"].forEach(i => $(i).oninput = show);
 let VIS = [], VOOS = [], PAX = 1;
-const ofertaDe = x => ({ origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: x.data,
-  resumo: `${fmt(x.milhas)} milhas ${nome(x.milheiro_usado || x.programa)} + ${Math.round(x.taxas)} ${x.moeda_taxas} de taxas ≈ ${brl(x.reais)} · ${dataBR(x.data)} · ${x.direto ? "direto" : "com conexão"}` });
+const ofertaDe = x => ({ id: x.id, origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: x.data,
+  resumo: `A partir de ${brl(x.preco)} por pessoa · ${dataBR(x.data)} · ${x.direto ? "voo direto" : "com conexão"}` });
+// Linha interna do cartão (só dono): milhas, programa, custo e lucro
+function interno(x) {
+  const ops = window.INT?.rotas?.[x.id]; if (!ops) return ""; const op = ops[0];
+  return `<div class="int">🔒 ${fmt(op.milhas)} mi ${nome(op.milheiro_usado)} + ${Math.round(op.taxas)} ${op.moeda_taxas} · custo ${brl(op.reais)} · lucro ${brl(x.preco - op.reais)}${ops.length > 1 ? ` · +${ops.length - 1} programa(s)` : ""}</div>`;
+}
+// Quando o dono entra: mostra milheiro e dados internos
+function painelDono() {
+  const I = window.INT;
+  if (admin() && I) {
+    const lidos = new Set(I.milheiro_fonte?.lidos || []);
+    $("mfonte").textContent = (I.milheiro_fonte ? "Balcão de Milhas · " + new Date(I.milheiro_fonte.em).toLocaleDateString("pt-BR") : "valores de referência") + ` · margem ${I.margem}%`;
+    $("mil").innerHTML = Object.entries(I.milheiro).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<div class="${lidos.has(k) ? "hoje" : ""}"><small>${nome(k)}</small><b>${brl2(v)}</b></div>`).join("");
+  }
+  aba(); show();
+}
+addEventListener("conta", painelDono);
 const clicar = (el, sel, f) => { el.addEventListener("click", e => { const c = e.target.closest(sel); if (c) f(+c.dataset.i); });
   el.addEventListener("keydown", e => { const c = e.target.closest(sel); if (c && (e.key == "Enter" || e.key == " ")) { e.preventDefault(); f(+c.dataset.i); } }); };
 clicar($("g"), ".pass", i => window.Conta.pedir(ofertaDe(VIS[i])));
 clicar($("res"), ".v", i => { const x = VOOS[i]; window.Conta.pedir({ origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: (x.sai || "").slice(0, 10), pessoas: PAX,
-  resumo: `Voo ${x.voos} · ${hora(x.sai)}→${hora(x.chega)} · ${fmt(x.milhas)} milhas ${nome(x.programa)} + ${Math.round(x.taxas)} ${x.moeda} ≈ ${brl(x.reais)}` }); });
+  resumo: `Voo ${x.voos} · ${hora(x.sai)}→${hora(x.chega)} · ${brl(x.preco)} por pessoa`, interno: { milhas: x.milhas, milheiro_usado: x.programa, taxas: x.taxas, moeda: x.moeda, reais: x.reais } }); });
 
 function contar(el, alvo, f = fmt) { const t0 = performance.now(); (function q(t) { const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3);
   el.textContent = f(Math.round(alvo * e)); if (k < 1) requestAnimationFrame(q); })(t0); }
 
 fetch("ofertas.json?" + Date.now()).then(r => r.json()).then(j => {
-  D = j.ofertas; if (j.milheiro) cfg = j;
+  D = j.ofertas;
   const d = new Date(j.atualizado);
   $("u").textContent = (j.demo ? "DEMO · " : "AO VIVO · ") + d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   const promos = D.filter(x => x.promo);
-  contar($("s-rotas"), D.length); contar($("s-promo"), promos.length); contar($("s-min"), Math.min(...D.map(x => x.reais)), brl);
-  const tk = promos.slice(0, 14).map(x => `<span><b>${x.origem} → ${x.destino}</b> ${cidade(x.destino)} · ${fmt(x.milhas)} mi ${nome(x.milheiro_usado || x.programa)} · <em>${brl(x.reais)}</em></span>`).join("");
+  contar($("s-rotas"), D.length); contar($("s-promo"), promos.length); contar($("s-min"), Math.min(...D.map(x => x.preco)), brl);
+  const tk = promos.slice(0, 14).map(x => `<span><b>${x.origem} → ${x.destino}</b> ${cidade(x.destino)} · ${dataBR(x.data)} · a partir de <em>${brl(x.preco)}</em></span>`).join("");
   $("tk").innerHTML = tk + tk;
-  fill("o", "origem"); fill("r", "regiao_pt"); fill("pg", "programa"); show();
-  const lidos = new Set(j.milheiro_fonte?.lidos || []);
-  $("mfonte").textContent = j.milheiro_fonte ? "Balcão de Milhas · " + new Date(j.milheiro_fonte.em).toLocaleDateString("pt-BR") : "valores de referência";
-  $("mil").innerHTML = Object.entries(cfg.milheiro).sort((a, b) => a[1] - b[1]).map(([k, v]) =>
-    `<div class="${lidos.has(k) ? "hoje" : ""}"><small>${nome(k)}</small><b>${brl2(v)}</b></div>`).join("");
+  fill("o", "origem"); fill("r", "regiao_pt"); show();
   const v3 = ([la, lo]) => { const a = la * Math.PI / 180, b = lo * Math.PI / 180; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; };
   rotas = [...new Map(D.map(x => [x.origem + x.destino, x])).values()].filter(x => AP[x.origem] && AP[x.destino]).map((x, i) => ({ a: v3(AP[x.origem]), b: v3(AP[x.destino]), promo: x.promo, t: -i * .35 }));
 }).catch(() => { $("g").innerHTML = '<p class="aviso">Não foi possível carregar as ofertas.</p>'; $("u").textContent = "OFFLINE"; });
@@ -259,17 +272,17 @@ async function buscar() {
   if (!WORKER) return $("res").innerHTML = `<p class="aviso">A busca em milhas ainda não está ligada neste site. <a href="${gf}" target="_blank" rel="noopener">Ver preço em dinheiro no Google Voos ↗</a></p>`;
   $("res").innerHTML = '<p class="aviso">Consultando programas de milhas…</p>';
   try {
-    const u = `${WORKER}?origem=${p.origem}&destino=${p.destino}&data=${p.data}&cabine=${p.cabine}&direto=${p.direto ? 1 : 0}`;
-    const j = await (await fetch(u)).json();
+    const tk = await window.Conta.token(); const u = `${WORKER}?origem=${p.origem}&destino=${p.destino}&data=${p.data}&cabine=${p.cabine}&direto=${p.direto ? 1 : 0}`;
+    const j = await (await fetch(u, { headers: tk ? { Authorization: "Bearer " + tk } : {} })).json();
     if (j.erro) throw new Error(j.erro);
     let v = j.voos.filter(x => x.assentos == 0 || x.assentos >= p.passageiros);
     if (p.horario) v = v.filter(x => { const h = +hora(x.sai).slice(0, 2); return h >= p.horario[0] && h < p.horario[1]; });
-    v.forEach(x => x.reais = Math.round(x.milhas / 1000 * (cfg.milheiro[x.programa] ?? 30) + x.taxas * (cfg.cotacao[x.moeda] ?? 1)));
+    const C = cfg(); v.forEach(x => { x.reais = Math.round(x.milhas / 1000 * (C.milheiro[x.programa] ?? 30) + x.taxas * (C.cotacao[x.moeda] ?? 1)); x.preco = Math.ceil(x.reais * (1 + (C.margem ?? 15) / 100) / 10) * 10; });
     v.sort((a, b) => a.reais - b.reais); VOOS = v; PAX = p.passageiros;
     $("res").innerHTML = (v.length ? v.slice(0, 50).map((x, i) => `<div class="v" style="--i:${Math.min(i, 10)}" data-i="${i}" tabindex="0" role="button">
       <div class="hr">${hora(x.sai)}<span>→</span>${hora(x.chega)}</div>
       <div class="det">${x.origem} → ${x.destino} · ${x.voos} · ${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + Math.floor(x.duracao / 60) + "H" + String(x.duracao % 60).padStart(2, "0") : ""}<br>${fmt(x.milhas)} MI ${nome(x.programa).toUpperCase()} + ${Math.round(x.taxas)} ${x.moeda}</div>
-      <div class="rs"><b>${brl(x.reais * p.passageiros)}</b><small>${p.passageiros > 1 ? "total " + p.passageiros + " pessoas" : "por pessoa"}</small></div></div>`).join("")
+      <div class="rs"><b>${brl(x.preco * p.passageiros)}</b><small>venda ${p.passageiros > 1 ? "· " + p.passageiros + " pessoas" : "por pessoa"}<br>custo ${brl(x.reais * p.passageiros)}</small></div></div>`).join("")
       : '<p class="aviso">Nenhum voo em milhas com esses filtros.</p>') + `<p><a href="${gf}" target="_blank" rel="noopener">Comparar com o preço em dinheiro no Google Voos ↗</a></p>`;
   } catch (e) { $("res").innerHTML = `<p class="aviso">Erro: ${e.message}</p>`; }
 }

@@ -32,6 +32,8 @@
       async meusPedidos() { const d = db(), u = d.usuarios.find(u => u.email == d.sessao); return d.pedidos.filter(p => p.user_id == u?.id).reverse(); },
       async todosPedidos() { const d = db(); return d.pedidos.map(p => ({ ...p, perfis: d.usuarios.find(u => u.id == p.user_id) })).reverse(); },
       async mudarStatus(id, status) { const d = db(); d.pedidos.find(p => p.id == id).status = status; gravar(d); },
+      async interno() { return (await fetch("interno-demo.json")).json(); },
+      async token() { return null; },
     };
   }
   function supa() {
@@ -50,6 +52,8 @@
       async meusPedidos() { return ok(await sb.from("pedidos").select("*").order("criado_em", { ascending: false })); },
       async todosPedidos() { return ok(await sb.from("pedidos").select("*, perfis(nome,email,telefone)").order("criado_em", { ascending: false })); },
       async mudarStatus(id, status) { ok(await sb.from("pedidos").update({ status }).eq("id", id)); },
+      async interno() { return ok(await sb.from("interno").select("dados").eq("id", 1).single()).dados; },
+      async token() { return (await sb.auth.getSession()).data.session?.access_token || null; },
     };
   }
   const API = C.supabaseUrl && window.supabase ? supa() : demo();
@@ -62,7 +66,9 @@
       ? `<button class="conta-btn" id="sair" title="Sair"><span>${esc((eu.nome || eu.email)[0]).toUpperCase()}</span>${esc((eu.nome || "").split(" ")[0] || "Conta")}${eu.papel == "admin" ? " · Dono" : ""} <small>Sair</small></button>`
       : `<button class="btn pri mini" id="entrar">Entrar</button>`;
     $("t-pedidos").hidden = !eu || eu.papel == "admin";
-    $("t-admin").hidden = eu?.papel != "admin";
+    $("t-admin").hidden = $("t-buscar").hidden = eu?.papel != "admin";
+    window.INT = eu?.papel == "admin" ? await API.interno().catch(() => null) : null;
+    window.dispatchEvent(new Event("conta"));
     if (eu) $("sair").onclick = async () => { await API.sair(); location.hash = "#ofertas"; atualizar(); };
     else $("entrar").onclick = () => abrirLogin();
     window.dispatchEvent(new Event("hashchange"));
@@ -168,7 +174,7 @@
     $("l-admin").innerHTML = V.length ? `<div class="tab"><table><thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Rota</th><th>Ida / volta</th><th>Pessoas</th><th>Status</th><th></th></tr></thead><tbody>` +
       V.map(p => { const tel = String(p.telefone || p.perfis?.telefone || "").replace(/\D/g, ""), wa = tel ? `https://wa.me/${tel.length <= 11 ? "55" + tel : tel}?text=${encodeURIComponent(`Olá, ${p.nome}! Aqui é da Beci Viagens, sobre seu pedido nº ${p.id} (${p.oferta?.origem} → ${p.oferta?.destino}).`)}` : "";
         return `<tr><td>${p.id}</td><td>${dBR(p.criado_em)}</td><td><b>${esc(p.nome)}</b><small>${esc(p.perfis?.email || "")}<br>${esc(p.telefone)}</small></td>
-        <td><b>${esc(p.oferta?.origem)} → ${esc(p.oferta?.destino)}</b><small>${esc(p.oferta?.resumo || "")}</small></td>
+        <td><b>${esc(p.oferta?.origem)} → ${esc(p.oferta?.destino)}</b><small>${esc(p.oferta?.resumo || "")}</small>${interno(p.oferta)}</td>
         <td>${dBR(p.data_ida)}<small>${p.data_volta ? dBR(p.data_volta) : "só ida"}${p.flexivel ? " · flexível" : ""}</small></td>
         <td>${p.adultos}A ${p.criancas}C ${p.bebes}B<small>${esc(p.classe)} · ${esc(p.bagagem)}</small></td>
         <td><select data-id="${p.id}" aria-label="Status do pedido ${p.id}">${Object.entries(STATUS).map(([s, n]) => `<option value="${s}"${s == p.status ? " selected" : ""}>${n}</option>`).join("")}</select></td>
@@ -179,6 +185,11 @@
   $("a-filtro").innerHTML = '<option value="">Todos os status</option>' + Object.entries(STATUS).map(([s, n]) => `<option value="${s}">${n}</option>`).join("");
   $("a-filtro").onchange = painel;
 
-  window.Conta = { pedir, render: a => a == "pedidos" ? meus() : a == "admin" ? painel() : null };
+  // Custo real (milhas) da oferta pedida — só o dono vê
+  function interno(of) {
+    const op = of?.interno || window.INT?.rotas?.[of?.id]?.[0]; if (!op) return "";
+    return `<small class="int">🔒 ${Number(op.milhas).toLocaleString("pt-BR")} mi ${esc(op.milheiro_usado || op.programa)} + ${Math.round(op.taxas)} ${esc(op.moeda_taxas || op.moeda || "")} · custo R$ ${Number(op.reais).toLocaleString("pt-BR")}</small>`;
+  }
+  window.Conta = { eu: () => eu, token: () => API.token(), pedir, render: a => a == "pedidos" ? meus() : a == "admin" ? painel() : null };
   atualizar();
 })();

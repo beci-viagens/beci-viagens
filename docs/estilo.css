@@ -176,3 +176,5 @@ td select{padding:6px 8px;font-size:13px}
   nav{order:3;width:100%;margin-left:0;justify-content:center}#conta{margin-left:auto}.v{grid-template-columns:1fr auto}.v .ic{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.int{margin:0 16px 12px;padding:8px 10px;border-radius:10px;font:500 11px/1.5 var(--f-mono);color:var(--creme);background:rgba(255,59,74,.08);border:1px dashed rgba(255,59,74,.4)}
+small.int{display:block;margin:4px 0 0}
