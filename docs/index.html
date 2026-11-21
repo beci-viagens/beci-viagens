@@ -4,34 +4,53 @@
 <title>Beci Viagens</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600;700&family=Playfair+Display:ital,wght@1,700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilo.css">
 <!--artifact-head-end-->
 </head><body>
-<header><div class="w">
-  <div class="topo"><img src="logo.png" alt="Beci Viagens"><h1>Passagens em <em>milhas</em></h1></div>
+<div class="bar"><div class="w">
+  <img src="logo.png" alt="Beci Viagens">
+  <div class="vivo"><i></i><span id="u">CONECTANDO…</span></div>
   <nav><a href="#ofertas" id="t-ofertas" class="on">Ofertas</a><a href="#buscar" id="t-buscar">Buscar</a></nav>
-</div></header>
+</div></div>
 
-<main class="w" id="ofertas">
-  <small id="u"></small>
-  <div class="f">
+<section class="w hero">
+  <div>
+    <div class="eyebrow">Radar de milhas · Brasil → Mundo</div>
+    <h1>Seu próximo destino <em>em milhas</em></h1>
+    <p>Monitoramos Smiles, Azul, American, Flying Blue e outros programas a cada 4 horas e convertemos tudo para reais pelo milheiro do balcão.</p>
+    <div class="ctas"><a class="btn pri" href="#buscar">Buscar uma passagem →</a><a class="btn sec" href="#ofertas" id="ver">Ver ofertas</a></div>
+    <div class="stats"><div><b id="s-rotas">—</b><small>rotas no radar</small></div><div><b id="s-promo">—</b><small>promoções</small></div><div><b id="s-min">—</b><small>menor valor</small></div></div>
+  </div>
+  <div class="globo"><canvas id="cv" aria-label="Globo com rotas saindo do Brasil" role="img"></canvas><div class="leg">ROTAS ATIVAS SAINDO DO BRASIL</div></div>
+</section>
+
+<div class="ticker" aria-hidden="true"><div class="trilho" id="tk"></div></div>
+
+<main id="ofertas"><div class="w">
+  <div class="sec-tit"><h2>Ofertas <em>agora</em></h2><small id="cont"></small></div>
+  <div class="filtros">
     <select id="o" aria-label="Origem"><option value="">Todas origens</option></select>
     <select id="r" aria-label="Região"><option value="">Todas regiões</option></select>
     <select id="pg" aria-label="Programa"><option value="">Todos programas</option></select>
     <input id="mx" type="number" placeholder="Máx. R$" step="100" aria-label="Valor máximo em reais">
-    <label><input id="pr" type="checkbox" checked> Só promoções</label>
+    <label class="chk"><input id="pr" type="checkbox" checked> Só promoções</label>
   </div>
   <div class="g" id="g"></div>
-</main>
+</div></main>
 
-<main class="w" id="buscar" hidden>
-  <h2>🎙️ Fale ou escreva <em>o que precisa</em></h2>
-  <small>Ex.: "Tabitha, São Paulo para Belém dia 15 de dezembro de manhã" · "Rio para Lisboa 20/01 depois das 14h, 2 pessoas, direto"</small>
-  <div class="b"><textarea id="q" aria-label="O que você precisa"></textarea>
-    <div class="bt"><button class="mic" id="mic" title="Falar">🎤</button><button id="go">Buscar</button></div></div>
-  <div id="e"></div><div id="res"></div>
-</main>
+<main id="buscar" hidden><div class="w">
+  <div class="sec-tit"><h2>Fale e a gente <em>encontra</em></h2><small>origem · destino · data · horário · pessoas</small></div>
+  <div class="cmd"><div class="cmd-in">
+    <textarea id="q" rows="2" placeholder="Ex.: Tabitha, São Paulo para Belém dia 15 de dezembro de manhã" aria-label="O que você precisa"></textarea>
+    <div class="acoes"><button class="mic" id="mic" title="Falar" aria-label="Falar">🎤</button><button class="btn pri" id="go">Buscar</button></div>
+  </div></div>
+  <div class="chips" id="chips"></div>
+  <div class="exemplos" id="ex"></div>
+  <div class="res" id="res"></div>
+</div></main>
+
+<footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · VALORES EM R$ ESTIMADOS PELO MILHEIRO MÉDIO DO BALCÃO</div></footer>
 
 <script src="parser.js"></script>
 <script>
@@ -39,52 +58,132 @@
 const WORKER = "";
 const $ = i => document.getElementById(i);
 let D = [], cfg = { milheiro: {}, cotacao: { BRL: 1, USD: 5.6, EUR: 6.1 } };
+const fmt = n => n.toLocaleString("pt-BR");
+const brl = n => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const MES = ["JAN","FEV","MAR","ABR","MAI","JUN","JUL","AGO","SET","OUT","NOV","DEZ"];
+const dataBR = s => { const [a, m, d] = s.split("-"); return `${d} ${MES[m - 1]} ${a}`; };
 
-// Abas
+// Aeroportos: [lat, lon, cidade]
+const AP = {GRU:[-23.4,-46.5,"São Paulo"],CGH:[-23.6,-46.7,"São Paulo"],VCP:[-23,-47.1,"Campinas"],GIG:[-22.8,-43.2,"Rio de Janeiro"],SDU:[-22.9,-43.2,"Rio de Janeiro"],
+BSB:[-15.9,-47.9,"Brasília"],CNF:[-19.6,-43.97,"Belo Horizonte"],REC:[-8.1,-34.9,"Recife"],FOR:[-3.8,-38.5,"Fortaleza"],SSA:[-12.9,-38.3,"Salvador"],POA:[-30,-51.2,"Porto Alegre"],
+CWB:[-25.5,-49.2,"Curitiba"],FLN:[-27.7,-48.5,"Florianópolis"],BEL:[-1.4,-48.5,"Belém"],MAO:[-3,-60,"Manaus"],NAT:[-5.8,-35.4,"Natal"],
+LIS:[38.8,-9.1,"Lisboa"],OPO:[41.2,-8.7,"Porto"],MAD:[40.5,-3.6,"Madri"],BCN:[41.3,2.1,"Barcelona"],CDG:[49,2.5,"Paris"],LHR:[51.5,-.5,"Londres"],FCO:[41.8,12.2,"Roma"],
+FRA:[50,8.6,"Frankfurt"],AMS:[52.3,4.8,"Amsterdã"],MIA:[25.8,-80.3,"Miami"],MCO:[28.4,-81.3,"Orlando"],JFK:[40.6,-73.8,"Nova York"],FLL:[26.1,-80.2,"Fort Lauderdale"],
+CUN:[21,-86.9,"Cancún"],SCL:[-33.4,-70.8,"Santiago"],EZE:[-34.8,-58.5,"Buenos Aires"],MVD:[-34.8,-56,"Montevidéu"],LIM:[-12,-77.1,"Lima"],BOG:[4.7,-74.1,"Bogotá"],
+PTY:[9.1,-79.4,"Cidade do Panamá"],DXB:[25.3,55.4,"Dubai"],DOH:[25.3,51.6,"Doha"],NRT:[35.8,140.4,"Tóquio"],JNB:[-26.1,28.2,"Joanesburgo"],YYZ:[43.7,-79.6,"Toronto"],PUJ:[18.6,-68.4,"Punta Cana"]};
+const cidade = c => (AP[c] || [0, 0, c])[2];
+
+// ---------- Abas ----------
 function aba() {
   const b = location.hash === "#buscar";
   $("ofertas").hidden = b; $("buscar").hidden = !b;
   $("t-ofertas").classList.toggle("on", !b); $("t-buscar").classList.toggle("on", b);
+  if (b) setTimeout(() => $("q").focus({ preventScroll: true }), 50);
 }
 addEventListener("hashchange", aba); aba();
 
-// Ofertas
+// ---------- Ofertas ----------
 const fill = (id, k) => [...new Set(D.map(o => o[k]))].sort().forEach(v => $(id).add(new Option(v, v)));
 function show() {
   const o = $("o").value, r = $("r").value, p = $("pg").value, m = +$("mx").value || 1e9, pr = $("pr").checked;
-  $("g").innerHTML = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && (!p || x.programa == p) && x.reais <= m && (!pr || x.promo)).slice(0, 300).map(x =>
-    `<div class="c ${x.promo ? "p" : ""}"><div class="r">${x.origem} → ${x.destino}</div><small>${x.regiao_pt} · ${x.data}</small>
-    <div class="m">${x.milhas.toLocaleString("pt-BR")} milhas</div><small>+ ${Math.round(x.taxas)} ${x.moeda_taxas} de taxas · <span class="preco">≈ R$ ${x.reais.toLocaleString("pt-BR")}</span></small><br>
-    <span class="t">${x.programa}</span> <span class="t">${x.direto ? "direto" : "conexão"}</span> <span class="t">${x.assentos} assento(s)</span></div>`).join("") || "<p>Nenhuma oferta com esses filtros.</p>";
+  const L = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && (!p || x.programa == p) && x.reais <= m && (!pr || x.promo)).slice(0, 300);
+  $("cont").textContent = `${L.length} resultado(s)`;
+  $("g").innerHTML = L.map((x, i) => `<article class="pass ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}">
+    <div class="p-top"><span class="prog">${x.programa}</span>${x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
+    <div class="rota"><div><b>${x.origem}</b><small>${cidade(x.origem)}</small></div><div class="voo"></div><div><b>${x.destino}</b><small>${cidade(x.destino)}</small></div></div>
+    <div class="corte"></div>
+    <div class="p-bot"><div><small>Milhas</small><b>${fmt(x.milhas)}</b></div><div><small>Taxas</small><b>${Math.round(x.taxas)} ${x.moeda_taxas}</b></div><div class="val"><small>≈ Valor</small><b>${brl(x.reais)}</b></div></div>
+    <div class="meta">${dataBR(x.data)} · ${x.regiao_pt} · ${x.direto ? "direto" : "conexão"} · ${x.assentos} assento(s)</div></article>`).join("") || '<p class="aviso">Nenhuma oferta com esses filtros.</p>';
 }
-fetch("ofertas.json?" + Date.now()).then(r => r.json()).then(j => {
-  D = j.ofertas; if (j.milheiro) cfg = j;
-  $("u").textContent = "Atualizado: " + new Date(j.atualizado).toLocaleString("pt-BR") + (j.demo ? " · dados de demonstração" : "");
-  fill("o", "origem"); fill("r", "regiao_pt"); fill("pg", "programa"); show();
-}).catch(() => $("g").innerHTML = "<p>Não foi possível carregar as ofertas.</p>");
+$("g").addEventListener("pointermove", e => { const c = e.target.closest(".pass"); if (!c) return; const b = c.getBoundingClientRect();
+  c.style.setProperty("--mx", e.clientX - b.left + "px"); c.style.setProperty("--my", e.clientY - b.top + "px"); });
 ["o", "r", "pg", "mx", "pr"].forEach(i => $(i).oninput = show);
 
-// Buscar
+function contar(el, alvo, f = fmt) { const t0 = performance.now(); (function q(t) { const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3);
+  el.textContent = f(Math.round(alvo * e)); if (k < 1) requestAnimationFrame(q); })(t0); }
+
+fetch("ofertas.json?" + Date.now()).then(r => r.json()).then(j => {
+  D = j.ofertas; if (j.milheiro) cfg = j;
+  const d = new Date(j.atualizado);
+  $("u").textContent = (j.demo ? "DEMO · " : "AO VIVO · ") + d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const promos = D.filter(x => x.promo);
+  contar($("s-rotas"), D.length); contar($("s-promo"), promos.length); contar($("s-min"), Math.min(...D.map(x => x.reais)), brl);
+  const tk = promos.slice(0, 14).map(x => `<span><b>${x.origem} → ${x.destino}</b> ${cidade(x.destino)} · ${fmt(x.milhas)} mi ${x.programa} · <em>${brl(x.reais)}</em></span>`).join("");
+  $("tk").innerHTML = tk + tk;
+  fill("o", "origem"); fill("r", "regiao_pt"); fill("pg", "programa"); show();
+  rotas = [...new Map(D.map(x => [x.origem + x.destino, x])).values()].filter(x => AP[x.origem] && AP[x.destino]).map((x, i) => ({ a: AP[x.origem], b: AP[x.destino], promo: x.promo, t: -i * .35 }));
+}).catch(() => { $("g").innerHTML = '<p class="aviso">Não foi possível carregar as ofertas.</p>'; $("u").textContent = "OFFLINE"; });
+
+// ---------- Globo ----------
+let rotas = [];
+(function globo() {
+  const cv = $("cv"), cx = cv.getContext("2d"), parado = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const N = 1600, pts = [], g = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < N; i++) { const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y); pts.push([Math.cos(g * i) * r, y, Math.sin(g * i) * r]); }
+  const vec = ([la, lo]) => { const a = la * Math.PI / 180, b = lo * Math.PI / 180; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; };
+  let W, R, rot = 0.75, tilt = -0.25, tempo = 0;
+  const tam = () => { const d = devicePixelRatio || 1, s = cv.getBoundingClientRect().width; cv.width = cv.height = s * d; W = cv.width; R = W * 0.4; };
+  addEventListener("resize", tam); tam();
+  const proj = ([x, y, z]) => { const c = Math.cos(rot), s = Math.sin(rot); let X = x * c + z * s, Z = -x * s + z * c;
+    const ct = Math.cos(tilt), st = Math.sin(tilt); const Y = y * ct - Z * st; Z = y * st + Z * ct; return [W / 2 + X * R, W / 2 - Y * R, Z]; };
+  const slerp = (a, b, t) => { const d = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))), s = Math.sin(d) || 1;
+    const k1 = Math.sin((1 - t) * d) / s, k2 = Math.sin(t * d) / s, h = 1 + Math.sin(Math.PI * t) * d * 0.18;
+    return [(a[0] * k1 + b[0] * k2) * h, (a[1] * k1 + b[1] * k2) * h, (a[2] * k1 + b[2] * k2) * h]; };
+  function quadro() {
+    cx.clearRect(0, 0, W, W);
+    const anel = cx.createRadialGradient(W / 2, W / 2, R * .2, W / 2, W / 2, R * 1.08);
+    anel.addColorStop(0, "rgba(90,20,24,.0)"); anel.addColorStop(.92, "rgba(139,30,42,.25)"); anel.addColorStop(1, "rgba(255,59,74,0)");
+    cx.fillStyle = anel; cx.beginPath(); cx.arc(W / 2, W / 2, R * 1.08, 0, 7); cx.fill();
+    for (const p of pts) { const [x, y, z] = proj(p); if (z < -0.1) continue; const s = W / 300 * (0.6 + z * 0.6); cx.fillStyle = `rgba(251,225,215,${0.12 + z * 0.7})`; cx.fillRect(x - s / 2, y - s / 2, s, s); }
+    for (const r of rotas) {
+      r.t += parado ? 0 : 0.006; if (r.t > 1.6) r.t = -Math.random() * 0.6;
+      const a = vec(r.a), b = vec(r.b), fim = Math.max(0, Math.min(1, r.t)), ini = Math.max(0, r.t - 0.6);
+      if (fim <= 0) continue;
+      cx.beginPath(); let ok = false;
+      for (let k = 0; k <= 40; k++) { const t = ini + (fim - ini) * k / 40, [x, y, z] = proj(slerp(a, b, t));
+        if (z < 0) { ok = false; continue; } ok ? cx.lineTo(x, y) : cx.moveTo(x, y); ok = true; }
+      cx.strokeStyle = r.promo ? "rgba(255,90,80,.95)" : "rgba(251,243,234,.5)"; cx.lineWidth = W / 300; cx.shadowColor = "rgba(255,59,74,.8)"; cx.shadowBlur = r.promo ? W / 80 : 0; cx.stroke();
+      cx.shadowBlur = 0; const [hx, hy, hz] = proj(slerp(a, b, fim)); if (hz > 0 && r.t < 1) { cx.fillStyle = "#ffd8cc"; cx.beginPath(); cx.arc(hx, hy, W / 220, 0, 7); cx.fill(); }
+      for (const c of [a, b]) { const [x, y, z] = proj(c); if (z > 0) { cx.fillStyle = "rgba(255,59,74,.9)"; cx.beginPath(); cx.arc(x, y, W / 260, 0, 7); cx.fill(); } }
+    }
+    if (!parado) { tempo += 0.004; rot = 0.75 + Math.sin(tempo) * 0.9; }
+    requestAnimationFrame(quadro);
+  }
+  quadro();
+})();
+
+// ---------- Buscar ----------
+const EX = ["Tabitha, São Paulo para Belém dia 15 de dezembro de manhã", "Rio para Lisboa 20/01 depois das 14h, 2 pessoas", "Brasília para Miami dia 10 de março, direto", "GRU para Santiago amanhã à noite"];
+$("ex").innerHTML = EX.map(e => `<button type="button">${e}</button>`).join("");
+$("ex").onclick = e => { if (e.target.tagName === "BUTTON") { $("q").value = e.target.textContent; cresce(); chips(); buscar(); } };
+function chips() {
+  const t = $("q").value.trim(); if (!t) return $("chips").innerHTML = "";
+  const p = entender(t), c = (rot, v) => v ? `<span class="chip"><i>${rot}</i>${v}</span>` : `<span class="chip falta"><i>${rot}</i>?</span>`;
+  $("chips").innerHTML = (p.nome ? c("PASSAGEIRO", p.nome) : "") + c("DE", p.origem && p.origem.split(",")[0] + " " + cidade(p.origem.split(",")[0])) +
+    c("PARA", p.destino && p.destino.split(",")[0] + " " + cidade(p.destino.split(",")[0])) + c("DATA", p.data && dataBR(p.data)) +
+    (p.horario ? c("HORÁRIO", `${p.horario[0]}h–${p.horario[1]}h`) : "") + c("PESSOAS", p.passageiros) + (p.direto ? c("VOO", "direto") : "") + (p.cabine != "economy" ? c("CLASSE", p.cabine) : "");
+}
+$("q").addEventListener("input", () => { chips(); cresce(); });
+function cresce() { const q = $("q"); q.style.height = "auto"; q.style.height = q.scrollHeight + "px"; }
+
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SR) {
-  const sr = new SR(); sr.lang = "pt-BR";
-  sr.onresult = e => { $("q").value = e.results[0][0].transcript; buscar(); };
+  const sr = new SR(); sr.lang = "pt-BR"; sr.interimResults = true;
+  sr.onresult = e => { $("q").value = [...e.results].map(r => r[0].transcript).join(""); chips(); if (e.results[e.results.length - 1].isFinal) buscar(); };
   sr.onend = () => $("mic").classList.remove("rec");
-  sr.onerror = () => { $("mic").hidden = true; $("e").innerHTML = '<div class="e">Microfone indisponível aqui. Use o microfone do teclado do celular.</div>'; };
+  sr.onerror = () => { $("mic").classList.remove("rec"); $("mic").hidden = true; $("res").innerHTML = '<p class="aviso">Microfone indisponível aqui. Use o microfone do teclado do celular.</p>'; };
   $("mic").onclick = () => { $("mic").classList.add("rec"); try { sr.start(); } catch { sr.onerror(); } };
 } else $("mic").hidden = true;
 
 const hora = s => s ? s.slice(11, 16) : "--:--";
-const brl = n => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 async function buscar() {
+  chips();
   const p = entender($("q").value);
   const falta = [!p.origem && "origem", !p.destino && "destino", !p.data && "data"].filter(Boolean);
-  $("e").innerHTML = `<div class="e">${p.nome ? "👤 <b>" + p.nome + "</b> · " : ""}🛫 ${p.origem || "?"} → ${p.destino || "?"} · 📅 ${p.data ? p.data.split("-").reverse().join("/") : "?"}
-    ${p.horario ? `· 🕐 ${p.horario[0]}h–${p.horario[1]}h` : ""} · ${p.passageiros} pessoa(s)${p.direto ? " · direto" : ""} · ${p.cabine}</div>`;
-  if (falta.length) return $("res").innerHTML = `<p>Não entendi: ${falta.join(", ")}. Tente de novo.</p>`;
+  if (falta.length) return $("res").innerHTML = `<p class="aviso">Faltou: ${falta.join(", ")}. Tente dizer, por exemplo, "São Paulo para Belém dia 15 de dezembro".</p>`;
   const gf = `https://www.google.com/travel/flights?q=${encodeURIComponent(`voos de ${p.origem.split(",")[0]} para ${p.destino.split(",")[0]} em ${p.data} só ida`)}`;
-  if (!WORKER) return $("res").innerHTML = `<p>A busca em milhas ainda não está ligada neste site. <a href="${gf}" target="_blank" rel="noopener">Ver preço em dinheiro no Google Voos ↗</a></p>`;
-  $("res").innerHTML = "<p>Buscando…</p>";
+  if (!WORKER) return $("res").innerHTML = `<p class="aviso">A busca em milhas ainda não está ligada neste site. <a href="${gf}" target="_blank" rel="noopener">Ver preço em dinheiro no Google Voos ↗</a></p>`;
+  $("res").innerHTML = '<p class="aviso">Consultando programas de milhas…</p>';
   try {
     const u = `${WORKER}?origem=${p.origem}&destino=${p.destino}&data=${p.data}&cabine=${p.cabine}&direto=${p.direto ? 1 : 0}`;
     const j = await (await fetch(u)).json();
@@ -93,11 +192,12 @@ async function buscar() {
     if (p.horario) v = v.filter(x => { const h = +hora(x.sai).slice(0, 2); return h >= p.horario[0] && h < p.horario[1]; });
     v.forEach(x => x.reais = Math.round(x.milhas / 1000 * (cfg.milheiro[x.programa] ?? 30) + x.taxas * (cfg.cotacao[x.moeda] ?? 1)));
     v.sort((a, b) => a.reais - b.reais);
-    $("res").innerHTML = (v.length ? `<small>${v.length} voo(s), do mais barato ao mais caro (total para ${p.passageiros} pessoa(s)):</small>` + v.slice(0, 50).map(x => `<div class="v">
-      <div><div class="h">${hora(x.sai)} → ${hora(x.chega)}</div><small>${x.origem} → ${x.destino} · ✈️ ${x.voos} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + Math.floor(x.duracao / 60) + "h" + String(x.duracao % 60).padStart(2, "0") : ""}</small></div>
-      <div class="r">${brl(x.reais * p.passageiros)}<br><small>${x.milhas.toLocaleString("pt-BR")} milhas ${x.programa} + ${Math.round(x.taxas)} ${x.moeda}</small></div></div>`).join("")
-      : "<p>Nenhum voo em milhas com esses filtros.</p>") + `<p><a href="${gf}" target="_blank" rel="noopener">Comparar com o preço em dinheiro no Google Voos ↗</a></p>`;
-  } catch (e) { $("res").innerHTML = `<p>Erro: ${e.message}</p>`; }
+    $("res").innerHTML = (v.length ? v.slice(0, 50).map((x, i) => `<div class="v" style="--i:${Math.min(i, 10)}">
+      <div class="hr">${hora(x.sai)}<span>→</span>${hora(x.chega)}</div>
+      <div class="det">${x.origem} → ${x.destino} · ${x.voos} · ${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + Math.floor(x.duracao / 60) + "H" + String(x.duracao % 60).padStart(2, "0") : ""}<br>${fmt(x.milhas)} MI ${x.programa.toUpperCase()} + ${Math.round(x.taxas)} ${x.moeda}</div>
+      <div class="rs"><b>${brl(x.reais * p.passageiros)}</b><small>${p.passageiros > 1 ? "total " + p.passageiros + " pessoas" : "por pessoa"}</small></div></div>`).join("")
+      : '<p class="aviso">Nenhum voo em milhas com esses filtros.</p>') + `<p><a href="${gf}" target="_blank" rel="noopener">Comparar com o preço em dinheiro no Google Voos ↗</a></p>`;
+  } catch (e) { $("res").innerHTML = `<p class="aviso">Erro: ${e.message}</p>`; }
 }
 $("go").onclick = buscar;
 $("q").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); buscar(); } };
