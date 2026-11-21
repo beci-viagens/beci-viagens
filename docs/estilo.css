@@ -1,11 +1,15 @@
+/* Hailey: coloque os arquivos da fonte em docs/fontes/ com estes nomes */
+@font-face{font-family:Hailey;src:url(fontes/Hailey-Regular.woff2) format("woff2"),url(fontes/Hailey-Regular.otf) format("opentype"),url(fontes/Hailey-Regular.ttf) format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:Hailey;src:url(fontes/Hailey-Bold.woff2) format("woff2"),url(fontes/Hailey-Bold.otf) format("opentype"),url(fontes/Hailey-Bold.ttf) format("truetype");font-weight:600 800;font-display:swap}
 /* Beci Viagens — painel de milhas. Visual escuro único (vinho-noite), deliberado.
    Layout: barra de vidro fixa · hero com globo de rotas · letreiro · grade de cartões de embarque */
 :root{
   --bg:#3a1117;--bg2:#4a161e;--vidro:rgba(251,243,234,.07);--vidro2:rgba(251,243,234,.12);
   --linha:rgba(251,243,234,.16);--cartao:#25090e;--cartao2:#30101a;--creme:#fdf7f1;--mut:#e3c9c5;--fraco:#bf9d9a;
   --verm:#ff3b4a;--verm2:#ff7a59;--vinho:#5a1418;--vinho3:#8b1e2a;--ok:#4ade80;
-  --f-disp:"Space Grotesk",system-ui,sans-serif;--f-txt:Inter,system-ui,sans-serif;
-  --f-mono:"JetBrains Mono",ui-monospace,monospace;--f-serif:"Playfair Display",Georgia,serif;
+  /* Fonte oficial da Beci: Hailey em tudo. As outras só entram se o arquivo da Hailey não carregar. */
+  --f-disp:Hailey,"Space Grotesk",system-ui,sans-serif;--f-txt:Hailey,Inter,system-ui,sans-serif;
+  --f-mono:Hailey,"Space Grotesk",system-ui,sans-serif;--f-serif:Hailey,"Playfair Display",Georgia,serif;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
