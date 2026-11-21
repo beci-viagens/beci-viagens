@@ -23,7 +23,7 @@
     <div class="ctas"><a class="btn pri" href="#buscar">Buscar uma passagem →</a><a class="btn sec" href="#ofertas" id="ver">Ver ofertas</a></div>
     <div class="stats"><div><b id="s-rotas">—</b><small>rotas no radar</small></div><div><b id="s-promo">—</b><small>promoções</small></div><div><b id="s-min">—</b><small>menor valor</small></div></div>
   </div>
-  <div class="globo"><canvas id="cv" aria-label="Globo com rotas saindo do Brasil" role="img"></canvas><div class="leg">ROTAS ATIVAS SAINDO DO BRASIL</div></div>
+  <div class="globo"><canvas id="cv" aria-label="Globo com rotas saindo do Brasil" role="img"></canvas><div class="leg">CONEXÕES AO VIVO · MUNDO</div></div>
 </section>
 
 <div class="ticker" aria-hidden="true"><div class="trilho" id="tk"></div></div>
@@ -156,42 +156,71 @@ fetch("ofertas.json?" + Date.now()).then(r => r.json()).then(j => {
   $("mfonte").textContent = j.milheiro_fonte ? "Balcão de Milhas · " + new Date(j.milheiro_fonte.em).toLocaleDateString("pt-BR") : "valores de referência";
   $("mil").innerHTML = Object.entries(cfg.milheiro).sort((a, b) => a[1] - b[1]).map(([k, v]) =>
     `<div class="${lidos.has(k) ? "hoje" : ""}"><small>${nome(k)}</small><b>${brl2(v)}</b></div>`).join("");
-  rotas = [...new Map(D.map(x => [x.origem + x.destino, x])).values()].filter(x => AP[x.origem] && AP[x.destino]).map((x, i) => ({ a: AP[x.origem], b: AP[x.destino], promo: x.promo, t: -i * .35 }));
+  const v3 = ([la, lo]) => { const a = la * Math.PI / 180, b = lo * Math.PI / 180; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; };
+  rotas = [...new Map(D.map(x => [x.origem + x.destino, x])).values()].filter(x => AP[x.origem] && AP[x.destino]).map((x, i) => ({ a: v3(AP[x.origem]), b: v3(AP[x.destino]), promo: x.promo, t: -i * .35 }));
 }).catch(() => { $("g").innerHTML = '<p class="aviso">Não foi possível carregar as ofertas.</p>'; $("u").textContent = "OFFLINE"; });
 
-// ---------- Globo ----------
+// ---------- Globo: países em contorno neon + conexões pelo mundo ----------
 let rotas = [];
 (function globo() {
   const cv = $("cv"), cx = cv.getContext("2d"), parado = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const N = 1600, pts = [], g = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < N; i++) { const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y); pts.push([Math.cos(g * i) * r, y, Math.sin(g * i) * r]); }
-  const vec = ([la, lo]) => { const a = la * Math.PI / 180, b = lo * Math.PI / 180; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; };
-  let W, R, rot = 0.75, tilt = -0.25, tempo = 0;
-  const tam = () => { const d = devicePixelRatio || 1, s = cv.getBoundingClientRect().width; cv.width = cv.height = s * d; W = cv.width; R = W * 0.4; };
+  const vec = (la, lo) => { const a = la * Math.PI / 180, b = lo * Math.PI / 180; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; };
+  // Pontos de fundo (bem discretos)
+  const N = 900, pts = [], gold = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < N; i++) { const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y); pts.push([Math.cos(gold * i) * r, y, Math.sin(gold * i) * r]); }
+  // Fronteiras dos países (mundo.json: listas de lon,lat)
+  let linhas = [];
+  fetch("mundo.json").then(r => r.json()).then(L => { linhas = L.map(l => { const v = []; for (let i = 0; i < l.length; i += 2) v.push(vec(l[i + 1], l[i])); return v; }); }).catch(() => {});
+  // Grandes centros do mundo: as conexões saem de todos eles
+  const HUBS = [[40.6,-73.8],[34,-118.4],[25.8,-80.3],[41.9,-87.9],[43.7,-79.6],[19.4,-99.1],[9.1,-79.4],[4.7,-74.1],[-12,-77.1],[-33.4,-70.8],[-34.8,-58.5],
+    [-23.4,-46.5],[-22.8,-43.2],[-15.9,-47.9],[-8.1,-34.9],[-1.4,-48.5],[51.5,-.5],[49,2.5],[40.5,-3.6],[38.8,-9.1],[41.8,12.2],[50,8.6],[52.3,4.8],[55.8,37.6],
+    [41.3,28.8],[30.1,31.4],[25.3,55.4],[25.3,51.6],[-26.1,28.2],[-1.3,36.9],[6.6,3.3],[33.6,-7.6],[19.1,72.9],[28.6,77.1],[13.7,100.7],[1.4,104],[22.3,113.9],
+    [40.1,116.6],[31.2,121.8],[37.5,126.4],[35.8,140.4],[-33.9,151.2],[-37,174.8],[64.1,-21.9],[61.2,-149.9],[21.3,-157.9]].map(([a, b]) => vec(a, b));
+  const sorteio = () => { let i, j; do { i = Math.random() * HUBS.length | 0; j = Math.random() * HUBS.length | 0; } while (i == j); return { a: HUBS[i], b: HUBS[j], t: -Math.random() * 1.2, v: .004 + Math.random() * .004 }; };
+  const voos = Array.from({ length: 26 }, sorteio);
+  let W, R, rot = 0.9, tilt = -0.18;
+  const tam = () => { const d = Math.min(devicePixelRatio || 1, 2), s = cv.getBoundingClientRect().width; cv.width = cv.height = s * d; W = cv.width; R = W * 0.42; };
   addEventListener("resize", tam); tam();
-  const proj = ([x, y, z]) => { const c = Math.cos(rot), s = Math.sin(rot); let X = x * c + z * s, Z = -x * s + z * c;
+  const proj = ([x, y, z]) => { const c = Math.cos(rot), s = Math.sin(rot); const X = x * c + z * s; let Z = -x * s + z * c;
     const ct = Math.cos(tilt), st = Math.sin(tilt); const Y = y * ct - Z * st; Z = y * st + Z * ct; return [W / 2 + X * R, W / 2 - Y * R, Z]; };
   const slerp = (a, b, t) => { const d = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))), s = Math.sin(d) || 1;
-    const k1 = Math.sin((1 - t) * d) / s, k2 = Math.sin(t * d) / s, h = 1 + Math.sin(Math.PI * t) * d * 0.18;
+    const k1 = Math.sin((1 - t) * d) / s, k2 = Math.sin(t * d) / s, h = 1 + Math.sin(Math.PI * t) * d * 0.16;
     return [(a[0] * k1 + b[0] * k2) * h, (a[1] * k1 + b[1] * k2) * h, (a[2] * k1 + b[2] * k2) * h]; };
+  // Traça uma polilinha só do lado da frente (frente=true) ou de trás
+  function tracar(v, frente) { let on = false; for (const p of v) { const [x, y, z] = proj(p); if ((z >= 0) != frente) { on = false; continue; } on ? cx.lineTo(x, y) : cx.moveTo(x, y); on = true; } }
+  function arco(r, cor, larg, brilho) {
+    const ini = Math.max(0, r.t - 0.55), fim = Math.max(0, Math.min(1, r.t)); if (fim <= 0 || ini >= 1) return;
+    const seg = []; for (let k = 0; k <= 36; k++) seg.push(slerp(r.a, r.b, ini + (fim - ini) * k / 36));
+    cx.beginPath(); tracar(seg, true); cx.strokeStyle = cor; cx.lineWidth = larg; cx.shadowColor = cor; cx.shadowBlur = brilho; cx.stroke(); cx.shadowBlur = 0;
+    if (r.t < 1) { const [x, y, z] = proj(slerp(r.a, r.b, fim)); if (z > 0) { cx.fillStyle = "#ffe4dc"; cx.beginPath(); cx.arc(x, y, W / 260, 0, 7); cx.fill(); } }
+  }
+  let pulso = 0;
   function quadro() {
     cx.clearRect(0, 0, W, W);
-    const anel = cx.createRadialGradient(W / 2, W / 2, R * .2, W / 2, W / 2, R * 1.08);
-    anel.addColorStop(0, "rgba(90,20,24,.0)"); anel.addColorStop(.92, "rgba(139,30,42,.25)"); anel.addColorStop(1, "rgba(255,59,74,0)");
-    cx.fillStyle = anel; cx.beginPath(); cx.arc(W / 2, W / 2, R * 1.08, 0, 7); cx.fill();
-    for (const p of pts) { const [x, y, z] = proj(p); if (z < -0.1) continue; const s = W / 300 * (0.6 + z * 0.6); cx.fillStyle = `rgba(251,225,215,${0.12 + z * 0.7})`; cx.fillRect(x - s / 2, y - s / 2, s, s); }
-    for (const r of rotas) {
-      r.t += parado ? 0 : 0.006; if (r.t > 1.6) r.t = -Math.random() * 0.6;
-      const a = vec(r.a), b = vec(r.b), fim = Math.max(0, Math.min(1, r.t)), ini = Math.max(0, r.t - 0.6);
-      if (fim <= 0) continue;
-      cx.beginPath(); let ok = false;
-      for (let k = 0; k <= 40; k++) { const t = ini + (fim - ini) * k / 40, [x, y, z] = proj(slerp(a, b, t));
-        if (z < 0) { ok = false; continue; } ok ? cx.lineTo(x, y) : cx.moveTo(x, y); ok = true; }
-      cx.strokeStyle = r.promo ? "rgba(255,90,80,.95)" : "rgba(251,243,234,.5)"; cx.lineWidth = W / 300; cx.shadowColor = "rgba(255,59,74,.8)"; cx.shadowBlur = r.promo ? W / 80 : 0; cx.stroke();
-      cx.shadowBlur = 0; const [hx, hy, hz] = proj(slerp(a, b, fim)); if (hz > 0 && r.t < 1) { cx.fillStyle = "#ffd8cc"; cx.beginPath(); cx.arc(hx, hy, W / 220, 0, 7); cx.fill(); }
-      for (const c of [a, b]) { const [x, y, z] = proj(c); if (z > 0) { cx.fillStyle = "rgba(255,59,74,.9)"; cx.beginPath(); cx.arc(x, y, W / 260, 0, 7); cx.fill(); } }
-    }
-    if (!parado) { tempo += 0.004; rot = 0.75 + Math.sin(tempo) * 0.9; }
+    const u = W / 500;
+    // Aro e brilho da esfera
+    const g = cx.createRadialGradient(W / 2, W / 2, R * .55, W / 2, W / 2, R * 1.12);
+    g.addColorStop(0, "rgba(90,20,24,0)"); g.addColorStop(.88, "rgba(255,59,74,.10)"); g.addColorStop(.97, "rgba(255,59,74,.22)"); g.addColorStop(1, "rgba(255,59,74,0)");
+    cx.fillStyle = g; cx.beginPath(); cx.arc(W / 2, W / 2, R * 1.12, 0, 7); cx.fill();
+    cx.beginPath(); cx.arc(W / 2, W / 2, R, 0, 7); cx.strokeStyle = "rgba(255,90,80,.35)"; cx.lineWidth = u; cx.stroke();
+    // Lado de trás do mapa (vazado, aparece através do globo)
+    cx.beginPath(); for (const l of linhas) tracar(l, false); cx.strokeStyle = "rgba(255,120,110,.10)"; cx.lineWidth = u * .8; cx.stroke();
+    // Pontos
+    for (const p of pts) { const [x, y, z] = proj(p); if (z < 0) continue; cx.fillStyle = `rgba(251,225,215,${z * 0.22})`; cx.fillRect(x, y, u * 1.2, u * 1.2); }
+    // Frente do mapa: contorno neon (halo largo + linha fina)
+    cx.beginPath(); for (const l of linhas) tracar(l, true);
+    cx.strokeStyle = "rgba(255,59,74,.16)"; cx.lineWidth = u * 4; cx.stroke();
+    cx.strokeStyle = "rgba(255,110,95,.85)"; cx.lineWidth = u * 1.1; cx.stroke();
+    // Conexões entre países do mundo todo
+    for (const r of voos) { r.t += parado ? 0 : r.v; if (r.t > 1.55) Object.assign(r, sorteio()); arco(r, "rgba(251,226,210,.55)", u * 1.2, u * 6); }
+    // Rotas das ofertas (saindo do Brasil) em destaque
+    for (const r of rotas) { r.t += parado ? 0 : 0.005; if (r.t > 1.6) r.t = -Math.random() * 0.6; arco(r, r.promo ? "rgba(255,70,80,.95)" : "rgba(255,150,120,.7)", u * 1.8, u * 10); }
+    // Cidades com pulso
+    pulso = (pulso + (parado ? 0 : .012)) % 1;
+    for (const c of HUBS) { const [x, y, z] = proj(c); if (z < 0.05) continue;
+      cx.fillStyle = `rgba(255,80,85,${.5 + z * .5})`; cx.beginPath(); cx.arc(x, y, u * 1.8, 0, 7); cx.fill();
+      cx.strokeStyle = `rgba(255,80,85,${(1 - pulso) * .5 * z})`; cx.lineWidth = u; cx.beginPath(); cx.arc(x, y, u * (2 + pulso * 9), 0, 7); cx.stroke(); }
+    if (!parado) rot += 0.0022;
     requestAnimationFrame(quadro);
   }
   quadro();
