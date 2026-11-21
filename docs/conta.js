@@ -12,7 +12,9 @@
     const ler = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch { return mem; } };
     let mem = {};
     const gravar = d => { mem = d; try { localStorage.setItem(K, JSON.stringify(d)); } catch {} };
-    const db = () => { const d = ler(); d.usuarios ??= []; d.pedidos ??= []; return d; };
+    // Conta de dono já criada na demonstração (no site real, o dono é definido no Supabase)
+    const DONO = { id: "dono", email: "dono@beciviagens.com.br", senha: "beci2026", nome: "Beci Viagens", telefone: "", papel: "admin" };
+    const db = () => { const d = ler(); d.usuarios ??= []; d.pedidos ??= []; if (!d.usuarios.some(u => u.email == DONO.email)) d.usuarios.push(DONO); return d; };
     return {
       demo: true,
       async cadastrar({ email, senha, nome, telefone }) {
@@ -33,6 +35,7 @@
       async todosPedidos() { const d = db(); return d.pedidos.map(p => ({ ...p, perfis: d.usuarios.find(u => u.id == p.user_id) })).reverse(); },
       async mudarStatus(id, status) { const d = db(); d.pedidos.find(p => p.id == id).status = status; gravar(d); },
       async interno() { return (await fetch("interno-demo.json")).json(); },
+      async salvarCotacao(id, c) { const d = db(); Object.assign(d.pedidos.find(p => p.id == id), c); gravar(d); },
       async token() { return null; },
     };
   }
@@ -53,6 +56,7 @@
       async todosPedidos() { return ok(await sb.from("pedidos").select("*, perfis(nome,email,telefone)").order("criado_em", { ascending: false })); },
       async mudarStatus(id, status) { ok(await sb.from("pedidos").update({ status }).eq("id", id)); },
       async interno() { return ok(await sb.from("interno").select("dados").eq("id", 1).single()).dados; },
+      async salvarCotacao(id, c) { ok(await sb.from("pedidos").update(c).eq("id", id)); },
       async token() { return (await sb.auth.getSession()).data.session?.access_token || null; },
     };
   }
@@ -81,7 +85,7 @@
       <button type="button" class="x" aria-label="Fechar">×</button>
       <div class="eyebrow">${cad ? "Criar conta" : "Área do cliente"}</div>
       <h3>${cad ? "Bem-vindo à <em>Beci</em>" : "Entre na sua <em>conta</em>"}</h3>
-      ${API.demo ? '<p class="nota">Modo demonstração: as contas ficam só neste navegador. Use um e-mail que começa com "admin" para testar o painel do dono.</p>' : ""}
+      ${API.demo ? '<p class="nota">Modo demonstração: as contas ficam só neste navegador. Dono: <b>dono@beciviagens.com.br</b> · senha <b>beci2026</b>.</p>' : ""}
       ${cad ? `<label>Nome<input id="l-nome" required autocomplete="name"></label>
       <label>WhatsApp<input id="l-tel" required inputmode="tel" placeholder="(11) 99999-9999" autocomplete="tel"></label>` : ""}
       <label>E-mail<input id="l-email" type="email" required autocomplete="email"></label>
@@ -164,23 +168,89 @@
       : '<p class="aviso">Você ainda não pediu nenhuma cotação. Clique em uma oferta para começar.</p>';
   }
 
+  // ---------- Sugestão de preço que aprende com o histórico ----------
+  // Olha cotações já decididas (fechadas = aceitas, perdidas = recusadas) parecidas com esta
+  // e pondera: mesmo cliente (peso 3), mesma rota (2), mesma região (1), mesma companhia (1).
+  const PADRAO = () => (window.INT?.margem ?? 15) / 100;
+  const margemDe = p => p.custo > 0 && p.preco_final > 0 ? p.preco_final / p.custo - 1 : null;
+  const rotaDe = p => `${p.oferta?.origem}-${p.oferta?.destino}`;
+  function sugerir(ped, todos) {
+    const sim = h => { let w = 0, por = [];
+      if (h.user_id == ped.user_id) { w += 3; por.push("cliente"); }
+      if (rotaDe(h) == rotaDe(ped)) { w += 2; por.push("rota"); }
+      if (h.oferta?.regiao && h.oferta?.regiao == ped.oferta?.regiao) { w += 1; por.push("região"); }
+      if (h.oferta?.cias && h.oferta?.cias == ped.oferta?.cias) { w += 1; por.push("companhia"); }
+      return { w, por }; };
+    const hist = todos.filter(h => h.id != ped.id && margemDe(h) != null && (h.status == "fechado" || h.status == "perdido")).map(h => ({ h, m: margemDe(h), ...sim(h) })).filter(x => x.w > 0);
+    const ganhos = hist.filter(x => x.h.status == "fechado"), perdas = hist.filter(x => x.h.status == "perdido");
+    let m = PADRAO(), motivo = "margem padrão (ainda sem histórico parecido)";
+    if (ganhos.length) {
+      m = ganhos.reduce((s, x) => s + x.w * x.m, 0) / ganhos.reduce((s, x) => s + x.w, 0);
+      const conta = k => ganhos.filter(x => x.por.includes(k)).length, partes = [];
+      [["cliente", "deste cliente"], ["rota", "nesta rota"], ["região", "nesta região"], ["companhia", "nesta companhia"]].forEach(([k, txt]) => { const n = conta(k); if (n) partes.push(`${n} ${txt}`); });
+      motivo = `média ponderada de ${ganhos.length} venda(s) fechada(s): ${partes.join(", ")}`;
+    }
+    // Se perdemos vendas parecidas com margem igual ou menor, puxa para baixo
+    const perdeuAbaixo = perdas.filter(x => x.m <= m);
+    if (perdeuAbaixo.length) { const ml = Math.min(...perdeuAbaixo.map(x => x.m)); m = Math.max(0.03, ml * 0.9); motivo += ` · reduzida: ${perdeuAbaixo.length} perdida(s) com margem até ${Math.round(ml * 100)}%`; }
+    const conf = ganhos.length + perdas.length >= 5 ? "alta" : ganhos.length + perdas.length >= 2 ? "média" : "baixa";
+    return { m, motivo, conf };
+  }
+
   // ---------- Painel do dono ----------
+  let TODOS = [];
+  const brl = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const pct = m => (m * 100).toFixed(1).replace(".", ",") + "%";
   async function painel() {
     if (eu?.papel != "admin") return $("l-admin").innerHTML = '<p class="aviso">Área restrita ao dono da Beci Viagens.</p>';
-    const L = await API.todosPedidos(), f = $("a-filtro").value;
+    const L = TODOS = await API.todosPedidos(), f = $("a-filtro").value;
     const cont = Object.fromEntries(Object.keys(STATUS).map(s => [s, L.filter(p => p.status == s).length]));
-    $("a-kpi").innerHTML = `<div><b>${L.length}</b><small>pedidos</small></div>` + Object.entries(STATUS).map(([s, n]) => `<div><b>${cont[s]}</b><small>${n}</small></div>`).join("");
+    const fech = L.filter(p => p.status == "fechado" && margemDe(p) != null), perd = L.filter(p => p.status == "perdido" && margemDe(p) != null);
+    const media = a => a.length ? pct(a.reduce((s, p) => s + margemDe(p), 0) / a.length) : "—";
+    const lucro = fech.reduce((s, p) => s + (p.preco_final - p.custo), 0);
+    $("a-kpi").innerHTML = `<div><b>${L.length}</b><small>pedidos</small></div>` + Object.entries(STATUS).map(([s, n]) => `<div><b>${cont[s]}</b><small>${n}</small></div>`).join("") +
+      `<div><b>${media(fech)}</b><small>margem fechadas</small></div><div><b>${media(perd)}</b><small>margem perdidas</small></div><div><b>${brl(lucro)}</b><small>lucro fechado</small></div>`;
     const V = L.filter(p => !f || p.status == f);
-    $("l-admin").innerHTML = V.length ? `<div class="tab"><table><thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Rota</th><th>Ida / volta</th><th>Pessoas</th><th>Status</th><th></th></tr></thead><tbody>` +
-      V.map(p => { const tel = String(p.telefone || p.perfis?.telefone || "").replace(/\D/g, ""), wa = tel ? `https://wa.me/${tel.length <= 11 ? "55" + tel : tel}?text=${encodeURIComponent(`Olá, ${p.nome}! Aqui é da Beci Viagens, sobre seu pedido nº ${p.id} (${p.oferta?.origem} → ${p.oferta?.destino}).`)}` : "";
-        return `<tr><td>${p.id}</td><td>${dBR(p.criado_em)}</td><td><b>${esc(p.nome)}</b><small>${esc(p.perfis?.email || "")}<br>${esc(p.telefone)}</small></td>
-        <td><b>${esc(p.oferta?.origem)} → ${esc(p.oferta?.destino)}</b><small>${esc(p.oferta?.resumo || "")}</small>${interno(p.oferta)}</td>
-        <td>${dBR(p.data_ida)}<small>${p.data_volta ? dBR(p.data_volta) : "só ida"}${p.flexivel ? " · flexível" : ""}</small></td>
-        <td>${p.adultos}A ${p.criancas}C ${p.bebes}B<small>${esc(p.classe)} · ${esc(p.bagagem)}</small></td>
-        <td><select data-id="${p.id}" aria-label="Status do pedido ${p.id}">${Object.entries(STATUS).map(([s, n]) => `<option value="${s}"${s == p.status ? " selected" : ""}>${n}</option>`).join("")}</select></td>
-        <td>${wa ? `<a class="btn sec mini" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</td></tr>${p.obs ? `<tr class="obs"><td></td><td colspan="7">📝 ${esc(p.obs)}</td></tr>` : ""}`; }).join("") + "</tbody></table></div>"
-      : '<p class="aviso">Nenhum pedido ainda.</p>';
-    $("l-admin").querySelectorAll("select").forEach(s => s.onchange = async () => { await API.mudarStatus(+s.dataset.id, s.value); painel(); });
+    $("l-admin").innerHTML = V.length ? V.map(cartaoPedido).join("") : '<p class="aviso">Nenhum pedido ainda.</p>';
+    $("l-admin").querySelectorAll("select[data-id]").forEach(s => s.onchange = async () => { await API.mudarStatus(+s.dataset.id, s.value); painel(); });
+    $("l-admin").querySelectorAll(".cot").forEach(ligarCotacao);
+  }
+  function cartaoPedido(p) {
+    const tel = String(p.telefone || p.perfis?.telefone || "").replace(/\D/g, ""), wa = tel.length <= 11 ? "55" + tel : tel;
+    const pax = (p.adultos || 0) + (p.criancas || 0), op = p.oferta?.interno || window.INT?.rotas?.[p.oferta?.id]?.[0];
+    const custo = p.custo ?? (op ? Math.round(op.reais * Math.max(1, pax)) : "");
+    const s = sugerir(p, TODOS);
+    return `<article class="pc">
+      <div class="pc-top"><div><b>Nº ${p.id}</b> · ${dBR(p.criado_em)} · <b>${esc(p.nome)}</b> <small>${esc(p.telefone)} · ${esc(p.perfis?.email || "")}</small></div>
+        <div class="pc-ac"><select data-id="${p.id}" aria-label="Status do pedido ${p.id}">${Object.entries(STATUS).map(([k, n]) => `<option value="${k}"${k == p.status ? " selected" : ""}>${n}</option>`).join("")}</select>
+        ${tel ? `<a class="btn sec mini" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</div></div>
+      <div class="pc-info"><b class="rt">${esc(p.oferta?.origem)} → ${esc(p.oferta?.destino)}</b> <small>${esc(p.oferta?.resumo || "")}</small>
+        <small>${p.adultos}A ${p.criancas}C ${p.bebes}B · ida ${dBR(p.data_ida)} · ${p.data_volta ? "volta " + dBR(p.data_volta) : "só ida"}${p.flexivel ? " · flexível" : ""} · ${esc(p.classe)} · ${esc(p.bagagem)}</small>
+        ${p.obs ? `<small>📝 ${esc(p.obs)}</small>` : ""}${interno(p.oferta)}</div>
+      <div class="cot" data-id="${p.id}" data-sug="${s.m}" data-pax="${Math.max(1, pax)}" data-nome="${esc((p.nome || "").split(" ")[0])}" data-tel="${wa}"
+        data-rota="${esc(p.oferta?.origem)} → ${esc(p.oferta?.destino)}" data-datas="ida ${dBR(p.data_ida)}${p.data_volta ? ", volta " + dBR(p.data_volta) : ""}">
+        <label>Custo total<input type="number" class="c-custo" value="${custo}" min="0" step="10"></label>
+        <label>Preço final ao cliente<input type="number" class="c-preco" value="${p.preco_final ?? ""}" min="0" step="10"></label>
+        <div class="c-res"></div>
+        <div class="c-sug">💡 Sugestão <b class="c-sv"></b> <span>${esc(s.motivo)} · confiança ${s.conf}</span> <button type="button" class="btn sec mini c-usar">Usar sugestão</button></div>
+        <div class="c-bt"><button type="button" class="btn pri mini c-salvar">Salvar cotação</button><a class="btn mini c-enviar wa" target="_blank" rel="noopener">Enviar cotação ao cliente</a><span class="c-ok"></span></div>
+      </div></article>`;
+  }
+  function ligarCotacao(el) {
+    const q = c => el.querySelector(c), id = +el.dataset.id, sug = +el.dataset.sug, pax = +el.dataset.pax;
+    const atual = () => { const c = +q(".c-custo").value || 0, pr = +q(".c-preco").value || 0;
+      q(".c-sv").textContent = c ? `${brl(Math.ceil(c * (1 + sug) / 10) * 10)} (${pct(sug)})` : pct(sug);
+      q(".c-res").innerHTML = c && pr ? `Margem <b>${pct(pr / c - 1)}</b> · lucro <b>${brl(pr - c)}</b> · ${brl(pr / pax)} por pessoa` : "Preencha custo e preço";
+      q(".c-res").classList.toggle("neg", !!(c && pr && pr < c));
+      const msg = `Olá, ${el.dataset.nome}! Aqui é da Beci Viagens ✈️\n\nSua cotação nº ${id}:\n*${el.dataset.rota}* · ${el.dataset.datas}\n\n💰 *${brl(pr)}* no total (${brl(pr / pax)} por pessoa)\n\nValores sujeitos à disponibilidade. Para garantir, é só responder aqui!`;
+      q(".c-enviar").href = pr ? `https://wa.me/${el.dataset.tel}?text=${encodeURIComponent(msg)}` : "#"; };
+    q(".c-custo").oninput = q(".c-preco").oninput = atual;
+    q(".c-usar").onclick = () => { const c = +q(".c-custo").value || 0; if (c) { q(".c-preco").value = Math.ceil(c * (1 + sug) / 10) * 10; atual(); } };
+    q(".c-salvar").onclick = async () => { const c = +q(".c-custo").value || null, pr = +q(".c-preco").value || null;
+      await API.salvarCotacao(id, { custo: c, preco_final: pr, cotado_em: new Date().toISOString(), ...(TODOS.find(p => p.id == id)?.status == "novo" ? { status: "cotando" } : {}) });
+      q(".c-ok").textContent = "Salvo ✓"; setTimeout(painel, 600); };
+    q(".c-enviar").onclick = e => { if (!(+q(".c-preco").value)) { e.preventDefault(); q(".c-ok").textContent = "Defina o preço primeiro"; } };
+    atual();
   }
   $("a-filtro").innerHTML = '<option value="">Todos os status</option>' + Object.entries(STATUS).map(([s, n]) => `<option value="${s}">${n}</option>`).join("");
   $("a-filtro").onchange = painel;

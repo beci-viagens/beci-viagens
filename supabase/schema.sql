@@ -19,11 +19,17 @@ create table if not exists pedidos (
 );
 
 -- Cria o perfil automaticamente no cadastro
+-- E-mails dos donos: quem se cadastrar com um destes e-mails já entra como dono (admin).
+create table if not exists donos (email text primary key);
+alter table donos enable row level security;  -- sem políticas: o site não lê
+-- insert into donos (email) values ('email-do-dono@exemplo.com');   ← coloque o seu e-mail e rode
+
 create or replace function public.novo_usuario() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into perfis (id, email, nome, telefone)
-  values (new.id, new.email, new.raw_user_meta_data->>'nome', new.raw_user_meta_data->>'telefone');
+  insert into perfis (id, email, nome, telefone, papel)
+  values (new.id, new.email, new.raw_user_meta_data->>'nome', new.raw_user_meta_data->>'telefone',
+          case when exists (select 1 from donos where lower(email) = lower(new.email)) then 'admin' else 'cliente' end);
   return new;
 end $$;
 drop trigger if exists ao_cadastrar on auth.users;
@@ -59,3 +65,9 @@ create table if not exists interno (id int primary key, dados jsonb, atualizado 
 alter table interno enable row level security;
 drop policy if exists interno_admin on interno;
 create policy interno_admin on interno for select using (is_admin());
+
+-- Cotação por pedido (preço definido pelo dono em cada caso). Serve também de histórico para a sugestão de preço.
+alter table pedidos add column if not exists custo numeric;         -- custo total do pedido (milhas + taxas)
+alter table pedidos add column if not exists preco_final numeric;   -- preço total cotado ao cliente
+alter table pedidos add column if not exists programa text;         -- programa usado para emitir
+alter table pedidos add column if not exists cotado_em timestamptz;

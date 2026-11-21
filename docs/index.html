@@ -149,7 +149,7 @@ $("g").addEventListener("pointermove", e => { const c = e.target.closest(".pass"
   c.style.setProperty("--mx", e.clientX - b.left + "px"); c.style.setProperty("--my", e.clientY - b.top + "px"); });
 ["o", "r", "mx", "pr"].forEach(i => $(i).oninput = show);
 let VIS = [], VOOS = [], PAX = 1;
-const ofertaDe = x => ({ id: x.id, origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: x.data,
+const ofertaDe = x => ({ id: x.id, origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: x.data, regiao: x.regiao_pt, cias: x.cias,
   resumo: `Voa ${nomeCia(x.cias)} · a partir de ${brl(x.preco)} por pessoa · ${dataBR(x.data)} · ${x.direto ? "voo direto" : "com conexão"}` });
 // Linha interna do cartão (só dono): milhas, programa, custo e lucro
 function interno(x) {

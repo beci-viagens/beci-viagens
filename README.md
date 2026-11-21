@@ -50,3 +50,12 @@ Quando alguém se cadastra no site, chegam duas mensagens sozinhas, enviadas pel
 A cada **pedido novo**, a Beci também recebe automaticamente o resumo completo (rota, pessoas, datas, classe, bagagem, observações).
 
 Para ligar: depois do `schema.sql`, rode `supabase/whatsapp.sql` no *SQL Editor* do Supabase. No fim do arquivo, preencha os dados da Z-API e o número da Beci. As credenciais ficam numa tabela que o site não consegue ler.
+
+## Cotação por cliente e preço que aprende
+- No **Painel**, cada pedido tem uma área de cotação: **custo total** (já vem preenchido pelo robô e pode ser editado), **preço final** daquele cliente, **margem e lucro na hora**, além do botão **"Enviar cotação ao cliente"** pelo WhatsApp.
+- A **sugestão de preço** aprende com o seu histórico. Ela olha as cotações **fechadas** e **perdidas** parecidas e dá mais peso ao mesmo cliente (3), à mesma rota (2), à mesma região (1) e à mesma companhia (1). Se você perdeu vendas parecidas com margem menor, a sugestão baixa. O motivo e o nível de confiança aparecem ao lado.
+- O preço das ofertas no site continua sendo o "a partir de", com a `margem_percentual` padrão.
+
+## Conta do dono
+- **Site real:** no Supabase, rode `insert into donos (email) values ('seu-email');` e depois **cadastre-se no site com esse e-mail**. A conta já nasce como dono.
+- **Demonstração:** entre com **dono@beciviagens.com.br** e a senha **beci2026**.
