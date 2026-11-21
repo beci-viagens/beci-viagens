@@ -51,6 +51,15 @@
     <textarea id="q" rows="2" placeholder="Ex.: Tabitha, São Paulo para Belém dia 15 de dezembro de manhã" aria-label="O que você precisa"></textarea>
     <div class="acoes"><button class="mic" id="mic" title="Falar" aria-label="Falar">🎤</button><button class="btn pri" id="go">Buscar</button></div>
   </div></div>
+  <div class="campos" id="campos">
+    <label>Origem<input id="f-or" list="dl-aero" placeholder="Cidade ou aeroporto" autocomplete="off"><small id="f-or-n"></small></label>
+    <button type="button" class="troca-btn" id="f-troca" title="Inverter origem e destino" aria-label="Inverter origem e destino">⇄</button>
+    <label>Destino<input id="f-de" list="dl-aero" placeholder="Cidade ou aeroporto" autocomplete="off"><small id="f-de-n"></small></label>
+    <label>Ida<input id="f-ida" type="date"></label>
+    <label>Volta <small>(opcional)</small><input id="f-volta" type="date"></label>
+    <label class="pq">Pessoas<input id="f-pax" type="number" min="1" value="1"></label>
+  </div>
+  <datalist id="dl-aero"></datalist>
   <div class="chips" id="chips"></div>
   <div class="exemplos" id="ex"></div>
   <div class="res" id="res"></div>
@@ -96,7 +105,7 @@ LIS:[38.8,-9.1,"Lisboa"],OPO:[41.2,-8.7,"Porto"],MAD:[40.5,-3.6,"Madri"],BCN:[41
 FRA:[50,8.6,"Frankfurt"],AMS:[52.3,4.8,"Amsterdã"],MIA:[25.8,-80.3,"Miami"],MCO:[28.4,-81.3,"Orlando"],JFK:[40.6,-73.8,"Nova York"],FLL:[26.1,-80.2,"Fort Lauderdale"],
 CUN:[21,-86.9,"Cancún"],SCL:[-33.4,-70.8,"Santiago"],EZE:[-34.8,-58.5,"Buenos Aires"],MVD:[-34.8,-56,"Montevidéu"],LIM:[-12,-77.1,"Lima"],BOG:[4.7,-74.1,"Bogotá"],
 PTY:[9.1,-79.4,"Cidade do Panamá"],DXB:[25.3,55.4,"Dubai"],DOH:[25.3,51.6,"Doha"],NRT:[35.8,140.4,"Tóquio"],JNB:[-26.1,28.2,"Joanesburgo"],YYZ:[43.7,-79.6,"Toronto"],PUJ:[18.6,-68.4,"Punta Cana"]};
-const cidade = c => (AP[c] || [0, 0, c])[2];
+const cidade = c => AP[c]?.[2] || (typeof aeroInfo == "function" && aeroInfo(c)?.[0]) || c;
 const NOMES = {smiles:"Smiles",azul:"Azul Fidelidade",azul_mundo:"Azul pelo Mundo",latampass:"LATAM Pass",iberia:"Iberia Plus",tap:"TAP Miles&Go",
 american:"AAdvantage",united:"United MileagePlus",delta:"Delta SkyMiles",aeroplan:"Aeroplan",flyingblue:"Flying Blue",qatar:"Qatar Privilege Club",
 emirates:"Emirates Skywards",etihad:"Etihad Guest",turkish:"Turkish Miles&Smiles",lifemiles:"LifeMiles",connectmiles:"Copa ConnectMiles",alaska:"Alaska Mileage Plan",
@@ -240,51 +249,89 @@ let rotas = [];
   quadro();
 })();
 
-// ---------- Buscar ----------
-const EX = ["Tabitha, São Paulo para Belém dia 15 de dezembro de manhã", "Rio para Lisboa 20/01 depois das 14h, 2 pessoas", "Brasília para Miami dia 10 de março, direto", "GRU para Santiago amanhã à noite"];
+// ---------- Buscar (só o dono): qualquer aeroporto do mundo, ida e volta ----------
+const EX = ["Tabitha, São Paulo para Belém dia 15 de dezembro de manhã", "Lisboa para Tóquio 10/02 volta 25/02", "Londres para Nova York 3 de março, volta dia 17, 2 pessoas", "Joanesburgo para Sydney 5 de abril ficando 12 dias"];
 $("ex").innerHTML = EX.map(e => `<button type="button">${e}</button>`).join("");
-$("ex").onclick = e => { if (e.target.tagName === "BUTTON") { $("q").value = e.target.textContent; cresce(); chips(); buscar(); } };
-function chips() {
-  const t = $("q").value.trim(); if (!t) return $("chips").innerHTML = "";
-  const p = entender(t), c = (rot, v) => v ? `<span class="chip"><i>${rot}</i>${v}</span>` : `<span class="chip falta"><i>${rot}</i>?</span>`;
-  $("chips").innerHTML = (p.nome ? c("PASSAGEIRO", p.nome) : "") + c("DE", p.origem && p.origem.split(",")[0] + " " + cidade(p.origem.split(",")[0])) +
-    c("PARA", p.destino && p.destino.split(",")[0] + " " + cidade(p.destino.split(",")[0])) + c("DATA", p.data && dataBR(p.data)) +
-    (p.horario ? c("HORÁRIO", `${p.horario[0]}h–${p.horario[1]}h`) : "") + c("PESSOAS", p.passageiros) + (p.direto ? c("VOO", "direto") : "") + (p.cabine != "economy" ? c("CLASSE", p.cabine) : "");
+$("ex").onclick = e => { if (e.target.tagName === "BUTTON") { $("q").value = e.target.textContent; cresce(); ler(); buscar(); } };
+
+// Base mundial de aeroportos (carrega só quando a aba Buscar abre)
+let aeroOk = null;
+function carregarAero() {
+  return aeroOk ||= fetch("aeroportos.json").then(r => r.json()).then(L => {
+    carregarAeroportos(L);
+    $("dl-aero").innerHTML = L.map(([c, cid, pais, n]) => `<option value="${c}">${cid}, ${pais} · ${n}</option>`).join("");
+  }).catch(() => {});
 }
-$("q").addEventListener("input", () => { chips(); cresce(); });
+addEventListener("hashchange", () => { if (location.hash == "#buscar") carregarAero(); });
+if (location.hash == "#buscar") carregarAero();
+const nomeAero = c => { const i = aeroInfo(c); return AP[c]?.[2] || (i ? `${i[0]}, ${i[1]}` : ""); };
+// Aceita "GRU", "GRU,CGH" ou um nome de cidade digitado
+function codigos(v) {
+  v = v.trim(); if (!v) return "";
+  if (/^[A-Za-z]{3}(\s*,\s*[A-Za-z]{3})*$/.test(v)) return v.toUpperCase().replace(/\s/g, "");
+  const p = entender(v + " "); return p.origem || "";
+}
+function legenda(id) { const c = codigos($(id).value); $(id + "-n").textContent = c ? c.split(",").slice(0, 4).map(x => x + " " + nomeAero(x)).join(" · ") + (c.split(",").length > 4 ? " …" : "") : ""; }
+["f-or", "f-de"].forEach(id => $(id).addEventListener("input", () => legenda(id)));
+$("f-troca").onclick = () => { const a = $("f-or").value; $("f-or").value = $("f-de").value; $("f-de").value = a; legenda("f-or"); legenda("f-de"); };
+
+// A frase preenche os campos
+let P = {};
+function ler() {
+  const t = $("q").value.trim(); if (!t) return $("chips").innerHTML = "";
+  P = entender(t);
+  if (P.origem) $("f-or").value = P.origem; if (P.destino) $("f-de").value = P.destino;
+  if (P.data) $("f-ida").value = P.data; $("f-volta").value = P.volta || ""; $("f-pax").value = P.passageiros;
+  legenda("f-or"); legenda("f-de");
+  const c = (rot, v) => v ? `<span class="chip"><i>${rot}</i>${v}</span>` : `<span class="chip falta"><i>${rot}</i>?</span>`;
+  $("chips").innerHTML = (P.nome ? c("PASSAGEIRO", P.nome) : "") + (P.horario ? c("HORÁRIO", `${P.horario[0]}h–${P.horario[1]}h`) : "") +
+    (P.idaEVolta ? c("VOLTA", P.volta && dataBR(P.volta)) : "") + (P.direto ? c("VOO", "direto") : "") + (P.cabine != "economy" ? c("CLASSE", P.cabine) : "");
+}
+$("q").addEventListener("input", () => { ler(); cresce(); });
 function cresce() { const q = $("q"); q.style.height = "auto"; q.style.height = q.scrollHeight + "px"; }
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SR) {
   const sr = new SR(); sr.lang = "pt-BR"; sr.interimResults = true;
-  sr.onresult = e => { $("q").value = [...e.results].map(r => r[0].transcript).join(""); chips(); if (e.results[e.results.length - 1].isFinal) buscar(); };
+  sr.onresult = e => { $("q").value = [...e.results].map(r => r[0].transcript).join(""); ler(); if (e.results[e.results.length - 1].isFinal) buscar(); };
   sr.onend = () => $("mic").classList.remove("rec");
   sr.onerror = () => { $("mic").classList.remove("rec"); $("mic").hidden = true; $("res").innerHTML = '<p class="aviso">Microfone indisponível aqui. Use o microfone do teclado do celular.</p>'; };
   $("mic").onclick = () => { $("mic").classList.add("rec"); try { sr.start(); } catch { sr.onerror(); } };
 } else $("mic").hidden = true;
 
 const hora = s => s ? s.slice(11, 16) : "--:--";
+async function trecho(or, de, data, f) {
+  const tk = await window.Conta.token();
+  const u = `${WORKER}?origem=${or}&destino=${de}&data=${data}&cabine=${f.cabine}&direto=${f.direto ? 1 : 0}`;
+  const j = await (await fetch(u, { headers: tk ? { Authorization: "Bearer " + tk } : {} })).json();
+  if (j.erro) throw new Error(j.erro);
+  let v = j.voos.filter(x => x.assentos == 0 || x.assentos >= f.pax);
+  if (f.horario) v = v.filter(x => { const h = +hora(x.sai).slice(0, 2); return h >= f.horario[0] && h < f.horario[1]; });
+  const C = cfg(); v.forEach(x => { x.reais = Math.round(x.milhas / 1000 * (C.milheiro[x.programa] ?? 30) + x.taxas * (C.cotacao[x.moeda] ?? 1)); x.preco = Math.ceil(x.reais * (1 + (C.margem ?? 15) / 100) / 10) * 10; });
+  return v.sort((a, b) => a.reais - b.reais);
+}
+const linhaVoo = (x, i, pax) => `<div class="v" style="--i:${Math.min(i % 50, 10)}" data-i="${i}" tabindex="0" role="button">
+  <div class="hr">${hora(x.sai)}<span>→</span>${hora(x.chega)}</div>
+  <div class="det">${x.origem} → ${x.destino} · ${x.voos} · ${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + Math.floor(x.duracao / 60) + "H" + String(x.duracao % 60).padStart(2, "0") : ""}<br>${fmt(x.milhas)} MI ${nome(x.programa).toUpperCase()} + ${Math.round(x.taxas)} ${x.moeda}</div>
+  <div class="rs"><b>${brl(x.preco * pax)}</b><small>venda ${pax > 1 ? "· " + pax + " pessoas" : "por pessoa"}<br>custo ${brl(x.reais * pax)}</small></div></div>`;
+
 async function buscar() {
-  chips();
-  const p = entender($("q").value);
-  const falta = [!p.origem && "origem", !p.destino && "destino", !p.data && "data"].filter(Boolean);
-  if (falta.length) return $("res").innerHTML = `<p class="aviso">Faltou: ${falta.join(", ")}. Tente dizer, por exemplo, "São Paulo para Belém dia 15 de dezembro".</p>`;
-  const gf = `https://www.google.com/travel/flights?q=${encodeURIComponent(`voos de ${p.origem.split(",")[0]} para ${p.destino.split(",")[0]} em ${p.data} só ida`)}`;
+  await carregarAero();
+  if ($("q").value.trim()) ler();
+  const f = { or: codigos($("f-or").value), de: codigos($("f-de").value), ida: $("f-ida").value, volta: $("f-volta").value,
+    pax: Math.max(1, +$("f-pax").value || 1), horario: P.horario, direto: P.direto, cabine: P.cabine || "economy" };
+  const falta = [!f.or && "origem", !f.de && "destino", !f.ida && "data de ida"].filter(Boolean);
+  if (falta.length) return $("res").innerHTML = `<p class="aviso">Faltou: ${falta.join(", ")}. Preencha os campos ou diga, por exemplo, "Lisboa para Tóquio 10/02 volta 25/02".</p>`;
+  const gf = `https://www.google.com/travel/flights?q=${encodeURIComponent(`voos de ${f.or.split(",")[0]} para ${f.de.split(",")[0]} em ${f.ida}${f.volta ? " volta " + f.volta : " só ida"}`)}`;
   if (!WORKER) return $("res").innerHTML = `<p class="aviso">A busca em milhas ainda não está ligada neste site. <a href="${gf}" target="_blank" rel="noopener">Ver preço em dinheiro no Google Voos ↗</a></p>`;
-  $("res").innerHTML = '<p class="aviso">Consultando programas de milhas…</p>';
+  $("res").innerHTML = `<p class="aviso">Consultando programas de milhas${f.volta ? " (ida e volta)" : ""}…</p>`;
   try {
-    const tk = await window.Conta.token(); const u = `${WORKER}?origem=${p.origem}&destino=${p.destino}&data=${p.data}&cabine=${p.cabine}&direto=${p.direto ? 1 : 0}`;
-    const j = await (await fetch(u, { headers: tk ? { Authorization: "Bearer " + tk } : {} })).json();
-    if (j.erro) throw new Error(j.erro);
-    let v = j.voos.filter(x => x.assentos == 0 || x.assentos >= p.passageiros);
-    if (p.horario) v = v.filter(x => { const h = +hora(x.sai).slice(0, 2); return h >= p.horario[0] && h < p.horario[1]; });
-    const C = cfg(); v.forEach(x => { x.reais = Math.round(x.milhas / 1000 * (C.milheiro[x.programa] ?? 30) + x.taxas * (C.cotacao[x.moeda] ?? 1)); x.preco = Math.ceil(x.reais * (1 + (C.margem ?? 15) / 100) / 10) * 10; });
-    v.sort((a, b) => a.reais - b.reais); VOOS = v; PAX = p.passageiros;
-    $("res").innerHTML = (v.length ? v.slice(0, 50).map((x, i) => `<div class="v" style="--i:${Math.min(i, 10)}" data-i="${i}" tabindex="0" role="button">
-      <div class="hr">${hora(x.sai)}<span>→</span>${hora(x.chega)}</div>
-      <div class="det">${x.origem} → ${x.destino} · ${x.voos} · ${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + Math.floor(x.duracao / 60) + "H" + String(x.duracao % 60).padStart(2, "0") : ""}<br>${fmt(x.milhas)} MI ${nome(x.programa).toUpperCase()} + ${Math.round(x.taxas)} ${x.moeda}</div>
-      <div class="rs"><b>${brl(x.preco * p.passageiros)}</b><small>venda ${p.passageiros > 1 ? "· " + p.passageiros + " pessoas" : "por pessoa"}<br>custo ${brl(x.reais * p.passageiros)}</small></div></div>`).join("")
-      : '<p class="aviso">Nenhum voo em milhas com esses filtros.</p>') + `<p><a href="${gf}" target="_blank" rel="noopener">Comparar com o preço em dinheiro no Google Voos ↗</a></p>`;
+    const [ida, volta] = await Promise.all([trecho(f.or, f.de, f.ida, f), f.volta ? trecho(f.de, f.or, f.volta, f) : null]);
+    VOOS = [...ida, ...(volta || [])]; PAX = f.pax;
+    const bloco = (tit, L, base) => `<div class="leg"><h3>${tit}</h3>${L.length ? L.slice(0, 50).map((x, k) => linhaVoo(x, base + k, f.pax)).join("") : '<p class="aviso">Nenhum voo em milhas com esses filtros.</p>'}</div>`;
+    const total = volta && ida.length && volta.length ? `<div class="total"><span>Melhor ida + volta</span><b>${brl((ida[0].preco + volta[0].preco) * f.pax)}</b><small>custo ${brl((ida[0].reais + volta[0].reais) * f.pax)}${f.pax > 1 ? " · " + f.pax + " pessoas" : " · por pessoa"}</small></div>` : "";
+    $("res").innerHTML = total + bloco(`Ida · ${dataBR(f.ida)}`, ida, 0) + (volta ? bloco(`Volta · ${dataBR(f.volta)}`, volta, ida.length) : "") +
+      `<p><a href="${gf}" target="_blank" rel="noopener">Comparar com o preço em dinheiro no Google Voos ↗</a></p>`;
   } catch (e) { $("res").innerHTML = `<p class="aviso">Erro: ${e.message}</p>`; }
 }
 $("go").onclick = buscar;
