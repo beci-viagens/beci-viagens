@@ -188,7 +188,9 @@
   // Custo real (milhas) da oferta pedida — só o dono vê
   function interno(of) {
     const op = of?.interno || window.INT?.rotas?.[of?.id]?.[0]; if (!op) return "";
-    return `<small class="int">🔒 ${Number(op.milhas).toLocaleString("pt-BR")} mi ${esc(op.milheiro_usado || op.programa)} + ${Math.round(op.taxas)} ${esc(op.moeda_taxas || op.moeda || "")} · custo R$ ${Number(op.reais).toLocaleString("pt-BR")}</small>`;
+    const C = window.CIAS || { cias: {}, programas: {} }, prog = op.milheiro_usado || op.programa;
+    const cias = [...new Set(String(op.cias || "").split(",").filter(Boolean).map(c => C.cias[c.trim()] || c.trim()))].join(" + ");
+    return `<small class="int">🔒 Emitir: ${Number(op.milhas).toLocaleString("pt-BR")} mi ${esc(prog)}${C.programas[prog] ? " (programa " + esc(C.programas[prog]) + ")" : ""} + ${Math.round(op.taxas)} ${esc(op.moeda_taxas || op.moeda || "")}${cias ? " · voo " + esc(cias) : ""} · custo R$ ${Number(op.reais).toLocaleString("pt-BR")}</small>`;
   }
   window.Conta = { eu: () => eu, token: () => API.token(), pedir, render: a => a == "pedidos" ? meus() : a == "admin" ? painel() : null };
   atualizar();

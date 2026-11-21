@@ -82,8 +82,8 @@ def demo():
             if o == d: continue
             yield {"origem": o, "destino": d, "data": (date.today()+timedelta(days=random.randint(20,300))).isoformat(),
                    "milhas": int(base[reg]*random.uniform(.7,1.5)//500*500), "taxas": random.randint(50,900), "moeda_taxas": "BRL",
-                   "direto": random.random()<.4, "assentos": random.randint(1,9), "programa": random.choice(["smiles","azul","latampass","iberia","qatar","delta","tap","american","flyingblue"]),
-                   "regiao": reg, "cias": random.choice(["AD","AD,TP","G3","LA","IB","QR","DL"])}
+                   "direto": random.random()<.4, "assentos": random.randint(1,9), "programa": (prog := random.choice(["smiles","azul","azul","latampass","iberia","qatar","delta","tap","american","flyingblue"])),
+                   "regiao": reg, "cias": {"smiles":"G3","azul":random.choice(["AD","TP","AD,TP","UA"]),"latampass":"LA","iberia":"IB","qatar":"QR","delta":"DL","tap":"TP","american":"AA","flyingblue":random.choice(["AF","KL"])}[prog]}
 
 
 # Nomes como aparecem no Balcão de Milhas -> chave do [milheiro]. Os mais específicos primeiro.
@@ -201,8 +201,8 @@ def main():
     # Público: uma oferta por rota (a mais barata), SEM milhas, programa ou custo.
     rotas = {}
     for o in ofertas: rotas.setdefault(o["id"], []).append(o)
-    publico = [{k: v[0][k] for k in ("id", "origem", "destino", "data", "regiao_pt", "direto", "assentos", "preco", "promo")}
-               for v in rotas.values()]
+    publico = [{**{k: v[0][k] for k in ("id", "origem", "destino", "data", "regiao_pt", "direto", "assentos", "preco", "promo")},
+                "cias": v[0]["cias"]} for v in rotas.values()]   # companhia aérea que opera o voo (não revela o programa)
 
     # evita alerta repetido: só realerta se cair 5%+ ou depois de 3 dias
     est = json.load(open(DATA)) if os.path.exists(DATA) else {}
@@ -220,16 +220,18 @@ def main():
 
     if novas:
         dt = lambda s: "/".join(reversed(s.split("-")))
+        NOMES_CIAS = json.load(open("docs/cias.json"))["cias"]
+        voa = lambda o: " + ".join(dict.fromkeys(NOMES_CIAS.get(c.strip(), c.strip()) for c in (o["cias"] or "").split(",") if c.strip())) or "companhia a confirmar"
         # Grupo de clientes: só destino, data e preço
         cli = ["✈️ *Beci Viagens · Alerta de passagens*\n"] + [
             f'*{o["origem"]} → {o["destino"]}* ({o["regiao_pt"]})\n💰 a partir de *R$ {o["preco"]:,}* por pessoa\n'
-            f'📅 {dt(o["data"])} · {"voo direto" if o["direto"] else "com conexão"}\n'.replace(",", ".") for o in novas]
+            f'✈️ {voa(o)} · 📅 {dt(o["data"])} · {"voo direto" if o["direto"] else "com conexão"}\n'.replace(",", ".") for o in novas]
         cli.append("Quer essa? Chama a gente aqui no WhatsApp! 💬")
         whatsapp("\n".join(cli), os.getenv("WHATSAPP_GRUPO"))
         # Interno (só o dono): tudo
         if os.getenv("WHATSAPP_INTERNO"):
             dono = ["🔒 *Interno · novas promoções*\n"] + [
-                f'*{o["origem"]} → {o["destino"]}* · {dt(o["data"])}\n💎 {o["milhas"]:,} mi {o["milheiro_usado"]} + {o["taxas"]:.0f} {o["moeda_taxas"]}\n'
+                f'*{o["origem"]} → {o["destino"]}* · {dt(o["data"])} · voa {voa(o)}\n💎 {o["milhas"]:,} mi {o["milheiro_usado"]} + {o["taxas"]:.0f} {o["moeda_taxas"]}\n'
                 f'💰 custo R$ {o["reais"]:,} · venda R$ {o["preco"]:,} · lucro R$ {o["preco"] - o["reais"]:,}\n'.replace(",", ".") for o in novas]
             whatsapp("\n".join(dono), os.getenv("WHATSAPP_INTERNO"))
 

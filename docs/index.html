@@ -112,6 +112,11 @@ emirates:"Emirates Skywards",etihad:"Etihad Guest",turkish:"Turkish Miles&Smiles
 virginatlantic:"Virgin Atlantic",aeromexico:"Aeroméxico Club Premier",jetblue:"JetBlue TrueBlue",singapore:"KrisFlyer",qantas:"Qantas",velocity:"Velocity",
 ethiopian:"ShebaMiles",eurobonus:"SAS EuroBonus",saudia:"Saudia Alfursan"};
 const nome = c => NOMES[c] || c;
+// Companhias aéreas e donos dos programas
+let CIAS = { cias: {}, programas: {} };
+const ciasOk = fetch("cias.json").then(r => r.json()).then(j => { CIAS = j; window.CIAS = j; }).catch(() => {});
+const nomeCia = s => [...new Set(String(s || "").split(",").map(c => c.trim()).filter(Boolean).map(c => CIAS.cias[c] || c))].join(" + ") || "a confirmar";
+const donoProg = p => CIAS.programas[p] || "";
 
 // ---------- Abas ----------
 const ABAS = ["ofertas", "buscar", "pedidos", "admin"];
@@ -134,6 +139,7 @@ function show() {
   $("g").innerHTML = L.map((x, i) => `<article class="pass ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}" data-i="${i}" tabindex="0" role="button" aria-label="Pedir cotação ${x.origem} para ${x.destino}">
     <div class="p-top"><span class="prog">${x.regiao_pt}</span>${x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
     <div class="rota"><div><b>${x.origem}</b><small>${cidade(x.origem)}</small></div><div class="voo"></div><div><b>${x.destino}</b><small>${cidade(x.destino)}</small></div></div>
+    <div class="cia"><span>✈</span>Voa <b>${nomeCia(x.cias)}</b></div>
     <div class="corte"></div>
     <div class="p-bot"><div><small>Data</small><b>${dataBR(x.data)}</b></div><div><small>Voo</small><b>${x.direto ? "Direto" : "Conexão"}</b></div><div class="val"><small>A partir de</small><b>${brl(x.preco)}</b></div></div>
     <div class="meta">por pessoa · ${x.assentos} lugar(es) neste preço</div>${ad ? interno(x) : ""}
@@ -144,11 +150,14 @@ $("g").addEventListener("pointermove", e => { const c = e.target.closest(".pass"
 ["o", "r", "mx", "pr"].forEach(i => $(i).oninput = show);
 let VIS = [], VOOS = [], PAX = 1;
 const ofertaDe = x => ({ id: x.id, origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: x.data,
-  resumo: `A partir de ${brl(x.preco)} por pessoa · ${dataBR(x.data)} · ${x.direto ? "voo direto" : "com conexão"}` });
+  resumo: `Voa ${nomeCia(x.cias)} · a partir de ${brl(x.preco)} por pessoa · ${dataBR(x.data)} · ${x.direto ? "voo direto" : "com conexão"}` });
 // Linha interna do cartão (só dono): milhas, programa, custo e lucro
 function interno(x) {
-  const ops = window.INT?.rotas?.[x.id]; if (!ops) return ""; const op = ops[0];
-  return `<div class="int">🔒 ${fmt(op.milhas)} mi ${nome(op.milheiro_usado)} + ${Math.round(op.taxas)} ${op.moeda_taxas} · custo ${brl(op.reais)} · lucro ${brl(x.preco - op.reais)}${ops.length > 1 ? ` · +${ops.length - 1} programa(s)` : ""}</div>`;
+  const ops = window.INT?.rotas?.[x.id]; if (!ops) return "";
+  return `<div class="int"><div class="int-t">🔒 Como emitir · ${ops.length} opção(ões)</div>` + ops.slice(0, 4).map((op, k) => `<div class="op${k ? "" : " melhor"}">
+    <div><b>${nome(op.milheiro_usado)}</b>${donoProg(op.milheiro_usado) ? ` <i>programa ${donoProg(op.milheiro_usado)}</i>` : ""}</div>
+    <div>${fmt(op.milhas)} mi + ${Math.round(op.taxas)} ${op.moeda_taxas} · voo ${nomeCia(op.cias)}${op.cias ? ` (${op.cias})` : ""}</div>
+    <div>custo ${brl(op.reais)} · venda ${brl(x.preco)} · <b>lucro ${brl(x.preco - op.reais)}</b></div></div>`).join("") + "</div>";
 }
 // Quando o dono entra: mostra milheiro e dados internos
 function painelDono() {
@@ -165,12 +174,12 @@ const clicar = (el, sel, f) => { el.addEventListener("click", e => { const c = e
   el.addEventListener("keydown", e => { const c = e.target.closest(sel); if (c && (e.key == "Enter" || e.key == " ")) { e.preventDefault(); f(+c.dataset.i); } }); };
 clicar($("g"), ".pass", i => window.Conta.pedir(ofertaDe(VIS[i])));
 clicar($("res"), ".v", i => { const x = VOOS[i]; window.Conta.pedir({ origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: (x.sai || "").slice(0, 10), pessoas: PAX,
-  resumo: `Voo ${x.voos} · ${hora(x.sai)}→${hora(x.chega)} · ${brl(x.preco)} por pessoa`, interno: { milhas: x.milhas, milheiro_usado: x.programa, taxas: x.taxas, moeda: x.moeda, reais: x.reais } }); });
+  resumo: `Voo ${x.voos} (${nomeCia(x.cias)}) · ${hora(x.sai)}→${hora(x.chega)} · ${brl(x.preco)} por pessoa`, interno: { milhas: x.milhas, milheiro_usado: x.programa, taxas: x.taxas, moeda: x.moeda, reais: x.reais, cias: x.cias } }); });
 
 function contar(el, alvo, f = fmt) { const t0 = performance.now(); (function q(t) { const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3);
   el.textContent = f(Math.round(alvo * e)); if (k < 1) requestAnimationFrame(q); })(t0); }
 
-fetch("ofertas.json?" + Date.now()).then(r => r.json()).then(j => {
+Promise.all([fetch("ofertas.json?" + Date.now()).then(r => r.json()), ciasOk]).then(([j]) => {
   D = j.ofertas;
   const d = new Date(j.atualizado);
   $("u").textContent = (j.demo ? "DEMO · " : "AO VIVO · ") + d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -312,7 +321,7 @@ async function trecho(or, de, data, f) {
 }
 const linhaVoo = (x, i, pax) => `<div class="v" style="--i:${Math.min(i % 50, 10)}" data-i="${i}" tabindex="0" role="button">
   <div class="hr">${hora(x.sai)}<span>→</span>${hora(x.chega)}</div>
-  <div class="det">${x.origem} → ${x.destino} · ${x.voos} · ${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + Math.floor(x.duracao / 60) + "H" + String(x.duracao % 60).padStart(2, "0") : ""}<br>${fmt(x.milhas)} MI ${nome(x.programa).toUpperCase()} + ${Math.round(x.taxas)} ${x.moeda}</div>
+  <div class="det">${x.origem} → ${x.destino} · ${x.voos} · ${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + Math.floor(x.duracao / 60) + "H" + String(x.duracao % 60).padStart(2, "0") : ""}<br>VOA ${nomeCia(x.cias).toUpperCase()}${x.cias ? " (" + x.cias + ")" : ""}<br>EMITIR: ${fmt(x.milhas)} MI ${nome(x.programa).toUpperCase()}${donoProg(x.programa) ? " · PROGRAMA " + donoProg(x.programa).toUpperCase() : ""} + ${Math.round(x.taxas)} ${x.moeda}</div>
   <div class="rs"><b>${brl(x.preco * pax)}</b><small>venda ${pax > 1 ? "· " + pax + " pessoas" : "por pessoa"}<br>custo ${brl(x.reais * pax)}</small></div></div>`;
 
 async function buscar() {

@@ -192,3 +192,8 @@ small.int{display:block;margin:4px 0 0}
 .total span{font:600 12px var(--f-txt);letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}.total b{font:700 26px var(--f-disp);color:var(--verm2)}
 .v{background:var(--cartao)}
 @media(max-width:820px){.campos{grid-template-columns:1fr auto 1fr}.campos label:nth-of-type(3),.campos label:nth-of-type(4){grid-column:span 1}.campos .pq{grid-column:span 1}.campos{grid-template-columns:1fr 1fr}.troca-btn{display:none}}
+.cia{display:flex;align-items:center;gap:8px;margin:0 16px 14px;padding:8px 12px;border-radius:10px;background:rgba(251,243,234,.06);border:1px solid var(--linha);font-size:14px;color:var(--mut)}
+.cia span{color:var(--verm2)}.cia b{color:var(--creme);font-weight:700}
+.int-t{font-weight:700;margin-bottom:6px;letter-spacing:.04em}
+.op{display:grid;gap:2px;padding:7px 0;border-top:1px dashed rgba(255,90,80,.3)}.op:first-of-type{border-top:0;padding-top:0}
+.op i{font-style:normal;color:var(--mut)}.op.melhor b{color:var(--verm2)}
