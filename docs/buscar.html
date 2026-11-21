@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buscar Passagem</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#1a1d23;--mut:#667;--ac:#0a7d4f;--bd:#e2e4e8}
+@media(prefers-color-scheme:dark){:root{--bg:#111418;--card:#1b1f25;--tx:#e8eaed;--mut:#9aa;--ac:#3ecf8e;--bd:#2a2f37}}
+body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:800px;margin:auto;padding:16px}small{color:var(--mut)}a{color:var(--ac)}
+nav a{margin-right:14px;font-weight:600;text-decoration:none}nav a.on{border-bottom:2px solid var(--ac)}
+.b{display:flex;gap:8px;margin:12px 0}textarea{flex:1;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;min-height:60px}
+button{padding:10px 14px;border-radius:10px;border:0;background:var(--ac);color:#fff;font-weight:700;cursor:pointer}
+button.mic{font-size:22px;background:var(--card);border:1px solid var(--bd)}button.mic.rec{background:#d33}
+.e{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;margin:8px 0}
+.v{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:8px 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.v:first-of-type{border-color:var(--ac)}.h{font-size:20px;font-weight:700}.r{color:var(--ac);font-size:20px;font-weight:700;text-align:right}
+</style></head><body><main>
+<nav><a href="index.html">Ofertas</a><a class="on" href="buscar.html">Buscar</a></nav>
+<h2>🎙️ Fale ou escreva o que precisa</h2>
+<small>Ex.: "Tabitha, São Paulo para Belém dia 15 de dezembro de manhã" · "Rio para Lisboa 20/01 depois das 14h, 2 pessoas, direto"</small>
+<div class="b"><textarea id="q"></textarea><div style="display:grid;gap:6px"><button class="mic" id="mic" title="Falar">🎤</button><button id="go">Buscar</button></div></div>
+<div id="e"></div><div id="res"></div></main>
+<script src="parser.js"></script>
+<script>
+// >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
+const WORKER = "";
+const $ = i => document.getElementById(i);
+let cfg = { milheiro: {}, cotacao: { BRL: 1, USD: 5.6, EUR: 6.1 } };
+fetch("ofertas.json").then(r => r.json()).then(j => { if (j.milheiro) cfg = j; }).catch(() => {});
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) { const sr = new SR(); sr.lang = "pt-BR";
+  sr.onresult = e => { $("q").value = e.results[0][0].transcript; buscar(); };
+  sr.onend = () => $("mic").classList.remove("rec");
+  $("mic").onclick = () => { $("mic").classList.add("rec"); sr.start(); };
+} else $("mic").style.display = "none";
+
+const hora = s => s ? s.slice(11, 16) : "--:--";
+const brl = n => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+
+async function buscar() {
+  const p = entender($("q").value);
+  const falta = [!p.origem && "origem", !p.destino && "destino", !p.data && "data"].filter(Boolean);
+  $("e").innerHTML = `<div class="e">${p.nome ? "👤 <b>" + p.nome + "</b> · " : ""}🛫 ${p.origem || "?"} → ${p.destino || "?"} · 📅 ${p.data ? p.data.split("-").reverse().join("/") : "?"}
+    ${p.horario ? `· 🕐 ${p.horario[0]}h–${p.horario[1]}h` : ""} · ${p.passageiros} pessoa(s)${p.direto ? " · direto" : ""} · ${p.cabine}</div>`;
+  if (falta.length) return $("res").innerHTML = `<p>Não entendi: ${falta.join(", ")}. Tente de novo.</p>`;
+  const gf = `https://www.google.com/travel/flights?q=${encodeURIComponent(`voos de ${p.origem.split(",")[0]} para ${p.destino.split(",")[0]} em ${p.data} só ida`)}`;
+  if (!WORKER) return $("res").innerHTML = `<p>Configure o endereço do Worker em buscar.html para ver as milhas. <a href="${gf}" target="_blank">Ver preço em dinheiro no Google Voos ↗</a></p>`;
+  $("res").innerHTML = "<p>Buscando…</p>";
+  try {
+    const u = `${WORKER}?origem=${p.origem}&destino=${p.destino}&data=${p.data}&cabine=${p.cabine}&direto=${p.direto ? 1 : 0}`;
+    const j = await (await fetch(u)).json();
+    if (j.erro) throw new Error(j.erro);
+    let v = j.voos.filter(x => x.assentos == 0 || x.assentos >= p.passageiros);
+    if (p.horario) v = v.filter(x => { const h = +hora(x.sai).slice(0, 2); return h >= p.horario[0] && h < p.horario[1]; });
+    v.forEach(x => x.reais = Math.round(x.milhas / 1000 * (cfg.milheiro[x.programa] ?? 30) + x.taxas * (cfg.cotacao[x.moeda] ?? 1)));
+    v.sort((a, b) => a.reais - b.reais);
+    $("res").innerHTML = (v.length ? `<small>${v.length} voo(s), do mais barato ao mais caro (total para ${p.passageiros} pessoa(s)):</small>` + v.slice(0, 50).map(x => `<div class="v">
+      <div><div class="h">${hora(x.sai)} → ${hora(x.chega)}</div><small>${x.origem} → ${x.destino} · ✈️ ${x.voos} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + Math.floor(x.duracao / 60) + "h" + String(x.duracao % 60).padStart(2, "0") : ""}</small></div>
+      <div class="r">${brl(x.reais * p.passageiros)}<br><small>${x.milhas.toLocaleString("pt-BR")} milhas ${x.programa} + ${Math.round(x.taxas)} ${x.moeda}</small></div></div>`).join("")
+      : "<p>Nenhum voo em milhas com esses filtros.</p>") + `<p><a href="${gf}" target="_blank">Comparar com o preço em dinheiro no Google Voos ↗</a></p>`;
+  } catch (e) { $("res").innerHTML = `<p>Erro: ${e.message}</p>`; }
+}
+$("go").onclick = buscar;
+$("q").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); buscar(); } };
+</script></body></html>

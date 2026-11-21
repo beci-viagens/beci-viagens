@@ -12,3 +12,13 @@ Busca a cada 4 horas passagens **em milhas** saindo do Brasil (Smiles, Azul, Ame
 
 **Atualize o preço do milheiro** em `[milheiro]` no `config.toml`. Ali também ficam os limites em R$ por região, os aeroportos e os programas.
 Para testar no computador sem chave: `python passagens.py --demo`
+
+## Aba "Buscar": fale e o app acha
+Fale no microfone 🎤 ou escreva, por exemplo: *"Tabitha, São Paulo para Belém dia 15 de dezembro de manhã"*.
+O app entende a origem, o destino, a data, o horário ("de manhã", "depois das 14h", "às 10h"), o número de pessoas, se o voo é "direto" e se a classe é "executiva".
+Ele mostra cada voo com número, horário, milhas, programa e valor em R$ (calculado pelo milheiro), do mais barato ao mais caro.
+
+Para ligar (grátis, uns 5 minutos):
+1. Crie uma conta em cloudflare.com, vá em *Workers → Create*, cole o conteúdo de `worker/worker.js` e clique em *Deploy*.
+2. Em *Settings → Variables*, adicione o secret `SEATS_AERO_KEY`.
+3. Copie o endereço do worker (algo como `https://xxx.workers.dev`) e cole em `const WORKER = ""` no arquivo `docs/buscar.html`.

@@ -127,7 +127,7 @@ def main():
 
     os.makedirs("data", exist_ok=True)
     json.dump(est, open(DATA, "w"))
-    json.dump({"atualizado": agora.isoformat(), "ofertas": ofertas[:2000]}, open("docs/ofertas.json", "w"), ensure_ascii=False)
+    json.dump({"atualizado": agora.isoformat(), "milheiro": mil, "cotacao": cfg["cotacao"], "ofertas": ofertas[:2000]}, open("docs/ofertas.json", "w"), ensure_ascii=False)
     print(f"{len(ofertas)} rotas, {len(novas)} alertas enviados")
 
 
