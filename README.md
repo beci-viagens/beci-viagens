@@ -22,3 +22,15 @@ Para ligar (grátis, uns 5 minutos):
 1. Crie uma conta em cloudflare.com, vá em *Workers → Create*, cole o conteúdo de `worker/worker.js` e clique em *Deploy*.
 2. Em *Settings → Variables*, adicione o secret `SEATS_AERO_KEY`.
 3. Copie o endereço do worker (algo como `https://xxx.workers.dev`) e cole em `const WORKER = ""` no arquivo `docs/index.html`.
+
+## Contas (cliente e dono) e pedidos pelo WhatsApp
+- **Cliente:** cria a conta (nome, WhatsApp, e-mail e senha), clica em uma oferta, preenche o pedido (pessoas, datas, classe, bagagem, observações) e envia. O pedido fica salvo, e o WhatsApp da Beci abre com a mensagem pronta. O cliente acompanha tudo na aba "Meus pedidos".
+- **Dono:** a aba "Painel" mostra todos os pedidos, permite mudar o status (Novo, Em cotação, Cotação enviada, Fechado, Perdido) e tem um botão para chamar o cliente no WhatsApp.
+
+Para ligar (grátis, uns 10 minutos):
+1. Crie um projeto em supabase.com. Em *SQL Editor*, cole e rode o arquivo `supabase/schema.sql`.
+2. Em *Project Settings → API*, copie a *Project URL* e a chave *anon public* para o arquivo `docs/config.js`. Coloque ali também o WhatsApp da Beci, em `whatsapp` (ex.: `5511999998888`).
+3. Em *Authentication → URL Configuration*, coloque o endereço do seu site.
+4. Crie sua conta no site e rode no *SQL Editor*: `update perfis set papel = 'admin' where email = 'seu-email';`. Pronto: você vira dono.
+
+Sem o Supabase configurado, o site funciona em **modo demonstração**: as contas ficam só no navegador. Um e-mail que começa com "admin" vira dono.

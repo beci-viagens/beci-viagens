@@ -11,7 +11,8 @@
 <div class="bar"><div class="w">
   <img src="logo.png" alt="Beci Viagens">
   <div class="vivo"><i></i><span id="u">CONECTANDO…</span></div>
-  <nav><a href="#ofertas" id="t-ofertas" class="on">Ofertas</a><a href="#buscar" id="t-buscar">Buscar</a></nav>
+  <nav><a href="#ofertas" id="t-ofertas" class="on">Ofertas</a><a href="#buscar" id="t-buscar">Buscar</a><a href="#pedidos" id="t-pedidos" hidden>Meus pedidos</a><a href="#admin" id="t-admin" hidden>Painel</a></nav>
+  <div id="conta"></div>
 </div></div>
 
 <section class="w hero">
@@ -55,9 +56,25 @@
   <div class="res" id="res"></div>
 </div></main>
 
+<main id="pedidos" hidden><div class="w">
+  <div class="sec-tit"><h2>Meus <em>pedidos</em></h2><small>acompanhe suas cotações</small></div>
+  <div class="peds" id="l-pedidos"></div>
+</div></main>
+
+<main id="admin" hidden><div class="w">
+  <div class="sec-tit"><h2>Painel do <em>dono</em></h2><select id="a-filtro" aria-label="Filtrar por status"></select></div>
+  <div class="stats kpi" id="a-kpi"></div>
+  <div id="l-admin"></div>
+</div></main>
+
+<dialog id="dlg"></dialog>
+
 <footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · VALORES EM R$ ESTIMADOS PELO MILHEIRO MÉDIO DO BALCÃO</div></footer>
 
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="parser.js"></script>
+<script src="conta.js"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
 const WORKER = "";
@@ -86,11 +103,13 @@ ethiopian:"ShebaMiles",eurobonus:"SAS EuroBonus",saudia:"Saudia Alfursan"};
 const nome = c => NOMES[c] || c;
 
 // ---------- Abas ----------
+const ABAS = ["ofertas", "buscar", "pedidos", "admin"];
 function aba() {
-  const b = location.hash === "#buscar";
-  $("ofertas").hidden = b; $("buscar").hidden = !b;
-  $("t-ofertas").classList.toggle("on", !b); $("t-buscar").classList.toggle("on", b);
-  if (b) setTimeout(() => $("q").focus({ preventScroll: true }), 50);
+  const h = location.hash.slice(1), a = ABAS.includes(h) && !(h != "ofertas" && h != "buscar" && $("t-" + h).hidden) ? h : "ofertas";
+  ABAS.forEach(x => { $(x).hidden = x != a; $("t-" + x).classList.toggle("on", x == a); });
+  $("milheiro-sec").hidden = a == "admin" || a == "pedidos";
+  if (a == "buscar") setTimeout(() => $("q").focus({ preventScroll: true }), 50);
+  window.Conta?.render(a);
 }
 addEventListener("hashchange", aba); aba();
 
@@ -100,16 +119,26 @@ function show() {
   const o = $("o").value, r = $("r").value, p = $("pg").value, m = +$("mx").value || 1e9, pr = $("pr").checked;
   const L = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && (!p || x.programa == p) && x.reais <= m && (!pr || x.promo)).slice(0, 300);
   $("cont").textContent = `${L.length} resultado(s)`;
-  $("g").innerHTML = L.map((x, i) => `<article class="pass ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}">
+  VIS = L;
+  $("g").innerHTML = L.map((x, i) => `<article class="pass ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}" data-i="${i}" tabindex="0" role="button" aria-label="Pedir cotação ${x.origem} para ${x.destino}">
     <div class="p-top"><span class="prog">${nome(x.milheiro_usado || x.programa)}</span>${x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
     <div class="rota"><div><b>${x.origem}</b><small>${cidade(x.origem)}</small></div><div class="voo"></div><div><b>${x.destino}</b><small>${cidade(x.destino)}</small></div></div>
     <div class="corte"></div>
     <div class="p-bot"><div><small>Milhas</small><b>${fmt(x.milhas)}</b></div><div><small>Taxas</small><b>${Math.round(x.taxas)} ${x.moeda_taxas}</b></div><div class="val"><small>≈ Valor</small><b>${brl(x.reais)}</b></div></div>
-    <div class="meta">${dataBR(x.data)} · ${x.regiao_pt} · ${x.direto ? "direto" : "conexão"} · ${x.assentos} assento(s)</div></article>`).join("") || '<p class="aviso">Nenhuma oferta com esses filtros.</p>';
+    <div class="meta">${dataBR(x.data)} · ${x.regiao_pt} · ${x.direto ? "direto" : "conexão"} · ${x.assentos} assento(s)</div>
+    <div class="quero">Quero esta oferta <span>→</span></div></article>`).join("") || '<p class="aviso">Nenhuma oferta com esses filtros.</p>';
 }
 $("g").addEventListener("pointermove", e => { const c = e.target.closest(".pass"); if (!c) return; const b = c.getBoundingClientRect();
   c.style.setProperty("--mx", e.clientX - b.left + "px"); c.style.setProperty("--my", e.clientY - b.top + "px"); });
 ["o", "r", "pg", "mx", "pr"].forEach(i => $(i).oninput = show);
+let VIS = [], VOOS = [], PAX = 1;
+const ofertaDe = x => ({ origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: x.data,
+  resumo: `${fmt(x.milhas)} milhas ${nome(x.milheiro_usado || x.programa)} + ${Math.round(x.taxas)} ${x.moeda_taxas} de taxas ≈ ${brl(x.reais)} · ${dataBR(x.data)} · ${x.direto ? "direto" : "com conexão"}` });
+const clicar = (el, sel, f) => { el.addEventListener("click", e => { const c = e.target.closest(sel); if (c) f(+c.dataset.i); });
+  el.addEventListener("keydown", e => { const c = e.target.closest(sel); if (c && (e.key == "Enter" || e.key == " ")) { e.preventDefault(); f(+c.dataset.i); } }); };
+clicar($("g"), ".pass", i => window.Conta.pedir(ofertaDe(VIS[i])));
+clicar($("res"), ".v", i => { const x = VOOS[i]; window.Conta.pedir({ origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: (x.sai || "").slice(0, 10), pessoas: PAX,
+  resumo: `Voo ${x.voos} · ${hora(x.sai)}→${hora(x.chega)} · ${fmt(x.milhas)} milhas ${nome(x.programa)} + ${Math.round(x.taxas)} ${x.moeda} ≈ ${brl(x.reais)}` }); });
 
 function contar(el, alvo, f = fmt) { const t0 = performance.now(); (function q(t) { const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3);
   el.textContent = f(Math.round(alvo * e)); if (k < 1) requestAnimationFrame(q); })(t0); }
@@ -207,8 +236,8 @@ async function buscar() {
     let v = j.voos.filter(x => x.assentos == 0 || x.assentos >= p.passageiros);
     if (p.horario) v = v.filter(x => { const h = +hora(x.sai).slice(0, 2); return h >= p.horario[0] && h < p.horario[1]; });
     v.forEach(x => x.reais = Math.round(x.milhas / 1000 * (cfg.milheiro[x.programa] ?? 30) + x.taxas * (cfg.cotacao[x.moeda] ?? 1)));
-    v.sort((a, b) => a.reais - b.reais);
-    $("res").innerHTML = (v.length ? v.slice(0, 50).map((x, i) => `<div class="v" style="--i:${Math.min(i, 10)}">
+    v.sort((a, b) => a.reais - b.reais); VOOS = v; PAX = p.passageiros;
+    $("res").innerHTML = (v.length ? v.slice(0, 50).map((x, i) => `<div class="v" style="--i:${Math.min(i, 10)}" data-i="${i}" tabindex="0" role="button">
       <div class="hr">${hora(x.sai)}<span>→</span>${hora(x.chega)}</div>
       <div class="det">${x.origem} → ${x.destino} · ${x.voos} · ${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + Math.floor(x.duracao / 60) + "H" + String(x.duracao % 60).padStart(2, "0") : ""}<br>${fmt(x.milhas)} MI ${nome(x.programa).toUpperCase()} + ${Math.round(x.taxas)} ${x.moeda}</div>
       <div class="rs"><b>${brl(x.reais * p.passageiros)}</b><small>${p.passageiros > 1 ? "total " + p.passageiros + " pessoas" : "por pessoa"}</small></div></div>`).join("")

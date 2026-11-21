@@ -1,0 +1,54 @@
+-- Beci Viagens: contas e pedidos. Cole tudo em Supabase → SQL Editor → Run.
+
+create table if not exists perfis (
+  id uuid primary key references auth.users on delete cascade,
+  email text, nome text, telefone text,
+  papel text not null default 'cliente' check (papel in ('cliente','admin')),
+  criado_em timestamptz default now()
+);
+
+create table if not exists pedidos (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references perfis(id) on delete cascade,
+  oferta jsonb, nome text, telefone text,
+  adultos int default 1, criancas int default 0, bebes int default 0,
+  data_ida date, data_volta date, flexivel boolean default false,
+  classe text, bagagem text, obs text,
+  status text not null default 'novo',
+  criado_em timestamptz default now()
+);
+
+-- Cria o perfil automaticamente no cadastro
+create or replace function public.novo_usuario() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into perfis (id, email, nome, telefone)
+  values (new.id, new.email, new.raw_user_meta_data->>'nome', new.raw_user_meta_data->>'telefone');
+  return new;
+end $$;
+drop trigger if exists ao_cadastrar on auth.users;
+create trigger ao_cadastrar after insert on auth.users for each row execute function public.novo_usuario();
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from perfis where id = auth.uid() and papel = 'admin')
+$$;
+
+-- Segurança: cliente vê só o que é dele; o dono (admin) vê tudo.
+alter table perfis enable row level security;
+alter table pedidos enable row level security;
+
+drop policy if exists perfis_ler on perfis;
+create policy perfis_ler on perfis for select using (id = auth.uid() or is_admin());
+drop policy if exists perfis_admin on perfis;
+create policy perfis_admin on perfis for update using (is_admin());
+
+drop policy if exists pedidos_ler on pedidos;
+create policy pedidos_ler on pedidos for select using (user_id = auth.uid() or is_admin());
+drop policy if exists pedidos_criar on pedidos;
+create policy pedidos_criar on pedidos for insert with check (user_id = auth.uid());
+drop policy if exists pedidos_admin on pedidos;
+create policy pedidos_admin on pedidos for update using (is_admin());
+
+-- Depois de criar SUA conta no site, rode esta linha com o seu e-mail para virar dono:
+-- update perfis set papel = 'admin' where email = 'seu-email@exemplo.com';
