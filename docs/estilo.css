@@ -2,7 +2,7 @@
    Layout: barra de vidro fixa · hero com globo de rotas · letreiro · grade de cartões de embarque */
 :root{
   --bg:#3a1117;--bg2:#4a161e;--vidro:rgba(251,243,234,.07);--vidro2:rgba(251,243,234,.12);
-  --linha:rgba(251,243,234,.16);--creme:#fdf7f1;--mut:#e3c9c5;--fraco:#bf9d9a;
+  --linha:rgba(251,243,234,.16);--cartao:#25090e;--cartao2:#30101a;--creme:#fdf7f1;--mut:#e3c9c5;--fraco:#bf9d9a;
   --verm:#ff3b4a;--verm2:#ff7a59;--vinho:#5a1418;--vinho3:#8b1e2a;--ok:#4ade80;
   --f-disp:"Space Grotesk",system-ui,sans-serif;--f-txt:Inter,system-ui,sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,monospace;--f-serif:"Playfair Display",Georgia,serif;
@@ -76,7 +76,7 @@ nav a:not(.on):hover{color:var(--creme)}
 .sec-tit{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:36px 0 16px}
 .sec-tit h2{font:700 28px var(--f-disp);letter-spacing:-.02em;margin:0}
 .sec-tit h2 em{font-family:var(--f-serif)}
-.filtros{display:flex;flex-wrap:wrap;gap:8px;padding:8px;border-radius:16px;background:var(--vidro);border:1px solid var(--linha);margin-bottom:18px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;padding:8px;border-radius:16px;background:var(--cartao);border:1px solid var(--linha);margin-bottom:18px}
 select,input,textarea{font:500 14px var(--f-txt);color:var(--creme);background:var(--bg2);border:1px solid var(--linha);border-radius:10px;padding:9px 12px}
 select:hover,input:hover{border-color:rgba(251,243,234,.25)}
 .chk{display:flex;align-items:center;gap:8px;padding:0 8px;font-size:14px;color:var(--mut)}
@@ -84,12 +84,12 @@ select:hover,input:hover{border-color:rgba(251,243,234,.25)}
 
 /* Cartão de embarque */
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;padding-bottom:40px}
-.pass{position:relative;border-radius:18px;background:linear-gradient(180deg,var(--vidro2),var(--vidro));border:1px solid var(--linha);overflow:hidden;transition:transform .25s,border-color .25s;
+.pass{position:relative;border-radius:18px;background:linear-gradient(180deg,var(--cartao2),var(--cartao));border:1px solid rgba(251,243,234,.12);box-shadow:0 12px 30px -14px rgba(0,0,0,.6);overflow:hidden;transition:transform .25s,border-color .25s;
   animation:entra .5s both;animation-delay:calc(var(--i,0) * 40ms)}
 @keyframes entra{from{opacity:.001;transform:translateY(10px)}}
 .pass::before{content:"";position:absolute;inset:0;background:radial-gradient(300px circle at var(--mx,50%) var(--my,0%),rgba(255,59,74,.16),transparent 60%);opacity:0;transition:opacity .3s;pointer-events:none}
 .pass:hover{transform:translateY(-3px);border-color:rgba(255,59,74,.45)}.pass:hover::before{opacity:1}
-.pass.promo{border-color:rgba(255,59,74,.35)}
+.pass.promo{border-color:rgba(255,90,80,.55)}
 .p-top{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 0}
 .prog{font:600 11px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mut);padding:4px 8px;border:1px solid var(--linha);border-radius:6px}
 .tagp{font:700 10px var(--f-mono);letter-spacing:.14em;color:var(--creme);background:linear-gradient(135deg,var(--verm),var(--verm2));padding:4px 8px;border-radius:6px}
@@ -98,7 +98,7 @@ select:hover,input:hover{border-color:rgba(251,243,234,.25)}
 .rota small{display:block;font-size:12px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rota>div:last-child{text-align:right}
 .voo{position:relative;width:64px;height:2px;background:repeating-linear-gradient(90deg,var(--fraco) 0 4px,transparent 4px 8px)}
-.voo::after{content:"✈";position:absolute;left:50%;top:50%;transform:translate(-50%,-55%);font-size:14px;color:var(--verm2);background:var(--bg2);padding:0 4px;border-radius:4px}
+.voo::after{content:"✈";position:absolute;left:50%;top:50%;transform:translate(-50%,-55%);font-size:14px;color:var(--verm2);background:var(--cartao2);padding:0 4px;border-radius:4px}
 .corte{position:relative;height:0;border-top:1px dashed var(--linha);margin:0 16px}
 .corte::before,.corte::after{content:"";position:absolute;top:-10px;width:20px;height:20px;border-radius:50%;background:var(--bg)}
 .corte::before{left:-27px}.corte::after{right:-27px}
