@@ -64,6 +64,13 @@ nav a:not(.on):hover{color:var(--creme)}
 .ticker span b{color:var(--creme)}.ticker span{color:var(--mut)}.ticker em{font-style:normal;color:var(--verm2)}
 @keyframes rolar{to{transform:translateX(-50%)}}
 
+/* Milheiro */
+.mil{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1px;border:1px solid var(--linha);border-radius:16px;overflow:hidden;background:var(--linha)}
+.mil div{background:var(--bg2);padding:12px 14px;display:grid;gap:2px}
+.mil small{font:500 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mil b{font:700 20px var(--f-disp);font-variant-numeric:tabular-nums}
+.mil .hoje b::after{content:" ●";font-size:10px;color:var(--ok);vertical-align:middle}
+
 /* Seções */
 .sec-tit{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:36px 0 16px}
 .sec-tit h2{font:700 28px var(--f-disp);letter-spacing:-.02em;margin:0}

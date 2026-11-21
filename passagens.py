@@ -30,7 +30,7 @@ def buscar(cfg, key):
             try:
                 r = get(p, key)
             except Exception as e:
-                print(f"[{prog}] erro: {e}", file=sys.stderr); break
+                print(f"[{prog}] não suportado ou erro no Seats.aero: {e}", file=sys.stderr); break
             for a in r.get("data", []):
                 rt = a["Route"]
                 if rt["OriginAirport"] not in cfg["origens"] or not a.get(f"{c}Available"):
@@ -59,8 +59,58 @@ def demo():
             if o == d: continue
             yield {"origem": o, "destino": d, "data": (date.today()+timedelta(days=random.randint(20,300))).isoformat(),
                    "milhas": int(base[reg]*random.uniform(.7,1.5)//500*500), "taxas": random.randint(50,900), "moeda_taxas": "BRL",
-                   "direto": random.random()<.4, "assentos": random.randint(1,9), "programa": random.choice(["smiles","azul","american","flyingblue"]),
-                   "regiao": reg, "cias": "G3,LA"}
+                   "direto": random.random()<.4, "assentos": random.randint(1,9), "programa": random.choice(["smiles","azul","latampass","iberia","qatar","delta","tap","american","flyingblue"]),
+                   "regiao": reg, "cias": random.choice(["AD","AD,TP","G3","LA","IB","QR","DL"])}
+
+
+# Nomes como aparecem no Balcão de Milhas -> chave do [milheiro]. Os mais específicos primeiro.
+APELIDOS = [("azul_mundo", ["azul pelo mundo", "azul mundo", "azul internacional"]),
+    ("latampass", ["latam pass", "latampass", "latam"]), ("smiles", ["smiles", "gol"]),
+    ("azul", ["tudoazul", "azul fidelidade", "azul"]), ("iberia", ["iberia plus", "iberia"]),
+    ("tap", ["miles&go", "miles & go", "tap"]), ("american", ["aadvantage", "american airlines", "american"]),
+    ("united", ["mileageplus", "united"]), ("delta", ["skymiles", "delta"]), ("aeroplan", ["aeroplan", "air canada"]),
+    ("flyingblue", ["flying blue", "air france", "klm"]), ("qatar", ["privilege club", "qatar"]),
+    ("emirates", ["skywards", "emirates"]), ("etihad", ["etihad"]), ("turkish", ["miles&smiles", "turkish"]),
+    ("lifemiles", ["lifemiles", "avianca"]), ("connectmiles", ["connectmiles", "copa"]), ("alaska", ["alaska"]),
+    ("virginatlantic", ["virgin"]), ("aeromexico", ["aeromexico", "aeroméxico"]), ("jetblue", ["trueblue", "jetblue"]),
+    ("singapore", ["krisflyer", "singapore"]), ("qantas", ["qantas"]), ("ethiopian", ["ethiopian"])]
+
+
+def milheiro_balcao(url):
+    """Lê a página de cotações e devolve {programa: R$ por milheiro}. Tolerante a mudanças de layout."""
+    import html, re, unicodedata
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    txt = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "ignore")
+    txt = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", txt, flags=re.S | re.I)
+    txt = html.unescape(re.sub(r"<[^>]+>", " ", txt))
+    txt = unicodedata.normalize("NFD", txt).encode("ascii", "ignore").decode().lower()
+    txt = re.sub(r"\s+", " ", txt)
+    achados, usados = {}, []
+    for chave, nomes in APELIDOS:
+        for nome in nomes:
+            for m in re.finditer(r"(?<![a-z])" + re.escape(nome) + r"(?![a-z])", txt):
+                if any(a <= m.start() < b for a, b in usados): continue
+                v = re.search(r"r\$\s*(\d{1,3}(?:[.,]\d{1,2})?)", txt[m.end(): m.end() + 120])
+                if v:
+                    val = float(v.group(1).replace(",", "."))
+                    if 5 <= val <= 300:
+                        achados.setdefault(chave, val); usados.append((m.start(), m.end()))
+                        break
+            if chave in achados: break
+    return achados
+
+
+def atualizar_milheiro(cfg):
+    url = os.getenv("BALCAO_URL") or cfg.get("balcao_url")
+    if not url: return
+    try:
+        novos = milheiro_balcao(url)
+        cfg["milheiro"].update(novos)
+        cfg["milheiro_fonte"] = {"url": url, "em": datetime.now(timezone.utc).isoformat(), "lidos": sorted(novos)}
+        print(f"Milheiro atualizado do Balcão de Milhas: {novos}")
+    except Exception as e:
+        print(f"Não consegui ler o Balcão de Milhas ({e}); usando valores do config.toml", file=sys.stderr)
+
 
 
 def post(url, data, headers):
@@ -93,10 +143,15 @@ def main():
         if k not in melhor or o["milhas"] < melhor[k]["milhas"]:
             melhor[k] = o
     ofertas = sorted(melhor.values(), key=lambda o: o["milhas"])  # reordenado abaixo
+    atualizar_milheiro(cfg)
     lim, mil = cfg["limite_reais"], cfg["milheiro"]
     for o in ofertas:
         taxas_brl = o["taxas"] * cfg["cotacao"].get(o["moeda_taxas"], 1)
-        o["reais"] = round(o["milhas"] / 1000 * mil.get(o["programa"], 30) + taxas_brl)
+        prog = o["programa"]
+        if prog == "azul" and o["cias"] and set(o["cias"].replace(" ", "").split(",")) - {"AD"}:
+            prog = "azul_mundo"  # resgate Azul em companhia parceira
+        o["milheiro_usado"] = prog
+        o["reais"] = round(o["milhas"] / 1000 * mil.get(prog, 30) + taxas_brl)
         o["promo"] = o["reais"] <= lim.get(o["regiao"], 0)
         o["regiao_pt"] = REG_PT.get(o["regiao"], o["regiao"])
 
@@ -127,7 +182,7 @@ def main():
 
     os.makedirs("data", exist_ok=True)
     json.dump(est, open(DATA, "w"))
-    json.dump({"atualizado": agora.isoformat(), "demo": not key or "--demo" in sys.argv, "milheiro": mil, "cotacao": cfg["cotacao"], "ofertas": ofertas[:2000]}, open("docs/ofertas.json", "w"), ensure_ascii=False)
+    json.dump({"atualizado": agora.isoformat(), "demo": not key or "--demo" in sys.argv, "milheiro": mil, "milheiro_fonte": cfg.get("milheiro_fonte"), "cotacao": cfg["cotacao"], "ofertas": ofertas[:2000]}, open("docs/ofertas.json", "w"), ensure_ascii=False)
     print(f"{len(ofertas)} rotas, {len(novas)} alertas enviados")
 
 

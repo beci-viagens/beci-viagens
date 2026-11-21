@@ -10,7 +10,7 @@ Busca a cada 4 horas passagens **em milhas** saindo do Brasil (Smiles, Azul, Ame
 4. **Painel:** em *Settings → Pages*, escolha a branch `main`, pasta `/docs`.
 5. Em *Actions*, rode "Alertas de passagens em milhas" uma vez para testar.
 
-**Atualize o preço do milheiro** em `[milheiro]` no `config.toml`. Ali também ficam os limites em R$ por região, os aeroportos e os programas.
+**Milheiro automático:** cole o link da página de cotações do Balcão de Milhas em `balcao_url` no `config.toml` (ou no secret `BALCAO_URL`). A cada execução o robô lê a página e atualiza o milheiro de cada programa: Smiles, LATAM Pass, Azul, Azul pelo Mundo, Iberia, TAP, Qatar, Delta e outros. Se a leitura falhar, ele usa os valores reserva de `[milheiro]`. Resgates da Azul em companhias parceiras usam o milheiro "Azul pelo Mundo". Ali também ficam os limites em R$ por região, os aeroportos e os programas.
 Para testar no computador sem chave: `python passagens.py --demo`
 
 ## Aba "Buscar": fale e o app acha

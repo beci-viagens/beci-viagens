@@ -13,6 +13,7 @@ jobs:
       - run: python passagens.py
         env:
           SEATS_AERO_KEY: ${{ secrets.SEATS_AERO_KEY }}
+          BALCAO_URL: ${{ secrets.BALCAO_URL }}
           WHATSAPP_GRUPO: ${{ secrets.WHATSAPP_GRUPO }}
           ZAPI_INSTANCIA: ${{ secrets.ZAPI_INSTANCIA }}
           ZAPI_TOKEN: ${{ secrets.ZAPI_TOKEN }}

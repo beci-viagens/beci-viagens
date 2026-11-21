@@ -1,29 +1,49 @@
 # Aeroportos de origem (Brasil)
 origens = ["GRU", "GIG", "BSB", "CNF", "VCP", "REC", "FOR", "SSA", "POA", "CWB", "FLN", "BEL", "MAO", "NAT"]
 
-# Programas de milhas pesquisados (códigos do Seats.aero)
-programas = ["smiles", "azul", "american", "united", "aeroplan", "flyingblue", "delta", "alaska", "qatar", "etihad", "emirates", "virginatlantic", "lifemiles"]
+# Programas de milhas pesquisados (códigos do Seats.aero). Os que o Seats.aero não tiver aparecem
+# como "não suportado" no log do GitHub Actions e são ignorados.
+programas = ["smiles", "azul", "latampass", "iberia", "tap", "american", "united", "delta", "aeroplan",
+             "flyingblue", "qatar", "emirates", "etihad", "turkish", "lifemiles", "connectmiles", "alaska",
+             "virginatlantic", "aeromexico", "jetblue", "singapore", "qantas", "velocity", "ethiopian", "eurobonus", "saudia"]
+
+# Página do Balcão de Milhas com a cotação do milheiro (cole aqui o link exato).
+# A cada execução o robô lê a página e atualiza os valores do milheiro abaixo.
+balcao_url = ""
 
 cabine = "economy"          # economy | premium | business | first
 max_alertas_por_execucao = 15
 
-# Preço médio do milheiro no balcão (R$ por 1.000 milhas) - AJUSTE com os valores atuais
-# (ex.: HotMilhas, MaxMilhas, grupos de compra e venda)
+# Preço médio do milheiro no balcão (R$ por 1.000 milhas).
 [milheiro]
-smiles = 17
-azul = 16
-latam = 26
+# Valores reserva: usados só quando a leitura do Balcão de Milhas falhar.
+smiles = 16
+latampass = 25.5
+azul = 15
+azul_mundo = 14        # Azul pelo Mundo (voos de parceiras da Azul)
+iberia = 60
+tap = 40
 american = 75
 united = 70
+delta = 45
 aeroplan = 70
 flyingblue = 65
-delta = 45
-alaska = 80
-qatar = 70
-etihad = 60
+qatar = 60
 emirates = 60
-virginatlantic = 55
+etihad = 60
+turkish = 60
 lifemiles = 50
+connectmiles = 50
+alaska = 80
+virginatlantic = 55
+aeromexico = 40
+jetblue = 40
+singapore = 70
+qantas = 60
+velocity = 50
+ethiopian = 50
+eurobonus = 50
+saudia = 40
 
 # Cotação para converter as taxas em R$
 [cotacao]
