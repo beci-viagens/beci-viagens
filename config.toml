@@ -1,0 +1,45 @@
+# Aeroportos de origem (Brasil)
+origens = ["GRU", "GIG", "BSB", "CNF", "VCP", "REC", "FOR", "SSA", "POA", "CWB", "FLN", "BEL", "MAO", "NAT"]
+
+# Programas de milhas pesquisados (códigos do Seats.aero)
+programas = ["smiles", "azul", "american", "united", "aeroplan", "flyingblue", "delta", "alaska", "qatar", "etihad", "emirates", "virginatlantic", "lifemiles"]
+
+cabine = "economy"          # economy | premium | business | first
+max_alertas_por_execucao = 15
+
+# Preço médio do milheiro no balcão (R$ por 1.000 milhas) - AJUSTE com os valores atuais
+# (ex.: HotMilhas, MaxMilhas, grupos de compra e venda)
+[milheiro]
+smiles = 17
+azul = 16
+latam = 26
+american = 75
+united = 70
+aeroplan = 70
+flyingblue = 65
+delta = 45
+alaska = 80
+qatar = 70
+etihad = 60
+emirates = 60
+virginatlantic = 55
+lifemiles = 50
+
+# Cotação para converter as taxas em R$
+[cotacao]
+BRL = 1
+USD = 5.6
+EUR = 6.1
+CAD = 4.0
+GBP = 7.2
+
+# Alerta quando o custo total (milhas pelo milheiro do balcão + taxas, só ida) for ATÉ:
+[limite_reais]
+"Brasil" = 500
+"South America" = 1200
+"North America" = 2500
+"Europe" = 3000
+"Africa" = 3500
+"Middle East" = 3500
+"Asia" = 4000
+"Oceania" = 5000

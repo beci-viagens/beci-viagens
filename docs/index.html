@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Passagens em Milhas</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#1a1d23;--mut:#667;--ac:#0a7d4f;--bd:#e2e4e8}
+@media(prefers-color-scheme:dark){:root{--bg:#111418;--card:#1b1f25;--tx:#e8eaed;--mut:#9aa;--ac:#3ecf8e;--bd:#2a2f37}}
+body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:1000px;margin:auto;padding:16px}h1{margin:.2em 0}small{color:var(--mut)}
+.f{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}select,input{padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+.c.p{border-color:var(--ac)}.r{font-weight:700;font-size:18px}.m{color:var(--ac);font-weight:700;font-size:20px}
+.t{display:inline-block;font-size:12px;padding:2px 6px;border-radius:6px;background:var(--bd);margin-top:4px}
+</style></head><body><main>
+<h1>✈️ Passagens em milhas</h1><small id="u"></small>
+<div class="f"><select id="o"><option value="">Todas origens</option></select>
+<select id="r"><option value="">Todas regiões</option></select>
+<select id="pg"><option value="">Todos programas</option></select>
+<input id="mx" type="number" placeholder="Máx. R$" step="100">
+<label><input id="pr" type="checkbox" checked> Só promoções</label></div>
+<div class="g" id="g"></div></main>
+<script>
+let D=[];const $=i=>document.getElementById(i);
+const fill=(id,k)=>[...new Set(D.map(o=>o[k]))].sort().forEach(v=>$(id).add(new Option(v,v)));
+function show(){const o=$('o').value,r=$('r').value,p=$('pg').value,m=+$('mx').value||1e9,pr=$('pr').checked;
+$('g').innerHTML=D.filter(x=>(!o||x.origem==o)&&(!r||x.regiao_pt==r)&&(!p||x.programa==p)&&x.reais<=m&&(!pr||x.promo)).slice(0,300).map(x=>
+`<div class="c ${x.promo?'p':''}"><div class="r">${x.origem} → ${x.destino}</div><small>${x.regiao_pt} · ${x.data}</small>
+<div class="m">${x.milhas.toLocaleString('pt-BR')} milhas</div><small>+ ${Math.round(x.taxas)} ${x.moeda_taxas} de taxas · <b>≈ R$ ${x.reais.toLocaleString('pt-BR')}</b></small><br>
+<span class="t">${x.programa}</span> <span class="t">${x.direto?'direto':'conexão'}</span> <span class="t">${x.assentos} assento(s)</span></div>`).join('')||'<p>Nenhuma oferta.</p>'}
+fetch('ofertas.json?'+Date.now()).then(r=>r.json()).then(j=>{D=j.ofertas;$('u').textContent='Atualizado: '+new Date(j.atualizado).toLocaleString('pt-BR');
+fill('o','origem');fill('r','regiao_pt');fill('pg','programa');show()});
+['o','r','pg','mx','pr'].forEach(i=>$(i).oninput=show);
+</script></body></html>
