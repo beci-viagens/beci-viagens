@@ -267,6 +267,15 @@ function barraTotal() {
   return `<div class="total-v"><div><span>${a ? "✓ Ida " + a.sai : "Falta a ida"} · ${b ? "✓ Volta " + b.sai : "Falta a volta"}</span><b>${brl(tot)}</b><small>${f.pax > 1 ? "total para " + f.pax + " pessoas" : "por pessoa"} · a partir de</small></div>
     <button type="button" class="btn pri" id="pq-quero"${a && b ? "" : " disabled"}>Quero esta viagem →</button></div>`;
 }
+// Resultado AO VIVO: cada oferta já é a viagem completa (ida e volta juntas), com preço total real
+function blocoAoVivo(L, f) {
+  const linha = (t, rot) => `<div class="av-l"><div class="hr-lg">${logoCia(t.cias)}</div><b>${rot}</b><span class="av-h">${t.sai} → ${t.chega}</span>
+    <span>${t.origem} → ${t.destino} · ${dataBR(t.dia)} · ${nomeCia(t.cias)} ${t.voo} · ${t.paradas ? t.paradas + " parada(s)" : "direto"}${t.duracao ? " · " + durTxt(t.duracao) : ""}</span></div>`;
+  return `<small>${L.length} opção(ões) com preço AO VIVO, da mais barata à mais cara${f.pax > 1 ? " · total para " + f.pax + " pessoas" : ""}:</small>` +
+    L.map((o, i) => `<div class="v av" data-av="${i}" tabindex="0" role="button"><div class="av-tr">${o.trechos.map((t, k) => linha(t, k ? "VOLTA" : "IDA")).join("")}
+      <small class="av-bag">${o.bagagem ? "🧳 com bagagem despachada" : "🎒 só bagagem de mão"}</small></div>
+      <div class="rs"><b>${brl(o.total)}</b><small>${f.pax > 1 ? brl(o.por_pessoa) + " por pessoa" : "por pessoa"} · com taxas</small><span class="quero-btn">${f.iv ? "Quero esta viagem →" : "Quero este voo →"}</span></div></div>`).join("");
+}
 async function pesquisar() {
   await carregarAero();
   const f = PQF = { iv: idaEVolta(), or: codigos($("pq-or").value), de: codigos($("pq-de").value), data: $("pq-data").value, volta: $("pq-volta").value, pax: Math.max(1, +$("pq-pax").value || 1) };
@@ -279,9 +288,15 @@ async function pesquisar() {
     $("pq-res").innerHTML = `<p class="aviso">${mesmas.length ? `Temos ${mesmas.length} oferta(s) desta rota em outras datas, nos cartões abaixo. ` : ""}Peça sua cotação que a gente responde rapidinho.</p>${cot}`;
   } else {
     $("pq-res").innerHTML = '<p class="aviso">Procurando os voos…</p>';
+    // 1º tenta preços AO VIVO (Duffel); se não estiver ligado, usa os preços recentes (Travelpayouts)
+    const vivo = await fetch(`${WORKER}?modo=aovivo&origem=${f.or}&destino=${f.de}&data=${f.data}${f.iv ? "&volta=" + f.volta : ""}&pax=${f.pax}`).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (vivo?.ofertas?.length && !vivo.teste) { PQ.vivo = vivo.ofertas; $("pq-res").innerHTML = blocoAoVivo(vivo.ofertas, f) + `<p class="aviso">Preços consultados agora, com taxas, sujeitos a confirmação. ${cot}</p>`; return ligaCot(f); }
     const [ida, volta] = await Promise.all([blocoTrecho("ida", f.or, f.de, f.data, f), f.iv ? blocoTrecho("volta", f.de, f.or, f.volta, f) : ""]);
     $("pq-res").innerHTML = ida + volta + `<div id="pq-tot">${barraTotal()}</div><p class="aviso">Preços sujeitos a confirmação. Não achou o horário que queria? ${cot}</p>`;
   }
+  ligaCot(f);
+}
+function ligaCot(f) {
   $("pq-cot")?.addEventListener("click", () => window.Conta.pedir({ origem: f.or.split(",")[0], destino: f.de.split(",")[0], cidade: nomeAero(f.de.split(",")[0]), data: f.data, volta: f.iv ? f.volta : "", pessoas: f.pax,
     resumo: `Cotação pedida pela busca do site: ${f.iv ? "ida " + dataBR(f.data) + " e volta " + dataBR(f.volta) : "só ida " + dataBR(f.data)}` }));
 }
@@ -292,6 +307,11 @@ $("pq-res").addEventListener("click", e => {
   if (e.target.closest("#pq-quero")) { const f = PQF, a = PQ.ida[SEL.ida], b = PQ.volta[SEL.volta];
     return window.Conta.pedir({ origem: a.origem, destino: a.destino, cidade: nomeAero(a.destino), data: f.data, volta: f.volta, pessoas: f.pax, cias: a.cias,
       resumo: `IDA ${dataBR(f.data)}: ${resumoVoo(a)} | VOLTA ${dataBR(f.volta)}: ${resumoVoo(b)} | total a partir de ${brl(a.preco + b.preco)} por pessoa` }); }
+  const av = e.target.closest("[data-av]");
+  if (av) { const o = PQ.vivo[+av.dataset.av], f = PQF, t0 = o.trechos[0];
+    return window.Conta.pedir({ origem: t0.origem, destino: t0.destino, cidade: nomeAero(t0.destino), data: f.data, volta: f.iv ? f.volta : "", pessoas: f.pax, cias: t0.cias,
+      resumo: o.trechos.map((t, k) => `${k ? "VOLTA" : "IDA"} ${dataBR(t.dia)}: ${nomeCia(t.cias)} ${t.voo} · ${t.sai}→${t.chega} · ${t.paradas ? t.paradas + " parada(s)" : "direto"}`).join(" | ") +
+        ` | ${o.bagagem ? "com bagagem despachada" : "só bagagem de mão"} | total ${brl(o.total)} (${brl(o.por_pessoa)} por pessoa, ao vivo)` }); }
   const c = e.target.closest(".v.pq"); if (!c) return;
   const leg = c.dataset.leg, i = +c.dataset.i, f = PQF, x = PQ[leg][i];
   if (!f.iv) return window.Conta.pedir({ origem: x.origem, destino: x.destino, cidade: nomeAero(x.destino), data: f.data, pessoas: f.pax, cias: x.cias, resumo: `Só ida: ${resumoVoo(x)} por pessoa` });
