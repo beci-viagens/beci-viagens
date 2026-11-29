@@ -29,6 +29,18 @@
 
 <div class="ticker" aria-hidden="true"><div class="trilho" id="tk"></div></div>
 
+<section class="w" id="pesquisa">
+  <div class="sec-tit"><h2>Para onde você <em>quer ir?</em></h2><small>escolha a data e veja os voos do dia</small></div>
+  <form class="pq-form" id="pq-form">
+    <label>Saindo de<input id="pq-or" list="dl-aero" placeholder="Cidade ou aeroporto" autocomplete="off" required><small id="pq-or-n"></small></label>
+    <label>Indo para<input id="pq-de" list="dl-aero" placeholder="Cidade ou aeroporto" autocomplete="off" required><small id="pq-de-n"></small></label>
+    <label>Data da ida<input id="pq-data" type="date" required></label>
+    <label class="pq-pax">Pessoas<input id="pq-pax" type="number" min="1" max="9" value="1"></label>
+    <button class="btn pri" type="submit">Pesquisar</button>
+  </form>
+  <div id="pq-res" class="res"></div>
+</section>
+
 <section class="w" id="milheiro-sec" hidden>
   <div class="sec-tit"><h2>🔒 Milheiro <em>hoje</em></h2><small id="mfonte"></small></div>
   <div class="mil" id="mil"></div>
@@ -59,7 +71,6 @@
     <label>Volta <small>(opcional)</small><input id="f-volta" type="date"></label>
     <label class="pq">Pessoas<input id="f-pax" type="number" min="1" value="1"></label>
   </div>
-  <datalist id="dl-aero"></datalist>
   <div class="chips" id="chips"></div>
   <div class="exemplos" id="ex"></div>
   <div class="res" id="res"></div>
@@ -76,6 +87,7 @@
   <div id="l-admin"></div>
 </div></main>
 
+<datalist id="dl-aero"></datalist>
 <dialog id="dlg"></dialog>
 
 <footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · PREÇOS POR PESSOA, SUJEITOS A DISPONIBILIDADE</div></footer>
@@ -209,6 +221,40 @@ Promise.all([fetch("ofertas.json?" + Date.now()).then(r => r.json()), ciasOk]).t
   const v3 = ([la, lo]) => { const a = la * Math.PI / 180, b = lo * Math.PI / 180; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; };
   rotas = [...new Map(D.map(x => [x.origem + x.destino, x])).values()].filter(x => AP[x.origem] && AP[x.destino]).map((x, i) => ({ a: v3(AP[x.origem]), b: v3(AP[x.destino]), promo: x.promo, t: -i * .35 }));
 }).catch(() => { $("g").innerHTML = '<p class="aviso">Não foi possível carregar as ofertas.</p>'; $("u").textContent = "OFFLINE"; });
+
+// ---------- Pesquisa do cliente: origem, destino e data ----------
+let PQ = [], PQF = {};
+["pq-or", "pq-de"].forEach(id => { $(id).addEventListener("focus", () => carregarAero(), { once: true });
+  $(id).addEventListener("input", () => { const c = codigos($(id).value); $(id + "-n").textContent = c ? c.split(",").slice(0, 3).map(x => x + " " + nomeAero(x)).join(" · ") : ""; }); });
+$("pq-data").min = new Date().toISOString().slice(0, 10);
+const durTxt = m => m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : "";
+$("pq-form").onsubmit = async e => {
+  e.preventDefault(); await carregarAero();
+  const f = PQF = { or: codigos($("pq-or").value), de: codigos($("pq-de").value), data: $("pq-data").value, pax: Math.max(1, +$("pq-pax").value || 1) };
+  if (!f.or || !f.de) return $("pq-res").innerHTML = '<p class="aviso">Não encontrei a cidade. Digite o nome (ex.: São Paulo) ou o código do aeroporto (ex.: GRU).</p>';
+  const pedirData = `<button type="button" class="btn sec" id="pq-cot">Pedir cotação para ${dataBR(f.data)}</button>`;
+  if (!WORKER) {  // busca ao vivo ainda não ligada: mostra o que já temos desta rota
+    const mesmas = D.filter(x => f.or.split(",").includes(x.origem) && f.de.split(",").includes(x.destino));
+    $("pq-res").innerHTML = `<p class="aviso">${mesmas.length ? `Temos ${mesmas.length} oferta(s) desta rota em outras datas, nos cartões abaixo. ` : ""}Para ${dataBR(f.data)}, peça sua cotação que a gente responde rapidinho.</p>${pedirData}`;
+  } else {
+    $("pq-res").innerHTML = '<p class="aviso">Procurando os voos…</p>';
+    try {
+      const j = await (await fetch(`${WORKER}?modo=publico&origem=${f.or}&destino=${f.de}&data=${f.data}`)).json();
+      if (j.erro) throw new Error(j.erro);
+      PQ = j.voos;
+      $("pq-res").innerHTML = PQ.length ? `<small>${PQ.length} voo(s) em ${dataBR(f.data)}, do mais barato ao mais caro${f.pax > 1 ? " · total para " + f.pax + " pessoas" : ""}:</small>` +
+        PQ.map((x, i) => `<div class="v pq" data-i="${i}" tabindex="0" role="button">
+          <div class="hr"><div class="hr-lg">${logoCia(x.cias)}</div>${x.sai}</div>
+          <div class="det">${x.origem} → ${x.destino} · ${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""}<br>${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + durTxt(x.duracao) + " DE VIAGEM" : ""}${x.visto ? " · PREÇO " + idade(x.visto).toUpperCase() : ""}</div>
+          <div class="rs"><b>${brl(x.preco * f.pax)}</b><small>${f.pax > 1 ? "total" : "por pessoa"} · a partir de</small><span class="quero-btn">Quero este voo →</span></div></div>`).join("") +
+        `<p class="aviso">Preços sujeitos a confirmação. Não achou o horário que queria? ${pedirData}</p>`
+        : `<p class="aviso">Ainda não temos preço salvo para ${dataBR(f.data)} nesta rota. Peça sua cotação que a gente pesquisa para você.</p>${pedirData}`;
+    } catch (err) { $("pq-res").innerHTML = `<p class="aviso">A busca está indisponível agora. ${pedirData}</p>`; }
+  }
+  $("pq-cot")?.addEventListener("click", () => window.Conta.pedir({ origem: f.or.split(",")[0], destino: f.de.split(",")[0], cidade: nomeAero(f.de.split(",")[0]), data: f.data, pessoas: f.pax, resumo: `Cotação pedida pela busca do site para ${dataBR(f.data)}` }));
+};
+clicar($("pq-res"), ".v.pq", i => { const x = PQ[i], f = PQF; window.Conta.pedir({ origem: x.origem, destino: x.destino, cidade: nomeAero(x.destino), data: f.data, pessoas: f.pax, cias: x.cias,
+  resumo: `Voo ${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""} · sai ${x.sai} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + durTxt(x.duracao) : ""} · a partir de ${brl(x.preco)} por pessoa` }); });
 
 // ---------- Globo: países em contorno neon + conexões pelo mundo ----------
 let rotas = [];
