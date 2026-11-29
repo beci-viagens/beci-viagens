@@ -178,7 +178,7 @@ function painelDono() {
   const I = window.INT;
   if (admin() && I) {
     const lidos = new Set(I.milheiro_fonte?.lidos || []);
-    $("mfonte").textContent = (I.milheiro_fonte ? "Balcão de Milhas · " + new Date(I.milheiro_fonte.em).toLocaleDateString("pt-BR") : "milheiro de referência") + ` · margem ${I.margem}% · câmbio ` +
+    $("mfonte").textContent = (I.milheiro_fonte ? "Balcão de Milhas · " + new Date(I.milheiro_fonte.em).toLocaleDateString("pt-BR") : "milheiro de referência") + ` · já com folga de ${brl2(I.milheiro_folga ?? 0)} · margem ${I.margem}% · câmbio ` +
       (I.cambio_fonte ? `Banco Central: US$ ${I.cotacao.USD?.toFixed(2).replace(".", ",")} · € ${I.cotacao.EUR?.toFixed(2).replace(".", ",")}` : `fixo (US$ ${I.cotacao.USD})`);
     $("mil").innerHTML = Object.entries(I.milheiro).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<div class="${lidos.has(k) ? "hoje" : ""}"><small>${nome(k)}</small><b>${brl2(v)}</b></div>`).join("");
   }

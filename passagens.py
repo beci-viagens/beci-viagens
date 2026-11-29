@@ -316,7 +316,10 @@ def main():
         try: return datetime.fromisoformat(str(o.get("visto")).replace("Z", "+00:00")) >= limite_idade
         except Exception: return True
     ofertas = [o for o in ofertas if recente(o)]
-    lim, mil, margem = cfg["limite_reais"], cfg["milheiro"], cfg.get("margem_percentual", 15)
+    # Folga de segurança: soma R$ X em cada milheiro (o mercado pode estar mais caro que a média)
+    folga = cfg.get("milheiro_folga", 1.0)
+    lim, margem = cfg["limite_reais"], cfg.get("margem_percentual", 15)
+    mil = {k: round(v + folga, 2) for k, v in cfg["milheiro"].items()}
     for o in ofertas:
         taxas_brl = o["taxas"] * cfg["cotacao"].get(o["moeda_taxas"], 1)
         prog = o["programa"]
@@ -385,7 +388,7 @@ def main():
     json.dump(est, open(DATA, "w"))
     json.dump({"atualizado": agora.isoformat(), "demo": eh_demo, "ofertas": publico[:2000]},
               open("docs/ofertas.json", "w"), ensure_ascii=False)
-    interno = {"atualizado": agora.isoformat(), "milheiro": mil, "milheiro_fonte": cfg.get("milheiro_fonte"),
+    interno = {"atualizado": agora.isoformat(), "milheiro": mil, "milheiro_folga": folga, "milheiro_fonte": cfg.get("milheiro_fonte"),
                "cotacao": cfg["cotacao"], "cambio_fonte": cfg.get("cambio_fonte"), "margem": margem, "rotas": {k: v[:8] for k, v in rotas.items()}}
     supabase_interno(interno)
     json.dump(interno, open("data/interno.json", "w"), ensure_ascii=False)   # cópia local (pasta privada)
