@@ -203,10 +203,23 @@ APELIDOS = [("azul_mundo", ["azul pelo mundo", "azul mundo", "azul internacional
 
 
 def milheiro_balcao(url):
-    """Lê a página de cotações e devolve {programa: R$ por milheiro}. Tolerante a mudanças de layout."""
+    """Lê a cotação do Balcão de Milhas e devolve {programa: R$ por milheiro}.
+    1º tenta o bloco de dados oficial do site (JSON #cotacoes-milhas); se mudar, cai na leitura do texto."""
     import html, re, unicodedata
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     txt = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "ignore")
+    m = re.search(r'<script[^>]*id="cotacoes-milhas"[^>]*>(.*?)</script>', txt, re.S)
+    if m:
+        try:
+            achados = {}
+            for pr in json.loads(m.group(1)).get("programas", []):
+                nome = unicodedata.normalize("NFD", pr.get("nome", "")).encode("ascii", "ignore").decode().lower()
+                for chave, nomes in APELIDOS:
+                    if any(n in nome for n in nomes) and chave not in achados and pr.get("milheiro"):
+                        achados[chave] = float(pr["milheiro"]); break
+            if achados: return achados
+        except Exception:
+            pass
     txt = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", txt, flags=re.S | re.I)
     txt = html.unescape(re.sub(r"<[^>]+>", " ", txt))
     txt = unicodedata.normalize("NFD", txt).encode("ascii", "ignore").decode().lower()
@@ -320,6 +333,7 @@ def main():
     folga = cfg.get("milheiro_folga", 1.0)
     lim, margem = cfg["limite_reais"], cfg.get("margem_percentual", 15)
     mil = {k: round(v + folga, 2) for k, v in cfg["milheiro"].items()}
+    mil.update(cfg.get("milheiro_fixo", {}))   # preços reais da Beci têm prioridade
     for o in ofertas:
         taxas_brl = o["taxas"] * cfg["cotacao"].get(o["moeda_taxas"], 1)
         prog = o["programa"]

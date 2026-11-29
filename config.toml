@@ -15,7 +15,7 @@ programas = ["smiles", "azul", "latampass", "iberia", "tap", "american", "united
 
 # Página do Balcão de Milhas com a cotação do milheiro (cole aqui o link exato).
 # A cada execução o robô lê a página e atualiza os valores do milheiro abaixo.
-balcao_url = ""
+balcao_url = "https://balcaodemilhas.com/"
 
 cabine = "economy"          # economy | premium | business | first
 max_alertas_por_execucao = 15
@@ -25,8 +25,14 @@ max_alertas_por_execucao = 15
 consultas_por_execucao = 10
 
 # Preço médio do milheiro no balcão (R$ por 1.000 milhas).
-# Margem de erro: soma este valor (R$) em cada milheiro antes de calcular custos e tetos
+# Margem de erro: soma este valor (R$) em cada milheiro do Balcão antes de calcular custos e tetos
 milheiro_folga = 1.0
+
+# Preços que a Beci realmente paga (R$ por mil). Têm prioridade sobre o Balcão e NÃO recebem a folga.
+[milheiro_fixo]
+smiles = 16.00
+azul = 14.50
+latampass = 25.00
 
 [milheiro]
 # Cotação média do Balcão de Milhas (transações do dia anterior), informada em 29/11/2026.
