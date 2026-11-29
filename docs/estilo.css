@@ -242,3 +242,4 @@ small.int{display:block;margin:4px 0 0}
 .total-v .btn:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:820px){.pq-form.iv{grid-template-columns:1fr 1fr}}
 [hidden]{display:none!important}
+.pq-tipo label{white-space:nowrap;width:auto!important}
