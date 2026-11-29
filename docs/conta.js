@@ -14,13 +14,15 @@
     const gravar = d => { mem = d; try { localStorage.setItem(K, JSON.stringify(d)); } catch {} };
     // Conta de dono já criada na demonstração (no site real, o dono é definido no Supabase)
     const DONO = { id: "dono", email: "dono@beciviagens.com.br", senha: "beci2026", nome: "Beci Viagens", telefone: "", papel: "admin" };
-    const db = () => { const d = ler(); d.usuarios ??= []; d.pedidos ??= []; if (!d.usuarios.some(u => u.email == DONO.email)) d.usuarios.push(DONO); return d; };
+    // Conta de dono de demonstração só existe fora do site público (github.io / domínio próprio)
+    const PUBLICO = /github\.io$|beciviagens/.test(location.hostname);
+    const db = () => { const d = ler(); d.usuarios ??= []; d.pedidos ??= []; if (!PUBLICO && !d.usuarios.some(u => u.email == DONO.email)) d.usuarios.push(DONO); return d; };
     return {
       demo: true,
       async cadastrar({ email, senha, nome, telefone }) {
         const d = db(); email = email.toLowerCase();
         if (d.usuarios.some(u => u.email == email)) throw new Error("Já existe uma conta com este e-mail.");
-        d.usuarios.push({ id: crypto.randomUUID(), email, senha, nome, telefone, papel: email.startsWith("admin") ? "admin" : "cliente" });
+        d.usuarios.push({ id: crypto.randomUUID(), email, senha, nome, telefone, papel: !/github\.io$|beciviagens/.test(location.hostname) && email.startsWith("admin") ? "admin" : "cliente" });
         d.sessao = email; gravar(d);
       },
       async entrar(email, senha) {
@@ -85,7 +87,7 @@
       <button type="button" class="x" aria-label="Fechar">×</button>
       <div class="eyebrow">${cad ? "Criar conta" : "Área do cliente"}</div>
       <h3>${cad ? "Bem-vindo à <em>Beci</em>" : "Entre na sua <em>conta</em>"}</h3>
-      ${API.demo ? '<p class="nota">Modo demonstração: as contas ficam só neste navegador. Dono: <b>dono@beciviagens.com.br</b> · senha <b>beci2026</b>.</p>' : ""}
+      ${API.demo && !/github\.io$|beciviagens/.test(location.hostname) ? '<p class="nota">Modo demonstração: as contas ficam só neste navegador. Dono: <b>dono@beciviagens.com.br</b> · senha <b>beci2026</b>.</p>' : ""}
       ${cad ? `<label>Nome<input id="l-nome" required autocomplete="name"></label>
       <label>WhatsApp<input id="l-tel" required inputmode="tel" placeholder="(11) 99999-9999" autocomplete="tel"></label>` : ""}
       <label>E-mail<input id="l-email" type="email" required autocomplete="email"></label>
