@@ -1,19 +1,29 @@
-name: Alertas de passagens em milhas
+name: Robô de passagens Beci
 on:
-  schedule: [{ cron: "*/30 * * * *" }]   # a cada 30 minutos (cabe no plano grátis do GitHub em repositório privado)
+  schedule:
+    - cron: "*/30 * * * *"   # a cada 30 minutos
   workflow_dispatch:
-permissions: { contents: write }
-concurrency: { group: alertas, cancel-in-progress: false }
+permissions:
+  contents: write
+concurrency:
+  group: alertas
+  cancel-in-progress: false
 jobs:
   buscar:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
+        with:
+          python-version: "3.12"
       - uses: actions/cache/restore@v4
-        with: { path: data, key: dados-${{ github.run_id }}, restore-keys: dados- }
-      - run: |
+        with:
+          path: data
+          key: dados-${{ github.run_id }}
+          restore-keys: dados-
+      - name: Busca preços e atualiza o site
+        run: |
+          mkdir -p data
           if [ -z "$TRAVELPAYOUTS_TOKEN$SEATS_AERO_KEY" ]; then echo "Sem chaves configuradas ainda: nada a fazer."; exit 0; fi
           python passagens.py
         env:
@@ -32,7 +42,15 @@ jobs:
           EVOLUTION_KEY: ${{ secrets.EVOLUTION_KEY }}
       - uses: actions/cache/save@v4
         if: always()
-        with: { path: data, key: dados-${{ github.run_id }} }
-      - run: |
-          git config user.name bot && git config user.email bot@users.noreply.github.com
-          git add docs/ofertas.json && git commit -qm "Atualiza ofertas" && (git pull -q --rebase && git push -q) || echo "sem mudanças"
+        with:
+          path: data
+          key: dados-${{ github.run_id }}
+      - name: Publica as ofertas novas
+        run: |
+          git config user.name "Robô Beci"
+          git config user.email "bot@users.noreply.github.com"
+          git add docs/ofertas.json
+          if git diff --cached --quiet; then echo "sem mudanças"; exit 0; fi
+          git commit -qm "Atualiza ofertas"
+          git pull -q --rebase
+          git push -q
