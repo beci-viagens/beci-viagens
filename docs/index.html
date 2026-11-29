@@ -227,6 +227,15 @@ let PQ = [], PQF = {};
 ["pq-or", "pq-de"].forEach(id => { $(id).addEventListener("focus", () => carregarAero(), { once: true });
   $(id).addEventListener("input", () => { const c = codigos($(id).value); $(id + "-n").textContent = c ? c.split(",").slice(0, 3).map(x => x + " " + nomeAero(x)).join(" · ") : ""; }); });
 $("pq-data").min = new Date().toISOString().slice(0, 10);
+// Sem preço no dia escolhido: procura 3 dias antes e 3 depois
+async function datasProximas(f, pedirData) {
+  const base = new Date(f.data + "T12:00:00"), dias = [-3, -2, -1, 1, 2, 3].map(n => new Date(+base + n * 864e5).toISOString().slice(0, 10)).filter(d => d >= new Date().toISOString().slice(0, 10));
+  const res = await Promise.all(dias.map(d => fetch(`${WORKER}?modo=publico&origem=${f.or}&destino=${f.de}&data=${d}`).then(r => r.json()).then(j => ({ d, v: j.voos || [] })).catch(() => ({ d, v: [] }))));
+  const ok = res.filter(x => x.v.length);
+  return `<p class="aviso">Não encontramos preço para ${dataBR(f.data)} nesta rota.${ok.length ? " Veja datas próximas:" : " Peça sua cotação que a gente pesquisa para você."}</p>` +
+    (ok.length ? `<div class="prox">${ok.map(x => `<button type="button" class="btn sec mini" data-dia="${x.d}">${dataBR(x.d)} · a partir de ${brl(Math.min(...x.v.map(v => v.preco)))}</button>`).join("")}</div>` : "") + pedirData;
+}
+$("pq-res").addEventListener("click", e => { const b = e.target.closest("[data-dia]"); if (b) { $("pq-data").value = b.dataset.dia; $("pq-form").requestSubmit(); } });
 const durTxt = m => m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : "";
 $("pq-form").onsubmit = async e => {
   e.preventDefault(); await carregarAero();
@@ -248,7 +257,7 @@ $("pq-form").onsubmit = async e => {
           <div class="det">${x.origem} → ${x.destino} · ${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""}<br>${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + durTxt(x.duracao) + " DE VIAGEM" : ""}${x.visto ? " · PREÇO " + idade(x.visto).toUpperCase() : ""}</div>
           <div class="rs"><b>${brl(x.preco * f.pax)}</b><small>${f.pax > 1 ? "total" : "por pessoa"} · a partir de</small><span class="quero-btn">Quero este voo →</span></div></div>`).join("") +
         `<p class="aviso">Preços sujeitos a confirmação. Não achou o horário que queria? ${pedirData}</p>`
-        : `<p class="aviso">Ainda não temos preço salvo para ${dataBR(f.data)} nesta rota. Peça sua cotação que a gente pesquisa para você.</p>${pedirData}`;
+        : await datasProximas(f, pedirData);
     } catch (err) { $("pq-res").innerHTML = `<p class="aviso">A busca está indisponível agora. ${pedirData}</p>`; }
   }
   $("pq-cot")?.addEventListener("click", () => window.Conta.pedir({ origem: f.or.split(",")[0], destino: f.de.split(",")[0], cidade: nomeAero(f.de.split(",")[0]), data: f.data, pessoas: f.pax, resumo: `Cotação pedida pela busca do site para ${dataBR(f.data)}` }));
