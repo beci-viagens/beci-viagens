@@ -127,7 +127,7 @@
         <label>Crianças<input id="p-cr" type="number" min="0" value="0"></label>
         <label>Bebês<input id="p-bb" type="number" min="0" value="0"></label></div>
       <div class="lin"><label>Ida<input id="p-ida" type="date" value="${esc(of.data || "")}"></label>
-        <label>Volta <small>(opcional)</small><input id="p-volta" type="date"></label></div>
+        <label>Volta <small>(opcional)</small><input id="p-volta" type="date" value="${esc(of.volta || "")}"></label></div>
       <div class="lin"><label>Classe<select id="p-cl"><option>Econômica</option><option>Premium economy</option><option>Executiva</option><option>Primeira classe</option></select></label>
         <label>Bagagem<select id="p-bag"><option>Só bagagem de mão</option><option>1 mala despachada</option><option>2 malas despachadas</option></select></label></div>
       <label class="chk"><input type="checkbox" id="p-flex"> Tenho flexibilidade de datas (±3 dias)</label>
