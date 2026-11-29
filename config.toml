@@ -26,37 +26,43 @@ consultas_por_execucao = 10
 
 # Preço médio do milheiro no balcão (R$ por 1.000 milhas).
 [milheiro]
-# Valores reserva: usados só quando a leitura do Balcão de Milhas falhar.
-smiles = 16
-latampass = 25.5
-azul = 15
-azul_mundo = 14        # Azul pelo Mundo (voos de parceiras da Azul)
-iberia = 60
-tap = 40
-american = 75
-united = 70
-delta = 45
-aeroplan = 70
-flyingblue = 65
-qatar = 60
-emirates = 60
-etihad = 60
-turkish = 60
-lifemiles = 50
-connectmiles = 50
-alaska = 80
-virginatlantic = 55
-aeromexico = 40
+# Cotação média do Balcão de Milhas (transações do dia anterior), informada em 29/11/2026.
+# Valores reserva: o robô substitui pelos do dia quando consegue ler o balcao_url.
+smiles = 15.99
+latampass = 24.40
+azul = 15.89
+azul_mundo = 13.00
+tap = 43.00
+iberia = 54.25
+qatar = 69.00
+american = 93.33
+connectmiles = 60.00
+british = 60.00
+finnair = 60.00
+alaska = 96.00
+cathay = 93.00
+jal = 88.00
+qantas = 80.00
+united = 77.00
+lifemiles = 75.00
+aeroplan = 77.00
+lufthansa = 100.00
+singapore = 92.00
+ana = 90.00
+aegean = 95.00
+ethiopian = 90.00
+turkish = 95.00
+flyingblue = 80.00
+delta = 70.00
+aeromexico = 84.00
+suma = 68.00
+virginatlantic = 75.00
+emirates = 100.00
+etihad = 80.00
 jetblue = 40
-singapore = 70
-qantas = 60
 velocity = 50
-ethiopian = 50
 eurobonus = 50
 saudia = 40
-
-# Ofertas vistas há mais tempo que isto saem do site e dos alertas
-idade_maxima_horas = 72        # preços em dinheiro vêm de buscas recentes de outras pessoas (até 3 dias)
 
 # Cotação para converter as taxas em R$ (valores reserva: o robô usa a cotação oficial do Banco Central do dia)
 [cotacao]

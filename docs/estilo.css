@@ -220,3 +220,6 @@ small.int{display:block;margin:4px 0 0}
 .c-conf{grid-column:1/-1;display:flex!important;align-items:center;gap:8px;text-transform:none!important;letter-spacing:0!important;font:600 14px var(--f-txt)!important;color:var(--creme)!important}
 .c-conf input{width:18px!important;height:18px;accent-color:var(--ok)}
 .c-enviar.off{opacity:.45;filter:grayscale(.6)}
+.tetos{display:grid;gap:3px;margin-top:4px;padding:8px;border-radius:8px;background:rgba(251,243,234,.05)}
+.tetos .tt{font-weight:700}.tetos .tl{display:flex;justify-content:space-between;gap:8px}.tetos .tl i{font-style:normal;color:var(--mut)}
+.tetos .tl b{color:var(--verm2)}.tetos .tn{color:var(--mut);font-size:10px}

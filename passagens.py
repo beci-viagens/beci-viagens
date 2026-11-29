@@ -137,6 +137,43 @@ def buscar_travelpayouts(cfg, token):
                    "moeda_taxas": "BRL", "regiao": regiao_de(dst), "link": link, "visto": data_busca(d.get("link", "")) or v["em"]}
 
 
+# ---------- Cruzamento: preço em dinheiro × milheiro dos programas ----------
+# Quais programas conseguem emitir voos de cada companhia (próprio programa + parceiros/aliança)
+STAR = ["united", "aeroplan", "lifemiles", "turkish", "singapore", "ana", "aegean", "ethiopian", "lufthansa"]
+ONEW = ["american", "british", "iberia", "qatar", "finnair", "alaska", "cathay", "jal", "qantas"]
+SKYT = ["flyingblue", "delta", "aeromexico", "suma"]
+EMITE_POR = {
+    "G3": ["smiles"], "LA": ["latampass", "delta"], "JJ": ["latampass", "delta"], "4M": ["latampass", "delta"], "LP": ["latampass", "delta"], "XL": ["latampass", "delta"],
+    "AD": ["azul"], "TP": ["tap", "azul_mundo"] + STAR, "UA": ["united", "azul_mundo"] + STAR, "CM": ["connectmiles", "united", "aeroplan", "lifemiles"],
+    "AV": ["lifemiles", "united", "aeroplan", "turkish"], "AC": ["aeroplan", "united", "lifemiles"], "TK": ["turkish", "aeroplan", "united", "lifemiles"],
+    "LH": ["lufthansa", "aeroplan", "united", "lifemiles", "turkish"], "LX": ["lufthansa", "aeroplan", "united", "lifemiles"], "ET": ["ethiopian", "aeroplan", "united", "lifemiles"],
+    "SQ": ["singapore", "aeroplan", "united", "lifemiles"], "NH": ["ana", "aeroplan", "united", "lifemiles"], "A3": ["aegean", "aeroplan", "united"],
+    "AA": ["american", "qatar", "british", "iberia", "alaska"], "IB": ["iberia", "qatar", "british", "american", "alaska"], "BA": ["british", "iberia", "qatar", "american", "alaska"],
+    "QR": ["qatar", "british", "iberia", "american", "alaska"], "AY": ["finnair", "qatar", "british", "american", "alaska"], "AS": ["alaska", "american"],
+    "CX": ["cathay", "alaska", "american", "british", "qatar"], "JL": ["jal", "alaska", "american", "british"], "QF": ["qantas", "alaska", "american", "british"],
+    "AF": ["flyingblue", "delta", "virginatlantic"], "KL": ["flyingblue", "delta", "virginatlantic"], "DL": ["delta", "flyingblue", "virginatlantic"],
+    "AM": ["aeromexico", "flyingblue", "delta"], "UX": ["suma", "flyingblue", "delta"], "VS": ["virginatlantic", "flyingblue", "delta"],
+    "EK": ["emirates", "qantas"], "EY": ["etihad", "american"], "AR": ["delta", "flyingblue", "aeromexico"],
+}
+# Taxas típicas de uma emissão em milhas (só ida, por pessoa). Estimativa: o valor real aparece na hora de emitir.
+TAXA_EST = {"Brasil": 40, "South America": 250, "North America": 450, "Europe": 700, "Middle East": 600, "Africa": 600, "Asia": 800, "Oceania": 800}
+
+
+def tetos_milhas(o, mil, margem):
+    """Para um voo com preço em dinheiro: até quantas milhas vale emitir em cada programa.
+    empate = custo em milhas igual ao preço em dinheiro; lucro = sobra a margem vendendo ao preço de mercado."""
+    taxa, preco, out = TAXA_EST.get(o["regiao"], 500), o["preco_mercado"], []
+    progs = []
+    for c in (o.get("cias") or "").split(","):
+        progs += [p for p in EMITE_POR.get(c.strip(), []) if p not in progs]
+    for p in progs:
+        if not mil.get(p): continue
+        empate = max(0, (preco - taxa) / mil[p] * 1000)
+        lucro = max(0, (preco / (1 + margem / 100) - taxa) / mil[p] * 1000)
+        out.append({"programa": p, "milheiro": mil[p], "taxa_est": taxa, "empate": int(empate // 100 * 100), "lucro": int(lucro // 100 * 100)})
+    return sorted(out, key=lambda x: -x["lucro"])
+
+
 def demo():
     import random
     random.seed(1)
@@ -297,6 +334,7 @@ def main():
         k = (o["origem"], o["destino"])
         if k not in melhor_d or o["preco_mercado"] < melhor_d[k]["preco_mercado"]: melhor_d[k] = o
     for o in melhor_d.values():
+        o["tetos"] = tetos_milhas(o, mil, margem)
         o.update(milheiro_usado="dinheiro", reais=o["preco_mercado"], preco=o["preco_mercado"],
                  promo=o["preco_mercado"] <= lim.get(o["regiao"], 0), regiao_pt=REG_PT.get(o["regiao"], o["regiao"]),
                  id=hashlib.md5(f'{o["origem"]}{o["destino"]}'.encode()).hexdigest()[:8])
