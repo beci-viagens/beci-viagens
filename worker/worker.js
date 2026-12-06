@@ -12,7 +12,8 @@ const codigos = s => String(s || "").toUpperCase().split(",").map(c => c.trim())
 // Milheiro: preços fixos da Beci + cotação do Balcão de Milhas (com folga de R$ 1) + reservas.
 const MIL_FIXO = { smiles: 16, azul: 14.5, latampass: 25 };
 const MIL_RESERVA = { azul_mundo: 14.5, tap: 50, iberia: 53, american: 96, united: 76, aeroplan: 81, lifemiles: 86, flyingblue: 73, delta: 63,
-  qatar: 63, emirates: 101, etihad: 81, turkish: 96, alaska: 97, virginatlantic: 76, aeromexico: 85, jetblue: 41, velocity: 51, ethiopian: 91 };
+  qatar: 63, emirates: 101, etihad: 81, turkish: 96, alaska: 97, virginatlantic: 76, aeromexico: 85, jetblue: 41, velocity: 51, ethiopian: 91,
+  livelo: +(globalThis.MILHEIRO_LIVELO || 35) };   // Livelo: ajuste com o preço que a Beci paga
 let MIL = { em: 0, v: {} };
 async function milheiros() {
   if (Date.now() - MIL.em < 6 * 3600e3 && Object.keys(MIL.v).length) return MIL.v;
@@ -48,8 +49,8 @@ async function voosEmMilhas(ors, des, data, env) {
     let prog = t.Source || a.Source;
     if (prog === "azul" && String(t.Carriers || "").split(",").some(c => c.trim() && c.trim() !== "AD")) prog = "azul_mundo";
     if (!mil[prog] || !t.MileageCost) continue;
-    if (a.UpdatedAt && Date.now() - Date.parse(a.UpdatedAt) > 3 * 864e5) continue;   // vaga vista há mais de 3 dias
-    const moeda = t.TaxesCurrency || a.TaxesCurrency || (/^(smiles|azul|azul_mundo)$/.test(prog) ? "BRL" : "USD");
+    if (a.UpdatedAt && Date.now() - Date.parse(a.UpdatedAt) > 7 * 864e5) continue;   // vaga vista há mais de 7 dias (o site prioriza as mais recentes)
+    const moeda = t.TaxesCurrency || a.TaxesCurrency || (/^(smiles|azul|azul_mundo|livelo)$/.test(prog) ? "BRL" : "USD");
     const taxa = await emReais((t.TotalTaxes || 0) / 100, moeda);
     if (taxa == null) continue;
     const custo = Math.round(t.MileageCost / 1000 * mil[prog] + taxa), preco = Math.ceil(custo * (1 + margem / 100) / 10) * 10;
