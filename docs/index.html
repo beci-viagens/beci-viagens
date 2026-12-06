@@ -261,6 +261,8 @@ async function datasProximas(or, de, data, leg) {
     const base = new Date(data + "T12:00:00"), dias = [-3, -2, -1, 1, 2, 3].map(n => new Date(+base + n * 864e5).toISOString().slice(0, 10)).filter(d => d >= hojeISO());
     ok = (await Promise.all(dias.map(d => buscarTrecho(or, de, d).then(v => ({ dia: d, preco: v.length ? Math.min(...v.map(x => x.preco)) : 0 })).catch(() => ({ dia: d, preco: 0 }))))).filter(x => x.preco);
   }
+  // Volta só depois da ida; ida só antes da volta
+  const f = PQF; ok = ok.filter(x => leg == "volta" ? x.dia >= f.data : !(f.iv && f.volta) || x.dia <= f.volta);
   ok.sort((a, b) => a.dia.localeCompare(b.dia));
   return `<p class="aviso">Não encontramos preço atualizado para ${dataBR(data)}.${ok.length ? " Estas datas próximas têm opções:" : " Peça sua cotação que a gente pesquisa para você."}</p>` +
     (ok.length ? `<div class="prox">${ok.map(x => `<button type="button" class="btn sec mini" data-dia="${x.dia}" data-leg="${leg}">${dataBR(x.dia)} · a partir de ${brl(x.preco)}</button>`).join("")}</div>` : "");
