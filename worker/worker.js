@@ -281,7 +281,8 @@ async function avisarEmail(req, env, cors) {
   const b = await req.json().catch(() => ({})), p = b.pedido || {}, of = p.oferta || {};
   if (!/^BECI-\d{1,9}$/.test(b.codigo || "")) return json({ erro: "Pedido inválido." }, cors, 400);
   let pago = null;
-  if (b.order_nsu) {   // só diz "PAGO" se a InfinitePay confirmar
+  if (!b.order_nsu) return json({ erro: "Só avisamos pedidos pagos." }, cors, 400);
+  {   // só envia se a InfinitePay confirmar o pagamento
     if (!String(b.order_nsu).startsWith(b.codigo)) return json({ erro: "Pedido inválido." }, cors, 400);
     const r = await fetch("https://api.checkout.infinitepay.io/payment_check", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ handle: env.INFINITEPAY_HANDLE, order_nsu: b.order_nsu, transaction_nsu: b.transaction_nsu, slug: b.slug }) });

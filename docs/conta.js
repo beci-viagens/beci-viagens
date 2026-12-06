@@ -195,7 +195,6 @@
         classe: $("p-cl").value, bagagem: $("p-bag").value, obs: $("p-obs").value };
       try {
         const salvo = await API.salvarPedido(p);
-        avisarBeci({ ...p, ...salvo }, compra ? totalAgora() : null);
         if (compra) { of.pessoas = p.adultos + p.criancas; return pagar({ ...p, ...salvo, oferta: of }, totalAgora(), b, "p-erro"); }
         const pax = [`${p.adultos} adulto(s)`, p.criancas && `${p.criancas} criança(s)`, p.bebes && `${p.bebes} bebê(s)`].filter(Boolean).join(", ");
         const msg = [`Olá, Beci Viagens! Quero cotar esta passagem ✈️`, ``, `*${rota}* ${of.cidade ? "(" + of.cidade + ")" : ""}`, of.resumo || null, ``,
