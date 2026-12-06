@@ -365,17 +365,15 @@ def main():
     rotas = {}
     for o in ofertas: rotas.setdefault(o["id"], []).append(o)
     def escolha(v):
-        """A Beci só emite por milhas. Com milhas: preço = custo + margem (nunca prejuízo); se o mercado
-        estiver mais barato, a rota não vai para a vitrine. Sem milhas: mostra o preço de mercado."""
+        """A Beci só emite por milhas. Com milhas: preço = custo + margem (nunca prejuízo). Sem milhas: preço de mercado."""
         milhas = [o for o in v if o["milheiro_usado"] != "dinheiro"]
         merc = min((o for o in v if o["milheiro_usado"] == "dinheiro"), key=lambda o: o["preco"], default=None)
         if milhas:
             b = min(milhas, key=lambda o: o["preco"])
-            if merc and merc["preco"] < b["preco"]:
-                return None                      # mercado mais barato que a emissão em milhas: não anuncia
-            if not merc and not b["promo"]:
-                return None                      # sem preço de mercado para comparar: só anuncia se o custo for de promoção
-            return {**b, "abaixo_mercado": merc["preco"] - b["preco"] if merc else 0}
+            # Mostra TODAS as passagens. Preço sempre = custo em milhas + margem (nunca prejuízo).
+            # Só é "promoção" se o custo for de promoção E não estiver acima do mercado.
+            acima = bool(merc and merc["preco"] < b["preco"])
+            return {**b, "promo": b["promo"] and not acima, "abaixo_mercado": max(0, merc["preco"] - b["preco"]) if merc else 0}
         return merc
     def vitrine(b):
         return {**{k: b[k] for k in ("id", "origem", "destino", "data", "regiao_pt", "direto", "assentos", "preco", "promo")},
@@ -416,7 +414,7 @@ def main():
 
     os.makedirs("data", exist_ok=True)
     json.dump(est, open(DATA, "w"))
-    json.dump({"atualizado": agora.isoformat(), "demo": eh_demo, "ofertas": publico[:2000]},
+    json.dump({"atualizado": agora.isoformat(), "demo": eh_demo, "ofertas": publico[:5000]},
               open("docs/ofertas.json", "w"), ensure_ascii=False)
     interno = {"atualizado": agora.isoformat(), "milheiro": mil, "milheiro_folga": folga, "milheiro_fonte": cfg.get("milheiro_fonte"),
                "cotacao": cfg["cotacao"], "cambio_fonte": cfg.get("cambio_fonte"), "margem": margem, "rotas": {k: v[:8] for k, v in rotas.items()}}

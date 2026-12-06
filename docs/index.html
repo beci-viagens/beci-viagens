@@ -12,7 +12,7 @@
 <div class="bar"><div class="w">
   <img src="logo.png" alt="Beci Viagens">
   <div class="vivo"><i></i><span id="u">CONECTANDO…</span></div>
-  <nav><a href="#ofertas" id="t-ofertas" class="on">Ofertas</a><a href="#buscar" id="t-buscar">Buscar</a><a href="#pedidos" id="t-pedidos" hidden>Meus pedidos</a><a href="#admin" id="t-admin" hidden>Painel</a></nav>
+  <nav><a href="#ofertas" id="t-ofertas" class="on">Passagens</a><a href="#buscar" id="t-buscar">Buscar</a><a href="#pedidos" id="t-pedidos" hidden>Meus pedidos</a><a href="#admin" id="t-admin" hidden>Painel</a></nav>
   <div id="conta"></div>
 </div></div>
 
@@ -21,7 +21,7 @@
     <div class="eyebrow">Radar de passagens · Brasil → Mundo</div>
     <h1>Seu próximo destino <em>pelo menor preço</em></h1>
     <p>Nosso radar vasculha companhias aéreas do mundo todo a cada 30 minutos e mostra as passagens mais baratas saindo do Brasil. Gostou de uma? Clique e fale com a gente.</p>
-    <div class="ctas"><a class="btn pri" href="#ofertas" id="ver">Ver ofertas →</a></div>
+    <div class="ctas"><a class="btn pri" href="#ofertas" id="ver">Ver passagens →</a></div>
     <div class="stats"><div><b id="s-rotas">—</b><small>rotas no radar</small></div><div><b id="s-promo">—</b><small>promoções</small></div><div><b id="s-min">—</b><small>menor valor</small></div></div>
   </div>
   <div class="globo"><canvas id="cv" aria-label="Globo com rotas saindo do Brasil" role="img"></canvas><div class="leg">CONEXÕES AO VIVO · MUNDO</div></div>
@@ -52,12 +52,12 @@
 </section>
 
 <main id="ofertas"><div class="w">
-  <div class="sec-tit"><h2>Ofertas <em>agora</em></h2><small id="cont"></small></div>
+  <div class="sec-tit"><h2>Todas as <em>passagens</em></h2><small id="cont"></small></div>
   <div class="filtros">
     <select id="o" aria-label="Origem"><option value="">Todas origens</option></select>
     <select id="r" aria-label="Região"><option value="">Todas regiões</option></select>
     <input id="mx" type="number" placeholder="Máx. R$" step="100" aria-label="Valor máximo em reais">
-    <label class="chk"><input id="pr" type="checkbox" checked> Só promoções</label>
+    <label class="chk"><input id="pr" type="checkbox"> Só promoções</label>
   </div>
   <div class="g" id="g"></div>
 </div></main>
@@ -161,7 +161,7 @@ addEventListener("hashchange", aba); aba();
 const fill = (id, k) => [...new Set(D.map(o => o[k]))].sort().forEach(v => $(id).add(new Option(k == "programa" ? nome(v) : v, v)));
 function show() {
   const o = $("o").value, r = $("r").value, m = +$("mx").value || 1e9, pr = $("pr").checked, ad = admin() && window.INT;
-  const L = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && x.preco <= m && (!pr || x.promo)).slice(0, 300);
+  const L = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && x.preco <= m && (!pr || x.promo)).slice(0, 600);
   $("cont").textContent = `${L.length} resultado(s)`;
   VIS = L;
   $("g").innerHTML = L.map((x, i) => `<article class="pass ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}" data-i="${i}" tabindex="0" role="button" aria-label="Pedir cotação ${x.origem} para ${x.destino}">
@@ -171,7 +171,7 @@ function show() {
     <div class="corte"></div>
     <div class="p-bot"><div><small>Data</small><b>${dataBR(x.data)}</b></div><div><small>Voo</small><b>${x.direto ? "Direto" : "Conexão"}</b></div><div class="val"><small>A partir de</small><b>${brl(x.preco)}</b></div></div>
     <div class="meta">por pessoa${x.assentos ? ` · ${x.assentos} lugar(es) neste preço` : ""}${x.visto ? " · preço " + idade(x.visto) + ", sujeito a confirmação" : ""}</div>${ad ? interno(x) : ""}
-    <div class="quero">Quero esta oferta <span>→</span></div></article>`).join("") || '<p class="aviso">Nenhuma oferta com esses filtros.</p>';
+    <div class="quero">Quero esta passagem <span>→</span></div></article>`).join("") || '<p class="aviso">Nenhuma passagem com esses filtros.</p>';
 }
 $("g").addEventListener("pointermove", e => { const c = e.target.closest(".pass"); if (!c) return; const b = c.getBoundingClientRect();
   c.style.setProperty("--mx", e.clientX - b.left + "px"); c.style.setProperty("--my", e.clientY - b.top + "px"); });
