@@ -277,7 +277,6 @@ const h = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&l
 const dataBR = s => s ? String(s).slice(0, 10).split("-").reverse().join("/") : "—";
 const brl = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 async function avisarEmail(req, env, cors) {
-  if (!env.RESEND_KEY || !env.EMAIL_DONO) return json({ erro: "E-mail ainda não configurado." }, cors, 503);
   const b = await req.json().catch(() => ({})), p = b.pedido || {}, of = p.oferta || {};
   if (!/^BECI-\d{1,9}$/.test(b.codigo || "")) return json({ erro: "Pedido inválido." }, cors, 400);
   let pago = null;
@@ -290,6 +289,11 @@ async function avisarEmail(req, env, cors) {
     if (!j.paid) return json({ erro: "Pagamento não confirmado." }, cors, 400);
     pago = { valor: (j.paid_amount || j.amount || 0) / 100, parcelas: j.installments || 1, metodo: j.capture_method === "pix" ? "Pix" : "Cartão" };
   }
+  // Marca o pedido como pago no painel do dono (Supabase), se configurado
+  if (env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) await fetch(`${env.SUPABASE_URL}/rest/v1/pedidos?id=eq.${+b.codigo.slice(5)}`, { method: "PATCH",
+    headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ status: "pago", pago_valor: pago.valor, pago_metodo: pago.metodo, pago_parcelas: pago.parcelas, pago_em: new Date().toISOString() }) }).catch(() => {});
+  if (!env.RESEND_KEY || !env.EMAIL_DONO) return json({ ok: true, email: false }, cors);
   const pax = (Array.isArray(p.passageiros) ? p.passageiros : []).slice(0, 20);
   const rota = `${h(of.origem)} → ${h(of.destino)}`;
   const assunto = `${pago ? "✅ PAGO" : "🆕 Novo pedido"} ${b.codigo} · ${of.origem || ""}→${of.destino || ""} · ida ${dataBR(p.data_ida)} · ${pax.length || 1} passageiro(s)${pago ? " · " + brl(pago.valor) : ""}`;

@@ -3,7 +3,7 @@
   const C = window.BECI || {};
   const $ = i => document.getElementById(i);
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const STATUS = { novo: "Novo", cotando: "Em cotação", enviado: "Cotação enviada", fechado: "Fechado", perdido: "Perdido" };
+  const STATUS = { novo: "Novo", pago: "Pago · emitir", emitido: "Emitido", cotando: "Em cotação", enviado: "Cotação enviada", fechado: "Fechado", perdido: "Perdido" };
   const dBR = s => s ? s.slice(0, 10).split("-").reverse().join("/") : "—";
 
   // ---------- Armazenamento: Supabase (real) ou demonstração (neste navegador) ----------

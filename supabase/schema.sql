@@ -86,3 +86,9 @@ begin
           case when exists (select 1 from donos where lower(email) = lower(new.email)) then 'admin' else 'cliente' end);
   return new;
 end $$;
+
+-- Pagamento confirmado (gravado pelo servidor da Beci quando a InfinitePay confirma)
+alter table pedidos add column if not exists pago_valor numeric;
+alter table pedidos add column if not exists pago_metodo text;
+alter table pedidos add column if not exists pago_parcelas int;
+alter table pedidos add column if not exists pago_em timestamptz;
