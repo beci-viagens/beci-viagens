@@ -332,6 +332,7 @@ def main():
     # Folga de segurança: soma R$ X em cada milheiro (o mercado pode estar mais caro que a média)
     folga = cfg.get("milheiro_folga", 1.0)
     lim, margem = cfg["limite_reais"], cfg.get("margem_percentual", 15)
+    desconto, desconto_min, margem_min = cfg.get("desconto_mercado", 3), cfg.get("desconto_minimo_reais", 10), cfg.get("margem_minima", 5)
     mil = {k: round(v + folga, 2) for k, v in cfg["milheiro"].items()}
     mil.update(cfg.get("milheiro_fixo", {}))   # preços reais da Beci têm prioridade
     for o in ofertas:
@@ -365,15 +366,20 @@ def main():
     rotas = {}
     for o in ofertas: rotas.setdefault(o["id"], []).append(o)
     def escolha(v):
-        """A Beci só emite por milhas. Com milhas: preço = custo + margem (nunca prejuízo). Sem milhas: preço de mercado."""
+        """A Beci só emite por milhas. Com milhas: um pouco abaixo do mercado, nunca abaixo de custo + margem mínima.
+        Sem mercado para comparar: custo + margem. Sem milhas: preço de mercado."""
         milhas = [o for o in v if o["milheiro_usado"] != "dinheiro"]
         merc = min((o for o in v if o["milheiro_usado"] == "dinheiro"), key=lambda o: o["preco"], default=None)
         if milhas:
-            b = min(milhas, key=lambda o: o["preco"])
-            # Mostra TODAS as passagens. Preço sempre = custo em milhas + margem (nunca prejuízo).
-            # Só é "promoção" se o custo for de promoção E não estiver acima do mercado.
-            acima = bool(merc and merc["preco"] < b["preco"])
-            return {**b, "promo": b["promo"] and not acima, "abaixo_mercado": max(0, merc["preco"] - b["preco"]) if merc else 0}
+            b = dict(min(milhas, key=lambda o: o["reais"]))   # emissão mais barata
+            if merc:
+                # Compete com o mercado: um pouco mais barato (desconto), sem nunca passar da margem mínima
+                alvo = min(merc["preco"] * (1 - desconto / 100), merc["preco"] - desconto_min)
+                piso = preco_venda(b["reais"], margem_min)
+                b["preco"] = max(int(alvo // 10 * 10), piso)
+                bate = b["preco"] < merc["preco"]
+                return {**b, "promo": bate and (b["promo"] or merc["preco"] - b["preco"] >= 50), "abaixo_mercado": merc["preco"] - b["preco"] if bate else 0}
+            return {**b, "abaixo_mercado": 0}       # sem mercado para comparar: margem normal
         return merc
     def vitrine(b):
         return {**{k: b[k] for k in ("id", "origem", "destino", "data", "regiao_pt", "direto", "assentos", "preco", "promo")},

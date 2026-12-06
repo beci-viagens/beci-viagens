@@ -3,7 +3,7 @@
 //  • ?origem=...&destino=...&data=...                           → milhas (Seats.aero), SÓ para o DONO logado.
 //  • ?modo=aovivo&origem=GRU&destino=BEL&data=...&volta=...&pax=2 → preços AO VIVO (Duffel), só com token Live.
 // Variáveis no Cloudflare: TRAVELPAYOUTS_TOKEN (secreta), SEATS_AERO_KEY (secreta: liga os voos por milhas na pesquisa do cliente),
-// DUFFEL_TOKEN (secreta, Live), MARGEM (opcional, padrão 15),
+// DUFFEL_TOKEN (secreta, Live), MARGEM (opcional, padrão 15), DESCONTO (% abaixo do mercado, padrão 3), MARGEM_MIN (padrão 5),
 // SUPABASE_URL, SUPABASE_ANON_KEY e SITE (ex.: https://beci-viagens.github.io).
 const json = (obj, cors, status = 200) => new Response(JSON.stringify(obj), { status, headers: cors });
 const codigos = s => String(s || "").toUpperCase().split(",").map(c => c.trim()).filter(c => /^[A-Z]{3}$/.test(c)).slice(0, 4);
@@ -48,14 +48,16 @@ async function voosEmMilhas(ors, des, data, env) {
     let prog = t.Source || a.Source;
     if (prog === "azul" && String(t.Carriers || "").split(",").some(c => c.trim() && c.trim() !== "AD")) prog = "azul_mundo";
     if (!mil[prog] || !t.MileageCost) continue;
-    const taxa = await emReais((t.TotalTaxes || 0) / 100, t.TaxesCurrency || "BRL");
+    if (a.UpdatedAt && Date.now() - Date.parse(a.UpdatedAt) > 3 * 864e5) continue;   // vaga vista há mais de 3 dias
+    const moeda = t.TaxesCurrency || a.TaxesCurrency || (/^(smiles|azul|azul_mundo)$/.test(prog) ? "BRL" : "USD");
+    const taxa = await emReais((t.TotalTaxes || 0) / 100, moeda);
     if (taxa == null) continue;
-    const custo = t.MileageCost / 1000 * mil[prog] + taxa, preco = Math.ceil(custo * (1 + margem / 100) / 10) * 10;
+    const custo = Math.round(t.MileageCost / 1000 * mil[prog] + taxa), preco = Math.ceil(custo * (1 + margem / 100) / 10) * 10;
     const voo = String(t.FlightNumbers || "").replace(/\s/g, "").replace(/,/g, " + ");
     const k = voo + t.DepartsAt;
     if (!melhor.has(k) || melhor.get(k).preco > preco) melhor.set(k, { origem: t.OriginAirport, destino: t.DestinationAirport,
       cias: [...new Set(String(t.Carriers || "").split(",").map(c => c.trim()).filter(Boolean))].join(","),
-      voo, sai: String(t.DepartsAt).slice(11, 16), duracao: t.TotalDuration || 0, paradas: t.Stops || 0, preco, visto: String(a.UpdatedAt || "").slice(0, 10) || null, beci: true });
+      voo, sai: String(t.DepartsAt).slice(11, 16), duracao: t.TotalDuration || 0, paradas: t.Stops || 0, preco, custo, visto: String(a.UpdatedAt || "").slice(0, 10) || null, beci: true });
   }
   return [...melhor.values()];
 }
@@ -84,6 +86,15 @@ async function buscaPublica(q, env, cors) {
   }
   // Voo que a Beci emite por milhas tem prioridade (preço garantido sem prejuízo); os demais ficam com o preço de mercado
   const daBeci = await milhas, ja = new Set(daBeci.map(v => v.voo.split(" + ")[0]));
+  // Compete com o mercado: mesmo voo um pouco mais barato (DESCONTO %, mín. R$ 10), nunca abaixo de custo + MARGEM_MIN %
+  const merc = new Map(voos.map(v => [`${v.cias}${v.voo}`, v.preco]));
+  const desc = +(env.DESCONTO || 3), mmin = +(env.MARGEM_MIN || 5);
+  for (const v of daBeci) {
+    const m = merc.get(v.voo.split(" + ")[0]);
+    if (m) { const alvo = Math.floor(Math.min(m * (1 - desc / 100), m - 10) / 10) * 10, piso = Math.ceil(v.custo * (1 + mmin / 100) / 10) * 10;
+      v.preco = Math.max(alvo, piso); v.mercado = m; }
+    delete v.custo;   // o custo nunca vai para o cliente
+  }
   const todos = [...daBeci, ...voos.filter(v => !ja.has(`${v.cias}${v.voo}`))];
   todos.sort((a, b) => a.preco - b.preco);
   return json({ voos: todos.slice(0, 50) }, { ...cors, "Cache-Control": "public, max-age=900" });
