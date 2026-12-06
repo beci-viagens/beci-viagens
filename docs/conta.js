@@ -195,6 +195,7 @@
         classe: $("p-cl").value, bagagem: $("p-bag").value, obs: $("p-obs").value };
       try {
         const salvo = await API.salvarPedido(p);
+        avisarBeci({ ...p, ...salvo }, compra ? totalAgora() : null);
         if (compra) { of.pessoas = p.adultos + p.criancas; return pagar({ ...p, ...salvo, oferta: of }, totalAgora(), b, "p-erro"); }
         const pax = [`${p.adultos} adulto(s)`, p.criancas && `${p.criancas} criança(s)`, p.bebes && `${p.bebes} bebê(s)`].filter(Boolean).join(", ");
         const msg = [`Olá, Beci Viagens! Quero cotar esta passagem ✈️`, ``, `*${rota}* ${of.cidade ? "(" + of.cidade + ")" : ""}`, of.resumo || null, ``,
@@ -243,6 +244,10 @@
     }
   }
 
+  // ---------- Aviso por e-mail para a Beci ----------
+  const avisarBeci = (p, total, extra = {}) => WK && fetch(WK + "?modo=email", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ codigo: codigo(p.id), total, pedido: { ...p, oferta: { ...(p.oferta || {}), interno: undefined }, pago: undefined }, ...extra }), keepalive: true }).catch(() => {});
+
   // ---------- Pagamento (InfinitePay) ----------
   const PAG = window.BECI?.pagamento || {};
   const WK = window.BECI?.worker || (typeof WORKER !== "undefined" ? WORKER : "");
@@ -280,6 +285,8 @@
     p.pago = { ...v, recibo: q.get("receipt_url") };
     try { localStorage.setItem("beci_pag_" + cod, JSON.stringify(p)); } catch {}
     try { await API.marcarPago?.(p.id, v); } catch {}
+    if (!p.avisado) { avisarBeci(p, v.valor_pago, { order_nsu: q.get("order_nsu"), transaction_nsu: q.get("transaction_nsu"), slug: q.get("slug") });
+      p.avisado = true; try { localStorage.setItem("beci_pag_" + cod, JSON.stringify(p)); } catch {} }
     const of = p.oferta || {};
     const msg = [`Olá, Beci! Paguei a reserva *${cod}* (${reais(v.valor_pago)}).`, of.origem ? `${of.origem} → ${of.destino} · ida ${dBR(p.data_ida)}${p.data_volta ? " · volta " + dBR(p.data_volta) : ""}` : null,
       of.resumo || null, p.passageiros?.length ? `\n*Passageiros para emissão:*\n${paxTexto(p.passageiros)}` : null, `\nAguardo o localizador.`].filter(Boolean).join("\n");

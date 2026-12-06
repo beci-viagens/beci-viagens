@@ -60,7 +60,8 @@ async function voosEmMilhas(ors, des, data, env, ate) {   // ate: último dia (p
     const k = voo + t.DepartsAt;
     if (!melhor.has(k) || melhor.get(k).preco > preco) melhor.set(k, { origem: t.OriginAirport, destino: t.DestinationAirport,
       cias: [...new Set(String(t.Carriers || "").split(",").map(c => c.trim()).filter(Boolean))].join(","),
-      voo, dia, sai: String(t.DepartsAt).slice(11, 16), duracao: t.TotalDuration || 0, paradas: t.Stops || 0, preco, custo, visto: String(a.UpdatedAt || "").slice(0, 10) || null, beci: true });
+      voo, dia, sai: String(t.DepartsAt).slice(11, 16), duracao: t.TotalDuration || 0, paradas: t.Stops || 0, preco, custo, visto: String(a.UpdatedAt || "").slice(0, 10) || null, beci: true,
+      _int: { programa: prog, milhas: t.MileageCost, taxas: Math.round(taxa), milheiro: mil[prog], custo } });
   }
   return [...melhor.values()];
 }
@@ -113,7 +114,27 @@ async function datasComPreco(q, env, cors) {
   return json({ datas: datas.slice(0, 8) }, { ...cors, "Cache-Control": "public, max-age=1800" });
 }
 
-async function buscaPublica(q, env, cors) {
+// Quais programas emitem cada companhia (para o dono saber por onde emitir quando o preço veio do mercado)
+const STAR = ["aeroplan", "united", "lifemiles", "turkish"];
+const EMITE_POR = {
+  G3: ["smiles"], H2: ["smiles"], DT: ["smiles"], AT: ["smiles"], LA: ["latampass", "delta"], JJ: ["latampass", "delta"], "4M": ["latampass", "delta"], LP: ["latampass", "delta"], XL: ["latampass", "delta"],
+  AD: ["azul"], TP: ["tap", "azul_mundo", ...STAR], UA: ["united", "azul_mundo", ...STAR], CM: ["connectmiles", "united", "aeroplan", "lifemiles"],
+  AV: ["lifemiles", "united", "aeroplan", "turkish"], AC: ["aeroplan", "united", "lifemiles"], TK: ["turkish", "aeroplan", "united", "lifemiles"],
+  LH: ["lufthansa", ...STAR], LX: ["lufthansa", ...STAR], OS: ["lufthansa", ...STAR], ET: ["ethiopian", ...STAR], SQ: ["singapore", ...STAR], NH: ["ana", ...STAR], A3: ["aegean", "aeroplan", "united"],
+  AA: ["american", "qatar", "british", "iberia", "alaska"], IB: ["iberia", "qatar", "british", "american", "alaska"], BA: ["british", "iberia", "qatar", "american", "alaska"],
+  QR: ["qatar", "british", "iberia", "american", "alaska"], AY: ["finnair", "qatar", "british", "american", "alaska"], AS: ["alaska", "american"],
+  CX: ["cathay", "alaska", "american", "british", "qatar"], JL: ["jal", "alaska", "american", "british"], QF: ["qantas", "alaska", "american", "british"],
+  AF: ["flyingblue", "delta", "virginatlantic"], KL: ["flyingblue", "delta", "virginatlantic"], DL: ["delta", "flyingblue", "virginatlantic"],
+  AM: ["aeromexico", "flyingblue", "delta"], UX: ["suma", "flyingblue", "delta"], VS: ["virginatlantic", "flyingblue", "delta"],
+  EK: ["emirates", "qantas"], EY: ["etihad", "american"], AR: ["delta", "flyingblue", "aeromexico"],
+};
+const ehDono = (req, env) => !!env.DONO_CHAVE && req.headers.get("X-Dono") === env.DONO_CHAVE;
+async function infoDono(req, env, cors) {
+  if (!ehDono(req, env)) return json({ erro: "Chave do dono incorreta." }, cors, 401);
+  return json({ ok: true, milheiros: await milheiros(), emite_por: EMITE_POR, margem_min: +(env.MARGEM_MIN || 5) }, { ...cors, "Cache-Control": "no-store" });
+}
+
+async function buscaPublica(q, env, cors, dono = false) {
   const ors = codigos(q.get("origem")), des = codigos(q.get("destino")), data = q.get("data") || "";
   if (!ors.length || !des.length || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return json({ erro: "Informe origem, destino e data." }, cors, 400);
   const pares = ors.flatMap(o => des.map(d => [o, d])).slice(0, 8);
@@ -150,10 +171,12 @@ async function buscaPublica(q, env, cors) {
     if (m) { const alvo = Math.floor(Math.min(m * (1 - desc / 100), m - 10) / 10) * 10, piso = Math.ceil(v.custo * (1 + mmin / 100) / 10) * 10;
       v.preco = Math.max(alvo, piso); v.mercado = m; }
     delete v.custo;   // o custo nunca vai para o cliente
+    if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo };
+    delete v._int;    // milhas e programa só para o dono
   }
   const todos = [...daBeci, ...[...doMercado.values()].filter(v => !ja.has(chaveVoo(v)))];
   todos.sort((a, b) => a.preco - b.preco);
-  return json({ voos: todos.slice(0, 50) }, { ...cors, "Cache-Control": "public, max-age=900" });
+  return json({ voos: todos.slice(0, 50) }, { ...cors, "Cache-Control": dono ? "no-store" : "public, max-age=900", Vary: "X-Dono" });
 }
 
 // Preços AO VIVO direto das companhias (Duffel). Só usa token Live, para o cliente nunca ver voos de teste.
@@ -248,18 +271,58 @@ async function verificarPagamento(q, env, cors) {
   return json({ pago: !!j.paid, valor: (j.amount || 0) / 100, valor_pago: (j.paid_amount || 0) / 100, parcelas: j.installments || 1, metodo: j.capture_method || null }, cors);
 }
 
+// ---------- Aviso por e-mail para a Beci (Resend) ----------
+// Variáveis: RESEND_KEY (secreta) e EMAIL_DONO (o e-mail usado no cadastro do Resend).
+const h = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).slice(0, 300);
+const dataBR = s => s ? String(s).slice(0, 10).split("-").reverse().join("/") : "—";
+const brl = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+async function avisarEmail(req, env, cors) {
+  if (!env.RESEND_KEY || !env.EMAIL_DONO) return json({ erro: "E-mail ainda não configurado." }, cors, 503);
+  const b = await req.json().catch(() => ({})), p = b.pedido || {}, of = p.oferta || {};
+  if (!/^BECI-\d{1,9}$/.test(b.codigo || "")) return json({ erro: "Pedido inválido." }, cors, 400);
+  let pago = null;
+  if (b.order_nsu) {   // só diz "PAGO" se a InfinitePay confirmar
+    if (!String(b.order_nsu).startsWith(b.codigo)) return json({ erro: "Pedido inválido." }, cors, 400);
+    const r = await fetch("https://api.checkout.infinitepay.io/payment_check", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ handle: env.INFINITEPAY_HANDLE, order_nsu: b.order_nsu, transaction_nsu: b.transaction_nsu, slug: b.slug }) });
+    const j = await r.json().catch(() => ({}));
+    if (!j.paid) return json({ erro: "Pagamento não confirmado." }, cors, 400);
+    pago = { valor: (j.paid_amount || j.amount || 0) / 100, parcelas: j.installments || 1, metodo: j.capture_method === "pix" ? "Pix" : "Cartão" };
+  }
+  const pax = (Array.isArray(p.passageiros) ? p.passageiros : []).slice(0, 20);
+  const rota = `${h(of.origem)} → ${h(of.destino)}`;
+  const assunto = `${pago ? "✅ PAGO" : "🆕 Novo pedido"} ${b.codigo} · ${of.origem || ""}→${of.destino || ""} · ida ${dataBR(p.data_ida)} · ${pax.length || 1} passageiro(s)${pago ? " · " + brl(pago.valor) : ""}`;
+  const linha = (k, v) => v ? `<tr><td style="padding:4px 10px 4px 0;color:#777">${k}</td><td style="padding:4px 0"><b>${v}</b></td></tr>` : "";
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:640px">
+    <h2 style="color:#7a1730;margin:0 0 6px">${pago ? "Pagamento confirmado" : "Novo pedido no site"} · ${h(b.codigo)}</h2>
+    ${pago ? `<p style="background:#e8f7ee;padding:10px;border-radius:8px">💰 <b>${brl(pago.valor)}</b> pago no ${pago.metodo}${pago.parcelas > 1 ? " em " + pago.parcelas + "x" : ""} (confirmado na InfinitePay). Emitir em até 1 hora.</p>` : ""}
+    <table>${linha("Viagem", rota + (of.cidade ? " · " + h(of.cidade) : ""))}${linha("Datas", `ida ${dataBR(p.data_ida)}${p.data_volta ? " · volta " + dataBR(p.data_volta) : " · só ida"}`)}
+      ${linha("Voo", h(of.resumo))}${linha("Valor", b.total ? brl(b.total) : "")}${linha("Classe / bagagem", [h(p.classe), h(p.bagagem)].filter(Boolean).join(" · "))}
+      ${linha("Titular", `${h(p.nome)} · ${h(p.telefone)}`)}${linha("Observações", h(p.obs))}</table>
+    <h3 style="margin:16px 0 6px">Passageiros para emissão (${pax.length})</h3>
+    ${pax.map((x, i) => `<div style="border:1px solid #ddd;border-radius:8px;padding:8px 10px;margin:0 0 6px"><b>${i + 1}. ${h(x.nome)}</b> <span style="color:#777">(${h(x.tipo)})</span><br>
+      Nascimento: <b>${dataBR(x.nascimento)}</b> · CPF: <b>${h(x.cpf)}</b>${x.rg ? ` · RG: <b>${h(x.rg)}</b>` : ""}<br>${h(x.telefone)} · ${h(x.email)}</div>`).join("") || "<p>—</p>"}
+    <p style="color:#999;font-size:12px">Enviado automaticamente pelo site da Beci Viagens.</p></div>`;
+  const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env.RESEND_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: env.EMAIL_REMETENTE || "Site Beci Viagens <onboarding@resend.dev>", to: [env.EMAIL_DONO], subject: assunto.slice(0, 200), html,
+      ...(pax[0]?.email ? { reply_to: String(pax[0].email).slice(0, 120) } : {}) }) });
+  return r.ok ? json({ ok: true }, cors) : json({ erro: "Falha ao enviar e-mail." }, cors, 502);
+}
+
 export default {
   async fetch(req, env) {
     const cors = { "Access-Control-Allow-Origin": env.SITE || "*", "Access-Control-Allow-Headers": "Authorization", "Content-Type": "application/json" };
-    cors["Access-Control-Allow-Headers"] = "Authorization, Content-Type"; cors["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
+    cors["Access-Control-Allow-Headers"] = "Authorization, Content-Type, X-Dono"; cors["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     const q = new URL(req.url).searchParams;
     try {
       const modo = q.get("modo");
       if (modo === "datas") return await datasComPreco(q, env, cors);
       if (modo === "pagar" && req.method === "POST") return await criarPagamento(req, env, cors);
+      if (modo === "email" && req.method === "POST") return await avisarEmail(req, env, cors);
+      if (modo === "dono") return await infoDono(req, env, cors);
       if (modo === "verificar") return await verificarPagamento(q, env, cors);
-      return modo === "aovivo" ? await buscaAoVivo(q, env, cors) : modo === "publico" ? await buscaPublica(q, env, cors) : await buscaMilhas(req, q, env, cors);
+      return modo === "aovivo" ? await buscaAoVivo(q, env, cors) : modo === "publico" ? await buscaPublica(q, env, cors, ehDono(req, env)) : await buscaMilhas(req, q, env, cors);
     } catch (e) { return json({ erro: "Falha na busca. Tente de novo em instantes.", ...(env.DEBUG ? { detalhe: String(e.stack || e) } : {}) }, cors, 502); }
   },
 };
