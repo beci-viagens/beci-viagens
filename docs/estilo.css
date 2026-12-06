@@ -261,3 +261,4 @@ small.int{display:block;margin:4px 0 0}
 @media print{body *{visibility:hidden!important}#recibo,#recibo *{visibility:visible!important}
   #recibo{position:fixed;inset:0;max-height:none;background:#fff!important;color:#111!important;box-shadow:none;border:0}
   #recibo small,#recibo span{color:#444!important}.nao-imprime{display:none!important}.rc-topo img{filter:invert(1) hue-rotate(180deg)}}
+.rc-pagar{display:grid;gap:8px;padding:12px;border:1px solid var(--borda,#ddd);border-radius:12px}.rc-pagar small{color:var(--fraco);font-size:12px}.rc-pagar .rc-bts{display:flex;flex-wrap:wrap;gap:8px}

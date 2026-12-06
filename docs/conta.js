@@ -176,7 +176,59 @@
         ${link ? `<a class="btn sec wa" href="${link}" target="_blank" rel="noopener">Falar com a Beci no WhatsApp</a>` : ""}</div></div>`;
     abrirDlg();
     $("rc-print").onclick = () => window.print();
+    const st = document.querySelector("#recibo .rc-status");
+    if (p.pago) st.innerHTML = `✅ <b>Pagamento confirmado${p.pago.valor_pago ? " (" + reais(p.pago.valor_pago) + (p.pago.parcelas > 1 ? " em " + p.pago.parcelas + "x" : "") + ")" : ""}.</b> Sua passagem será emitida em até <b>${PRAZO}</b> e o <b>localizador</b> será enviado por WhatsApp e e-mail.`
+      + (p.pago.recibo ? ` <a href="${esc(p.pago.recibo)}" target="_blank" rel="noopener">Ver recibo do pagamento</a>` : "");
+    else if (total && PAG.ativo && WK) {
+      st.innerHTML = `⏳ <b>Reserva recebida.</b> Conclua o pagamento para garantir a emissão em até <b>${PRAZO}</b>.`;
+      st.insertAdjacentHTML("afterend", `<div class="rc-pagar nao-imprime"><b>Pagar agora</b>
+        <div class="rc-bts"><button type="button" class="btn pri" data-pagar="pix">Pix · ${reais(total)}</button>
+        <button type="button" class="btn sec" data-pagar="cartao">Cartão de crédito · até ${PAG.maxParcelas || 12}x</button></div>
+        <small>Pagamento seguro pela InfinitePay. No cartão, a taxa da operadora é somada ao valor.</small><p class="erro" id="rc-erro" hidden></p></div>`);
+      document.querySelectorAll("[data-pagar]").forEach(b => b.onclick = () => pagar(p, total, b));
+    }
   }
+
+  // ---------- Pagamento (InfinitePay) ----------
+  const PAG = window.BECI?.pagamento || {};
+  const WK = window.BECI?.worker || (typeof WORKER !== "undefined" ? WORKER : "");
+  async function pagar(p, total, b) {
+    const of = p.oferta || {}, metodo = b.dataset.pagar;
+    document.querySelectorAll("[data-pagar]").forEach(x => x.disabled = true); b.textContent = "Abrindo pagamento…";
+    try {
+      const r = await fetch(WK + "?modo=pagar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        codigo: codigo(p.id), valor: total, metodo, nome: p.nome, telefone: p.telefone, email: eu?.email,
+        descricao: `Passagem ${of.origem}→${of.destino} ${dBR(p.data_ida)}${p.data_volta ? " a " + dBR(p.data_volta) : ""} · ${codigo(p.id)}` }) });
+      const j = await r.json();
+      if (!r.ok || !j.url) throw new Error(j.erro || "Não foi possível abrir o pagamento.");
+      try { localStorage.setItem("beci_pag_" + codigo(p.id), JSON.stringify(p)); } catch {}
+      location.href = j.url;
+    } catch (e) {
+      $("rc-erro").textContent = e.message + " Fale com a Beci pelo WhatsApp."; $("rc-erro").hidden = false;
+      document.querySelectorAll("[data-pagar]").forEach(x => x.disabled = false); b.textContent = metodo === "pix" ? "Tentar Pix de novo" : "Tentar cartão de novo";
+    }
+  }
+  // Volta da InfinitePay: ?pagamento=1&order_nsu=BECI-000001-pix&transaction_nsu=...&slug=...&receipt_url=...
+  async function retornoPagamento() {
+    const q = new URLSearchParams(location.search);
+    if (!q.get("pagamento") || !q.get("order_nsu")) return;
+    history.replaceState(null, "", location.pathname + location.hash);
+    const cod = q.get("order_nsu").replace(/-(pix|cartao)$/, "");
+    let p = null; try { p = JSON.parse(localStorage.getItem("beci_pag_" + cod)); } catch {}
+    let v = {};
+    try { v = await (await fetch(`${WK}?modo=verificar&order_nsu=${encodeURIComponent(q.get("order_nsu"))}&transaction_nsu=${encodeURIComponent(q.get("transaction_nsu") || "")}&slug=${encodeURIComponent(q.get("slug") || "")}`)).json(); } catch {}
+    if (!v.pago) {
+      $("dlg").innerHTML = `<div class="modal"><button type="button" class="x" aria-label="Fechar">×</button><div class="eyebrow">Pagamento</div>
+        <p>Ainda não recebemos a confirmação do pagamento da reserva <b>${esc(cod)}</b>. Se você já pagou, aguarde alguns minutos ou fale com a Beci no WhatsApp.</p></div>`;
+      return abrirDlg();
+    }
+    if (!p) p = { id: +cod.replace(/\D/g, ""), nome: eu?.nome || "", oferta: {} };
+    p.pago = { ...v, recibo: q.get("receipt_url") };
+    try { localStorage.setItem("beci_pag_" + cod, JSON.stringify(p)); } catch {}
+    try { await API.marcarPago?.(p.id, v); } catch {}
+    mostrarComprovante(p, C.whatsapp ? `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(`Olá, Beci! Paguei a reserva ${cod} (${reais(v.valor_pago)}). Aguardo o localizador.`)}` : "");
+  }
+  setTimeout(retornoPagamento, 300);
 
   // ---------- Meus pedidos (cliente) ----------
   async function meus() {
@@ -186,7 +238,9 @@
       <small>${codigo(p.id)} · ${dBR(p.criado_em)} · ida ${dBR(p.data_ida)}</small></div><div class="pc-ac"><span class="st st-${p.status}">${STATUS[p.status] || p.status}</span>
       <button type="button" class="btn sec mini" data-recibo="${p.id}">Comprovante</button></div></div>`).join("")
       : '<p class="aviso">Você ainda não pediu nenhuma cotação. Clique em uma oferta para começar.</p>';
-    $("l-pedidos").querySelectorAll("[data-recibo]").forEach(b => b.onclick = () => mostrarComprovante(L.find(p => p.id == b.dataset.recibo)));
+    $("l-pedidos").querySelectorAll("[data-recibo]").forEach(b => b.onclick = () => { const p = L.find(p => p.id == b.dataset.recibo);
+      let s = null; try { s = JSON.parse(localStorage.getItem("beci_pag_" + codigo(p.id))); } catch {}
+      mostrarComprovante(s?.pago ? { ...p, pago: s.pago } : p); });
   }
 
   // ---------- Sugestão de preço que aprende com o histórico ----------

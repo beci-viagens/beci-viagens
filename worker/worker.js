@@ -3,6 +3,7 @@
 //  • ?origem=...&destino=...&data=...                           → milhas (Seats.aero), SÓ para o DONO logado.
 //  • ?modo=aovivo&origem=GRU&destino=BEL&data=...&volta=...&pax=2 → preços AO VIVO (Duffel), só com token Live.
 // Variáveis no Cloudflare: TRAVELPAYOUTS_TOKEN (secreta), SEATS_AERO_KEY (secreta: liga os voos por milhas na pesquisa do cliente),
+// INFINITEPAY_HANDLE (InfiniteTag, sem $) e TAXA_CARTAO (opcional, padrão 4.2) para o pagamento,
 // DUFFEL_TOKEN (secreta, Live), MARGEM (opcional, padrão 15), DESCONTO (% abaixo do mercado, padrão 3), MARGEM_MIN (padrão 5),
 // SUPABASE_URL, SUPABASE_ANON_KEY e SITE (ex.: https://beci-viagens.github.io).
 const json = (obj, cors, status = 200) => new Response(JSON.stringify(obj), { status, headers: cors });
@@ -219,14 +220,45 @@ async function buscaMilhas(req, q, env, cors) {
   return json({ voos }, cors);
 }
 
+// ---------- Pagamento (InfinitePay Checkout Integrado) ----------
+// Variáveis: INFINITEPAY_HANDLE (a InfiniteTag da Beci, sem o "$"), TAXA_CARTAO (% repassada no cartão, padrão 4.2).
+const SITE_URL = env => (env.SITE || "https://beci-viagens.github.io") + "/beci-viagens/";
+async function criarPagamento(req, env, cors) {
+  if (!env.INFINITEPAY_HANDLE) return json({ erro: "Pagamento ainda não configurado." }, cors, 503);
+  const b = await req.json().catch(() => ({}));
+  const valor = +b.valor, metodo = b.metodo === "cartao" ? "cartao" : "pix";
+  if (!/^BECI-\d{1,9}$/.test(b.codigo || "") || !(valor > 0 && valor < 200000)) return json({ erro: "Pedido inválido." }, cors, 400);
+  const total = metodo === "cartao" ? valor / (1 - (+(env.TAXA_CARTAO || 4.2)) / 100) : valor;   // no cartão o cliente paga a taxa
+  const corpo = { handle: env.INFINITEPAY_HANDLE, order_nsu: `${b.codigo}-${metodo}`,
+    redirect_url: SITE_URL(env) + "?pagamento=1",
+    items: [{ quantity: 1, price: Math.round(total * 100), description: String(b.descricao || "Passagem aérea").slice(0, 200) }] };
+  if (b.nome) corpo.customer = { name: String(b.nome).slice(0, 80), ...(b.email ? { email: String(b.email) } : {}),
+    ...(b.telefone ? { phone_number: "+" + (String(b.telefone).replace(/\D/g, "").length <= 11 ? "55" : "") + String(b.telefone).replace(/\D/g, "") } : {}) };
+  const r = await fetch("https://api.checkout.infinitepay.io/links", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  const j = await r.json().catch(() => ({}));
+  const url = j.url || j.link || j.checkout_url || j.data?.url;
+  if (!r.ok || !url) return json({ erro: "Não foi possível gerar o pagamento.", ...(env.DEBUG ? { detalhe: j } : {}) }, cors, 502);
+  return json({ url, total: Math.round(total * 100) / 100 }, cors);
+}
+async function verificarPagamento(q, env, cors) {
+  const corpo = { handle: env.INFINITEPAY_HANDLE, order_nsu: q.get("order_nsu"), transaction_nsu: q.get("transaction_nsu"), slug: q.get("slug") };
+  if (!corpo.handle || !corpo.order_nsu) return json({ erro: "Dados do pagamento incompletos." }, cors, 400);
+  const r = await fetch("https://api.checkout.infinitepay.io/payment_check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  const j = await r.json().catch(() => ({}));
+  return json({ pago: !!j.paid, valor: (j.amount || 0) / 100, valor_pago: (j.paid_amount || 0) / 100, parcelas: j.installments || 1, metodo: j.capture_method || null }, cors);
+}
+
 export default {
   async fetch(req, env) {
     const cors = { "Access-Control-Allow-Origin": env.SITE || "*", "Access-Control-Allow-Headers": "Authorization", "Content-Type": "application/json" };
+    cors["Access-Control-Allow-Headers"] = "Authorization, Content-Type"; cors["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     const q = new URL(req.url).searchParams;
     try {
       const modo = q.get("modo");
       if (modo === "datas") return await datasComPreco(q, env, cors);
+      if (modo === "pagar" && req.method === "POST") return await criarPagamento(req, env, cors);
+      if (modo === "verificar") return await verificarPagamento(q, env, cors);
       return modo === "aovivo" ? await buscaAoVivo(q, env, cors) : modo === "publico" ? await buscaPublica(q, env, cors) : await buscaMilhas(req, q, env, cors);
     } catch (e) { return json({ erro: "Falha na busca. Tente de novo em instantes.", ...(env.DEBUG ? { detalhe: String(e.stack || e) } : {}) }, cors, 502); }
   },
