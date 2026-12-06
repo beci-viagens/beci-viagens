@@ -72,3 +72,17 @@ alter table pedidos add column if not exists preco_final numeric;   -- preço to
 alter table pedidos add column if not exists programa text;         -- programa usado para emitir
 alter table pedidos add column if not exists cotado_em timestamptz;
 alter table pedidos add column if not exists conferido boolean default false;  -- dono conferiu no programa antes de enviar
+
+-- Dados para emissão (titular e passageiros) — 2026-12
+alter table perfis add column if not exists nascimento date;
+alter table perfis add column if not exists cpf text;
+alter table perfis add column if not exists rg text;
+alter table pedidos add column if not exists passageiros jsonb;
+create or replace function public.novo_usuario() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into perfis (id, email, nome, telefone, nascimento, cpf, rg, papel)
+  values (new.id, new.email, new.raw_user_meta_data->>'nome', new.raw_user_meta_data->>'telefone',
+          nullif(new.raw_user_meta_data->>'nascimento', '')::date, new.raw_user_meta_data->>'cpf', new.raw_user_meta_data->>'rg',
+          case when exists (select 1 from donos where lower(email) = lower(new.email)) then 'admin' else 'cliente' end);
+  return new;
+end $$;

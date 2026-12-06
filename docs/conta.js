@@ -19,10 +19,10 @@
     const db = () => { const d = ler(); d.usuarios ??= []; d.pedidos ??= []; if (!PUBLICO && !d.usuarios.some(u => u.email == DONO.email)) d.usuarios.push(DONO); return d; };
     return {
       demo: true,
-      async cadastrar({ email, senha, nome, telefone }) {
+      async cadastrar({ email, senha, nome, telefone, nascimento, cpf, rg }) {
         const d = db(); email = email.toLowerCase();
         if (d.usuarios.some(u => u.email == email)) throw new Error("Já existe uma conta com este e-mail.");
-        d.usuarios.push({ id: crypto.randomUUID(), email, senha, nome, telefone, papel: !/github\.io$|beciviagens/.test(location.hostname) && email.startsWith("admin") ? "admin" : "cliente" });
+        d.usuarios.push({ id: crypto.randomUUID(), email, senha, nome, telefone, nascimento, cpf, rg, papel: !/github\.io$|beciviagens/.test(location.hostname) && email.startsWith("admin") ? "admin" : "cliente" });
         d.sessao = email; gravar(d);
       },
       async entrar(email, senha) {
@@ -45,8 +45,8 @@
     const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey);
     const ok = r => { if (r.error) throw new Error(r.error.message); return r.data; };
     return {
-      async cadastrar({ email, senha, nome, telefone }) {
-        ok(await sb.auth.signUp({ email, password: senha, options: { data: { nome, telefone } } }));
+      async cadastrar({ email, senha, nome, telefone, nascimento, cpf, rg }) {
+        ok(await sb.auth.signUp({ email, password: senha, options: { data: { nome, telefone, nascimento, cpf, rg } } }));
         if (!(await sb.auth.getSession()).data.session) throw new Error("Conta criada! Confirme pelo link enviado ao seu e-mail e depois entre.");
       },
       async entrar(email, senha) { ok(await sb.auth.signInWithPassword({ email, password: senha })); },
@@ -88,8 +88,11 @@
       <div class="eyebrow">${cad ? "Criar conta" : "Área do cliente"}</div>
       <h3>${cad ? "Bem-vindo à <em>Beci</em>" : "Entre na sua <em>conta</em>"}</h3>
       ${API.demo && !/github\.io$|beciviagens/.test(location.hostname) ? '<p class="nota">Modo demonstração: as contas ficam só neste navegador. Dono: <b>dono@beciviagens.com.br</b> · senha <b>beci2026</b>.</p>' : ""}
-      ${cad ? `<label>Nome<input id="l-nome" required autocomplete="name"></label>
-      <label>WhatsApp<input id="l-tel" required inputmode="tel" placeholder="(11) 99999-9999" autocomplete="tel"></label>` : ""}
+      ${cad ? `<label>Nome completo <small>(igual ao documento)</small><input id="l-nome" required autocomplete="name"></label>
+      <div class="lin"><label>WhatsApp<input id="l-tel" required inputmode="tel" placeholder="(11) 99999-9999" autocomplete="tel"></label>
+        <label>Data de nascimento<input id="l-nasc" type="date" required autocomplete="bday"></label></div>
+      <div class="lin"><label>CPF<input id="l-cpf" required inputmode="numeric" placeholder="000.000.000-00"></label>
+        <label>RG<input id="l-rg" required></label></div>` : ""}
       <label>E-mail<input id="l-email" type="email" required autocomplete="email"></label>
       <label>Senha<input id="l-senha" type="password" required minlength="6" autocomplete="${cad ? "new-password" : "current-password"}"></label>
       <p class="erro" id="l-erro" hidden></p>
@@ -101,7 +104,9 @@
     $("f-login").onsubmit = async e => {
       e.preventDefault(); const b = e.submitter; b.disabled = true;
       try {
-        if (cad) await API.cadastrar({ email: $("l-email").value, senha: $("l-senha").value, nome: $("l-nome").value, telefone: $("l-tel").value });
+        if (cad && !cpfOk($("l-cpf").value)) throw new Error("CPF inválido. Confira os números.");
+        if (cad) await API.cadastrar({ email: $("l-email").value, senha: $("l-senha").value, nome: $("l-nome").value.trim(), telefone: $("l-tel").value,
+          nascimento: $("l-nasc").value, cpf: fmtCpf($("l-cpf").value), rg: $("l-rg").value.trim() });
         else await API.entrar($("l-email").value, $("l-senha").value);
         fecharDlg(); await atualizar();
         if (depoisDoLogin) { const f = depoisDoLogin; depoisDoLogin = null; f(); }
@@ -111,6 +116,39 @@
   const abrirDlg = () => { const d = $("dlg"); d.showModal(); d.querySelector(".x").onclick = fecharDlg; };
   const fecharDlg = () => $("dlg").close();
   $("dlg").addEventListener("click", e => { if (e.target.id == "dlg") fecharDlg(); });
+
+  // ---------- Dados dos passageiros (para a emissão) ----------
+  const so = v => String(v || "").replace(/\D/g, "");
+  function cpfOk(v) { const c = so(v); if (c.length != 11 || /^(\d)\1+$/.test(c)) return false;
+    const dv = n => { let s = 0; for (let i = 0; i < n; i++) s += +c[i] * (n + 1 - i); return (s * 10 % 11) % 10; };
+    return dv(9) == +c[9] && dv(10) == +c[10]; }
+  const fmtCpf = v => so(v).replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+  const TIPO = { ad: "Adulto", cr: "Criança", bb: "Bebê" };
+  function blocoPax(i, tipo, v = {}) {
+    return `<fieldset class="pax" data-tipo="${tipo}"><legend>Passageiro ${i + 1} · ${TIPO[tipo]}${i == 0 ? " (você)" : ""}</legend>
+      <label>Nome completo <small>(igual ao documento)</small><input class="x-nome" required value="${esc(v.nome)}" autocomplete="${i ? "off" : "name"}"></label>
+      <div class="lin"><label>Data de nascimento<input class="x-nasc" type="date" required value="${esc(v.nascimento)}"></label>
+        <label>CPF<input class="x-cpf" required inputmode="numeric" placeholder="000.000.000-00" value="${esc(v.cpf)}"></label></div>
+      <div class="lin"><label>RG${tipo == "ad" ? "" : " <small>(se tiver)</small>"}<input class="x-rg"${tipo == "ad" ? " required" : ""} value="${esc(v.rg)}"></label>
+        <label>Telefone<input class="x-tel" required inputmode="tel" value="${esc(v.telefone)}"></label></div>
+      <label>E-mail<input class="x-email" type="email" required value="${esc(v.email)}"></label></fieldset>`;
+  }
+  function lerPax() {
+    return [...document.querySelectorAll("#p-pax .pax")].map(f => ({ tipo: TIPO[f.dataset.tipo], nome: f.querySelector(".x-nome").value.trim(),
+      nascimento: f.querySelector(".x-nasc").value, cpf: fmtCpf(f.querySelector(".x-cpf").value), rg: f.querySelector(".x-rg").value.trim(),
+      telefone: f.querySelector(".x-tel").value.trim(), email: f.querySelector(".x-email").value.trim() }));
+  }
+  function desenharPax() {   // recria os blocos quando muda a quantidade, sem perder o que já foi digitado
+    const ant = lerPax(), n = { ad: Math.max(1, +$("p-ad").value || 1), cr: Math.max(0, +$("p-cr").value || 0), bb: Math.max(0, +$("p-bb").value || 0) };
+    const tipos = [...Array(n.ad).fill("ad"), ...Array(n.cr).fill("cr"), ...Array(n.bb).fill("bb")].slice(0, 20);
+    const box = $("p-pax"), sig = tipos.join();
+    if (box.dataset.sig === sig) return;   // nada mudou: não recria (não perde o foco de quem está digitando)
+    box.dataset.sig = sig;
+    const contato = { telefone: ant[0]?.telefone || eu?.telefone || "", email: ant[0]?.email || eu?.email || "" };
+    $("p-pax").innerHTML = tipos.map((tp, i) => blocoPax(i, tp, ant[i] || (i == 0
+      ? { nome: eu?.nome, nascimento: eu?.nascimento, cpf: eu?.cpf, rg: eu?.rg, ...contato } : contato))).join("");
+  }
+  const paxTexto = L => L.map((x, i) => `${i + 1}. ${x.nome} (${x.tipo})\n   Nasc.: ${dBR(x.nascimento)} · CPF: ${x.cpf}${x.rg ? " · RG: " + x.rg : ""}\n   ${x.telefone} · ${x.email}`).join("\n");
 
   // ---------- Pedido de cotação a partir de uma oferta ----------
   function pedir(of) {
@@ -123,9 +161,11 @@
         <small>${esc(of.resumo || "")}</small></div>
       <div class="lin"><label>Nome<input id="p-nome" required value="${esc(eu.nome)}"></label>
         <label>WhatsApp<input id="p-tel" required inputmode="tel" value="${esc(eu.telefone)}"></label></div>
-      <div class="lin3"><label>Adultos<input id="p-ad" type="number" min="1" value="${of.pessoas || 1}"></label>
-        <label>Crianças<input id="p-cr" type="number" min="0" value="0"></label>
-        <label>Bebês<input id="p-bb" type="number" min="0" value="0"></label></div>
+      <div class="lin3"><label>Adultos<input id="p-ad" type="number" min="1" max="20" value="${of.pessoas || 1}"></label>
+        <label>Crianças <small>2–11</small><input id="p-cr" type="number" min="0" max="19" value="0"></label>
+        <label>Bebês <small>0–1</small><input id="p-bb" type="number" min="0" max="9" value="0"></label></div>
+      <div class="eyebrow">Dados dos passageiros <small>· usados na emissão</small></div>
+      <div id="p-pax"></div>
       <div class="lin"${compra ? " hidden" : ""}><label>Ida<input id="p-ida" type="date" value="${esc(of.data || "")}"></label>
         <label>Volta <small>(opcional)</small><input id="p-volta" type="date" value="${esc(of.volta || "")}"></label></div>
       <div class="lin"${compra ? " hidden" : ""}><label>Classe<select id="p-cl"><option>Econômica</option><option>Premium economy</option><option>Executiva</option><option>Primeira classe</option></select></label>
@@ -141,10 +181,16 @@
     </form>`;
     abrirDlg();
     const totalAgora = () => of.valor * Math.max(1, (+$("p-ad").value || 0) + (+$("p-cr").value || 0));
-    if (compra) { const at = () => $("p-total").textContent = reais(totalAgora()); at(); ["p-ad", "p-cr"].forEach(i => $(i).oninput = at); }
+    desenharPax();
+    const at = () => { if (compra) $("p-total").textContent = reais(totalAgora()); desenharPax(); };
+    if (compra) $("p-total").textContent = reais(totalAgora());
+    ["p-ad", "p-cr", "p-bb"].forEach(i => $(i).oninput = $(i).onchange = at);
     $("f-ped").onsubmit = async e => {
-      e.preventDefault(); const b = e.submitter; b.disabled = true;
-      const p = { oferta: of, nome: $("p-nome").value, telefone: $("p-tel").value, adultos: +$("p-ad").value, criancas: +$("p-cr").value,
+      e.preventDefault(); const b = e.submitter;
+      const passageiros = lerPax(), ruim = passageiros.findIndex(x => !cpfOk(x.cpf));
+      if (ruim >= 0) { $("p-erro").textContent = `CPF do passageiro ${ruim + 1} está inválido.`; $("p-erro").hidden = false; return; }
+      b.disabled = true;
+      const p = { oferta: of, passageiros, nome: $("p-nome").value, telefone: $("p-tel").value, adultos: +$("p-ad").value, criancas: +$("p-cr").value,
         bebes: +$("p-bb").value, data_ida: $("p-ida").value || null, data_volta: $("p-volta").value || null, flexivel: $("p-flex").checked,
         classe: $("p-cl").value, bagagem: $("p-bag").value, obs: $("p-obs").value };
       try {
@@ -153,7 +199,7 @@
         const pax = [`${p.adultos} adulto(s)`, p.criancas && `${p.criancas} criança(s)`, p.bebes && `${p.bebes} bebê(s)`].filter(Boolean).join(", ");
         const msg = [`Olá, Beci Viagens! Quero cotar esta passagem ✈️`, ``, `*${rota}* ${of.cidade ? "(" + of.cidade + ")" : ""}`, of.resumo || null, ``,
           `👤 ${p.nome}`, `📱 ${p.telefone}`, `👨‍👩‍👧 ${pax}`, `📅 Ida: ${dBR(p.data_ida)}${p.data_volta ? " · Volta: " + dBR(p.data_volta) : " · Só ida"}${p.flexivel ? " (flexível ±3 dias)" : ""}`,
-          `💺 ${p.classe} · 🧳 ${p.bagagem}`, p.obs ? `📝 ${p.obs}` : null, ``, `Pedido nº ${salvo.id}`].filter(x => x != null).join("\n");
+          `💺 ${p.classe} · 🧳 ${p.bagagem}`, p.obs ? `📝 ${p.obs}` : null, ``, `*Passageiros:*`, paxTexto(passageiros), ``, `Pedido nº ${salvo.id}`].filter(x => x != null).join("\n");
         const link = C.whatsapp ? `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}` : "";
         mostrarComprovante({ ...p, ...salvo, oferta: of }, link);
       } catch (err) { $("p-erro").textContent = err.message; $("p-erro").hidden = false; b.disabled = false; }
@@ -175,6 +221,7 @@
         <small>Ida: ${dBR(p.data_ida)}${p.data_volta ? " · Volta: " + dBR(p.data_volta) : " · Só ida"}</small>
         ${trechos.map(x => `<small>${esc(x)}</small>`).join("")}</div>
       <div class="rc-bloco"><span>Passageiro responsável</span><b>${esc(p.nome)}</b><small>${esc(p.telefone || "")}</small>
+        ${(p.passageiros || []).length > 1 ? `<small>Passageiros: ${p.passageiros.map(x => esc(x.nome)).join(", ")}</small>` : ""}
         <small>${p.adultos} adulto(s)${p.criancas ? ", " + p.criancas + " criança(s)" : ""}${p.bebes ? ", " + p.bebes + " bebê(s)" : ""} · ${esc(p.classe || "Econômica")} · ${esc(p.bagagem || "")}</small></div>
       ${total ? `<div class="rc-bloco rc-valor"><span>Valor da reserva</span><b>${reais(total)}</b><small>${pessoas > 1 ? reais(of.valor) + " por pessoa · " : ""}com taxas de embarque</small></div>` : ""}
       <div class="rc-garantia"><b>Nossa garantia:</b> se o voo escolhido não estiver mais disponível no momento da emissão, oferecemos outra opção equivalente ou devolvemos <b>100% do valor</b>.</div>
@@ -233,7 +280,10 @@
     p.pago = { ...v, recibo: q.get("receipt_url") };
     try { localStorage.setItem("beci_pag_" + cod, JSON.stringify(p)); } catch {}
     try { await API.marcarPago?.(p.id, v); } catch {}
-    mostrarComprovante(p, C.whatsapp ? `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(`Olá, Beci! Paguei a reserva ${cod} (${reais(v.valor_pago)}). Aguardo o localizador.`)}` : "");
+    const of = p.oferta || {};
+    const msg = [`Olá, Beci! Paguei a reserva *${cod}* (${reais(v.valor_pago)}).`, of.origem ? `${of.origem} → ${of.destino} · ida ${dBR(p.data_ida)}${p.data_volta ? " · volta " + dBR(p.data_volta) : ""}` : null,
+      of.resumo || null, p.passageiros?.length ? `\n*Passageiros para emissão:*\n${paxTexto(p.passageiros)}` : null, `\nAguardo o localizador.`].filter(Boolean).join("\n");
+    mostrarComprovante(p, C.whatsapp ? `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}` : "");
   }
   setTimeout(retornoPagamento, 300);
 
@@ -308,7 +358,9 @@
         ${tel ? `<a class="btn sec mini" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</div></div>
       <div class="pc-info"><b class="rt">${esc(p.oferta?.origem)} → ${esc(p.oferta?.destino)}</b> <small>${esc(p.oferta?.resumo || "")}</small>
         <small>${p.adultos}A ${p.criancas}C ${p.bebes}B · ida ${dBR(p.data_ida)} · ${p.data_volta ? "volta " + dBR(p.data_volta) : "só ida"}${p.flexivel ? " · flexível" : ""} · ${esc(p.classe)} · ${esc(p.bagagem)}</small>
-        ${p.obs ? `<small>📝 ${esc(p.obs)}</small>` : ""}${interno(p.oferta)}</div>
+        ${p.obs ? `<small>📝 ${esc(p.obs)}</small>` : ""}
+        ${(p.passageiros || []).length ? `<details class="pc-pax"><summary>👥 ${p.passageiros.length} passageiro(s) · dados para emissão</summary>${p.passageiros.map((x, i) =>
+          `<small><b>${i + 1}. ${esc(x.nome)}</b> (${esc(x.tipo)}) · nasc. ${dBR(x.nascimento)} · CPF ${esc(x.cpf)}${x.rg ? " · RG " + esc(x.rg) : ""} · ${esc(x.telefone)} · ${esc(x.email)}</small>`).join("")}</details>` : ""}${interno(p.oferta)}</div>
       <div class="cot" data-id="${p.id}" data-sug="${s.m}" data-pax="${Math.max(1, pax)}" data-nome="${esc((p.nome || "").split(" ")[0])}" data-tel="${wa}"
         data-rota="${esc(p.oferta?.origem)} → ${esc(p.oferta?.destino)}" data-datas="ida ${dBR(p.data_ida)}${p.data_volta ? ", volta " + dBR(p.data_volta) : ""}">
         <label>Custo total<input type="number" class="c-custo" value="${custo}" min="0" step="10"></label>

@@ -262,3 +262,5 @@ small.int{display:block;margin:4px 0 0}
   #recibo{position:fixed;inset:0;max-height:none;background:#fff!important;color:#111!important;box-shadow:none;border:0}
   #recibo small,#recibo span{color:#444!important}.nao-imprime{display:none!important}.rc-topo img{filter:invert(1) hue-rotate(180deg)}}
 .rc-pagar{display:grid;gap:8px;padding:12px;border:1px solid var(--borda,#ddd);border-radius:12px}.rc-pagar small{color:var(--fraco);font-size:12px}.rc-pagar .rc-bts{display:flex;flex-wrap:wrap;gap:8px}
+.pax{border:1px solid var(--borda,#ddd);border-radius:12px;padding:10px 12px;margin:0 0 10px;display:grid;gap:8px}.pax legend{font-weight:700;font-size:13px;padding:0 6px}
+.pc-pax summary{cursor:pointer;font-size:13px;margin:4px 0}.pc-pax small{display:block}
