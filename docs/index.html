@@ -139,7 +139,7 @@ let CIAS = { cias: {}, programas: {} };
 let LOGOS = {}; const URLS = {};
 const ciasOk = Promise.all([fetch("cias.json").then(r => r.json()).then(j => { CIAS = j; window.CIAS = j; }),
   fetch("logos.json").then(r => r.json()).then(l => { LOGOS = l; })]).catch(() => {});
-const urlLogo = c => URLS[c] ||= URL.createObjectURL(new Blob([LOGOS[c]], { type: "image/svg+xml" }));
+const urlLogo = c => LOGOS[c].startsWith("data:") ? LOGOS[c] : (URLS[c] ||= URL.createObjectURL(new Blob([LOGOS[c]], { type: "image/svg+xml" })));
 // Logos das companhias (até 2); sem logo, mostra o código num selo
 const logoCia = (s, cls = "") => [...new Set(String(s || "").split(",").map(c => c.trim()).filter(Boolean))].slice(0, 2).map(c =>
   LOGOS[c] ? `<span class="lg ${cls}"><img src="${urlLogo(c)}" alt="${CIAS.cias[c] || c}"></span>` : `<span class="lg sem ${cls}">${c}</span>`).join("");
