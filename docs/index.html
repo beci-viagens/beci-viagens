@@ -254,13 +254,16 @@ const buscarTrecho = (or, de, data) => fetch(`${WORKER}?modo=publico&origem=${or
   return (j.voos || []).filter(recente);   // só preços vistos hoje ou ontem
 });
 
-// Sem preço no dia escolhido: procura 3 dias antes e 3 depois
+// Sem preço no dia escolhido: sugere outras datas com preço ATUAL (até 10 dias antes e depois)
 async function datasProximas(or, de, data, leg) {
-  const base = new Date(data + "T12:00:00"), dias = [-3, -2, -1, 1, 2, 3].map(n => new Date(+base + n * 864e5).toISOString().slice(0, 10)).filter(d => d >= hojeISO());
-  const res = await Promise.all(dias.map(d => buscarTrecho(or, de, d).then(v => ({ d, v })).catch(() => ({ d, v: [] }))));
-  const ok = res.filter(x => x.v.length);
-  return `<p class="aviso">Não encontramos preço para ${dataBR(data)}.${ok.length ? " Veja datas próximas:" : " Peça sua cotação que a gente pesquisa para você."}</p>` +
-    (ok.length ? `<div class="prox">${ok.map(x => `<button type="button" class="btn sec mini" data-dia="${x.d}" data-leg="${leg}">${dataBR(x.d)} · a partir de ${brl(Math.min(...x.v.map(v => v.preco)))}</button>`).join("")}</div>` : "");
+  let ok = await fetch(`${WORKER}?modo=datas&origem=${or}&destino=${de}&data=${data}&janela=10`).then(r => r.ok ? r.json() : null).then(j => j?.datas || null).catch(() => null);
+  if (!ok) {   // servidor antigo: procura 3 dias antes e 3 depois
+    const base = new Date(data + "T12:00:00"), dias = [-3, -2, -1, 1, 2, 3].map(n => new Date(+base + n * 864e5).toISOString().slice(0, 10)).filter(d => d >= hojeISO());
+    ok = (await Promise.all(dias.map(d => buscarTrecho(or, de, d).then(v => ({ dia: d, preco: v.length ? Math.min(...v.map(x => x.preco)) : 0 })).catch(() => ({ dia: d, preco: 0 }))))).filter(x => x.preco);
+  }
+  ok.sort((a, b) => a.dia.localeCompare(b.dia));
+  return `<p class="aviso">Não encontramos preço atualizado para ${dataBR(data)}.${ok.length ? " Estas datas próximas têm opções:" : " Peça sua cotação que a gente pesquisa para você."}</p>` +
+    (ok.length ? `<div class="prox">${ok.map(x => `<button type="button" class="btn sec mini" data-dia="${x.dia}" data-leg="${leg}">${dataBR(x.dia)} · a partir de ${brl(x.preco)}</button>`).join("")}</div>` : "");
 }
 async function blocoTrecho(leg, or, de, data, f) {
   const v = PQ[leg] = await buscarTrecho(or, de, data).catch(() => null);

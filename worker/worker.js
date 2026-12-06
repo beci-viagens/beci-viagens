@@ -30,10 +30,10 @@ async function milheiros() {
   } catch (e) {}
   Object.assign(v, MIL_FIXO); MIL = { em: Date.now(), v }; return v;
 }
-async function voosEmMilhas(ors, des, data, env) {
+async function voosEmMilhas(ors, des, data, env, ate) {   // ate: último dia (para buscar um período de uma vez)
   if (!env.SEATS_AERO_KEY) return [];
   const u = new URL("https://seats.aero/partnerapi/search");
-  u.search = new URLSearchParams({ origin_airport: ors.join(","), destination_airport: des.join(","), start_date: data, end_date: data,
+  u.search = new URLSearchParams({ origin_airport: ors.join(","), destination_airport: des.join(","), start_date: data, end_date: ate || data,
     cabins: "economy", include_trips: "true", take: "500" });
   const cache = caches.default, chave = new Request(u.toString().replace("seats.aero", "cache.beci.local"));
   let r = await cache.match(chave);
@@ -45,7 +45,8 @@ async function voosEmMilhas(ors, des, data, env) {
   }
   const j = await r.json(), mil = await milheiros(), margem = +(env.MARGEM || 15), melhor = new Map();
   for (const a of j.data || []) for (const t of a.AvailabilityTrips || []) {
-    if ((t.Cabin || "economy") !== "economy" || !String(t.DepartsAt || "").startsWith(data)) continue;
+    const dia = String(t.DepartsAt || "").slice(0, 10);
+    if ((t.Cabin || "economy") !== "economy" || dia < data || dia > (ate || data)) continue;
     let prog = t.Source || a.Source;
     if (prog === "azul" && String(t.Carriers || "").split(",").some(c => c.trim() && c.trim() !== "AD")) prog = "azul_mundo";
     if (!mil[prog] || !t.MileageCost) continue;
@@ -58,7 +59,7 @@ async function voosEmMilhas(ors, des, data, env) {
     const k = voo + t.DepartsAt;
     if (!melhor.has(k) || melhor.get(k).preco > preco) melhor.set(k, { origem: t.OriginAirport, destino: t.DestinationAirport,
       cias: [...new Set(String(t.Carriers || "").split(",").map(c => c.trim()).filter(Boolean))].join(","),
-      voo, sai: String(t.DepartsAt).slice(11, 16), duracao: t.TotalDuration || 0, paradas: t.Stops || 0, preco, custo, visto: String(a.UpdatedAt || "").slice(0, 10) || null, beci: true });
+      voo, dia, sai: String(t.DepartsAt).slice(11, 16), duracao: t.TotalDuration || 0, paradas: t.Stops || 0, preco, custo, visto: String(a.UpdatedAt || "").slice(0, 10) || null, beci: true });
   }
   return [...melhor.values()];
 }
@@ -85,6 +86,30 @@ async function mercadoAoVivo(ors, des, data, env, teste) {
     }
   }));
   return [...out.values()];
+}
+
+// Datas próximas com preço ATUAL (visto hoje ou ontem): uma consulta ao Seats.aero para o período inteiro
+// + Travelpayouts do(s) mês(es). Devolve o menor preço de cada dia.
+async function datasComPreco(q, env, cors) {
+  const ors = codigos(q.get("origem")), des = codigos(q.get("destino")), data = q.get("data") || "", jan = Math.min(15, +q.get("janela") || 10);
+  if (!ors.length || !des.length || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return json({ erro: "Informe origem, destino e data." }, cors, 400);
+  const d0 = Date.parse(data + "T12:00:00Z"), hoje = new Date().toISOString().slice(0, 10), iso = ms => new Date(ms).toISOString().slice(0, 10);
+  const ini = [iso(d0 - jan * 864e5), hoje].sort()[1], fim = iso(d0 + jan * 864e5);
+  const fresco = v => v && Date.now() - Date.parse(String(v).slice(0, 10) + "T23:59:59Z") <= 864e5 * 1.5;   // hoje ou ontem
+  const porDia = new Map(), anota = (dia, preco) => { if (dia >= ini && dia <= fim && dia !== data && (!porDia.has(dia) || porDia.get(dia) > preco)) porDia.set(dia, preco); };
+  for (const v of await voosEmMilhas(ors, des, ini, env, fim).catch(() => [])) if (fresco(v.visto)) anota(v.dia, v.preco);
+  const meses = [...new Set([ini.slice(0, 7), fim.slice(0, 7)])];
+  await Promise.all(ors.slice(0, 3).flatMap(o => des.slice(0, 2).flatMap(d => meses.map(async m => {
+    const u = new URL("https://api.travelpayouts.com/aviasales/v3/prices_for_dates");
+    u.search = new URLSearchParams({ origin: o, destination: d, departure_at: m, one_way: "true", unique: "false", sorting: "price", currency: "brl", market: "br", limit: "100", page: "1" });
+    const r = await fetch(u, { headers: { "X-Access-Token": env.TRAVELPAYOUTS_TOKEN } }).catch(() => null);
+    for (const x of r?.ok ? (await r.json()).data || [] : []) {
+      const b = /search_date=(\d{2})(\d{2})(\d{4})/.exec(x.link || ""); if (!b || !fresco(`${b[3]}-${b[2]}-${b[1]}`)) continue;
+      anota(String(x.departure_at).slice(0, 10), Math.round(x.price));
+    }
+  }))));
+  const datas = [...porDia].map(([dia, preco]) => ({ dia, preco })).sort((a, b) => Math.abs(Date.parse(a.dia) - d0) - Math.abs(Date.parse(b.dia) - d0));
+  return json({ datas: datas.slice(0, 8) }, { ...cors, "Cache-Control": "public, max-age=1800" });
 }
 
 async function buscaPublica(q, env, cors) {
@@ -201,6 +226,7 @@ export default {
     const q = new URL(req.url).searchParams;
     try {
       const modo = q.get("modo");
+      if (modo === "datas") return await datasComPreco(q, env, cors);
       return modo === "aovivo" ? await buscaAoVivo(q, env, cors) : modo === "publico" ? await buscaPublica(q, env, cors) : await buscaMilhas(req, q, env, cors);
     } catch (e) { return json({ erro: "Falha na busca. Tente de novo em instantes.", ...(env.DEBUG ? { detalhe: String(e.stack || e) } : {}) }, cors, 502); }
   },
