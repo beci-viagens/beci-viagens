@@ -156,7 +156,7 @@
   // ---------- Comprovante de reserva (automático) ----------
   const codigo = id => "BECI-" + String(id).padStart(6, "0");
   const reais = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
-  const PRAZO = window.BECI?.prazoEmissao || "2 dias úteis";
+  const PRAZO = window.BECI?.prazoEmissao || "1 hora";
   function mostrarComprovante(p, link) {
     const of = p.oferta || {}, pessoas = (p.adultos || 0) + (p.criancas || 0), total = of.valor ? of.valor * Math.max(1, pessoas) : null;
     const trechos = String(of.resumo || "").split(" | ").filter(Boolean);
