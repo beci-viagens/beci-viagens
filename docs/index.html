@@ -170,7 +170,7 @@ function show() {
   $("cont").textContent = `${L.length} resultado(s)`;
   VIS = L;
   $("g").innerHTML = L.map((x, i) => `<article class="pass ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}" data-i="${i}" tabindex="0" role="button" aria-label="Pedir cotação ${x.origem} para ${x.destino}">
-    <div class="p-top"><span class="prog">${x.regiao_pt}</span>${x.abaixo_mercado > 0 ? `<span class="tagp">${brl(x.abaixo_mercado)} ABAIXO DO MERCADO</span>` : x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
+    <div class="p-top"><span class="prog">${x.regiao_pt}</span>${x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
     <div class="rota"><div><b>${x.origem}</b><small>${cidade(x.origem)}</small></div><div class="voo"></div><div><b>${x.destino}</b><small>${cidade(x.destino)}</small></div></div>
     <div class="cia">${logoCia(x.cias) || "<span>✈</span>"}Voa <b>${nomeCia(x.cias)}</b></div>
     <div class="corte"></div>
@@ -263,7 +263,7 @@ async function blocoTrecho(leg, or, de, data, f) {
   return tit + v.map((x, i) => `<div class="v pq${f.iv && SEL[leg] === i ? " sel" : ""}" data-leg="${leg}" data-i="${i}" tabindex="0" role="button">
     <div class="hr"><div class="hr-lg">${logoCia(x.cias)}</div>${x.sai}</div>
     <div class="det">${x.origem} → ${x.destino} · ${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""}<br>${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + durTxt(x.duracao) + " DE VIAGEM" : ""}${x.visto ? " · PREÇO " + idade(x.visto).toUpperCase() : ""}</div>
-    <div class="rs">${x.mercado > x.preco ? `<span class="tagp">${brl((x.mercado - x.preco) * f.pax)} MAIS BARATO</span>` : ""}<b>${brl(x.preco * f.pax)}</b><small>${f.pax > 1 ? "total" : "por pessoa"} · a partir de</small><span class="quero-btn">${f.iv ? (SEL[leg] === i ? "✓ Escolhido" : "Escolher este voo") : "Quero este voo →"}</span></div></div>`).join("");
+    <div class="rs"><b>${brl(x.preco * f.pax)}</b><small>${f.pax > 1 ? "total" : "por pessoa"} · a partir de</small><span class="quero-btn">${f.iv ? (SEL[leg] === i ? "✓ Escolhido" : "Escolher este voo") : "Quero este voo →"}</span></div></div>`).join("");
 }
 const resumoVoo = x => `${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""} · ${x.origem}→${x.destino} · sai ${x.sai} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + durTxt(x.duracao) : ""} · ${brl(x.preco)}`;
 function barraTotal() {
