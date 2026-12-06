@@ -251,8 +251,7 @@ const recente = v => { if (!v.visto) return false; const d = Math.round((Date.UT
 const diasDe = v => v.visto ? Math.round((Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - Date.parse(String(v.visto).slice(0, 10))) / 864e5) : 99;
 const buscarTrecho = (or, de, data) => fetch(`${WORKER}?modo=publico&origem=${or}&destino=${de}&data=${data}`).then(r => r.json()).then(j => {
   if (j.erro) throw new Error(j.erro);
-  const todos = j.voos || [], frescos = todos.filter(recente);
-  return frescos.length ? frescos : todos.filter(v => diasDe(v) <= 7).map(v => ({ ...v, confirmar: true }));
+  return (j.voos || []).filter(recente);   // só preços vistos hoje ou ontem
 });
 
 // Sem preço no dia escolhido: procura 3 dias antes e 3 depois
