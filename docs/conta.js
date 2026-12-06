@@ -62,7 +62,11 @@
       async token() { return (await sb.auth.getSession()).data.session?.access_token || null; },
     };
   }
-  const API = C.supabaseUrl && window.supabase ? supa() : demo();
+  // Com Supabase configurado nunca cai no modo demonstração (senão a conta ficaria só no navegador)
+  const API = C.supabaseUrl ? (window.supabase ? supa() : { ...demo(), demo: false,
+    async cadastrar() { throw new Error("Não foi possível conectar. Recarregue a página e tente de novo."); },
+    async entrar() { throw new Error("Não foi possível conectar. Recarregue a página e tente de novo."); },
+    async usuario() { return null; } }) : demo();
   let eu = null, depoisDoLogin = null;
 
   // ---------- Barra: entrar / conta ----------

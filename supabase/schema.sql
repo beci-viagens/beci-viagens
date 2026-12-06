@@ -101,3 +101,4 @@ create policy pedidos_criar on pedidos for insert with check (
 revoke execute on function public.novo_usuario() from public, anon, authenticated;
 revoke execute on function public.is_admin() from public, anon;
 grant execute on function public.is_admin() to authenticated;
+grant execute on function public.novo_usuario() to supabase_auth_admin;
