@@ -301,7 +301,7 @@ def supabase_interno(dados):
     if not url or not chave: return
     try:
         post(f"{url.rstrip('/')}/rest/v1/interno", {"id": 1, "dados": dados, "atualizado": dados["atualizado"]},
-             {"apikey": chave, "Authorization": f"Bearer {chave}", "Prefer": "resolution=merge-duplicates"})
+             {"apikey": chave, **({"Authorization": f"Bearer {chave}"} if chave.startswith("eyJ") else {}), "Prefer": "resolution=merge-duplicates"})
     except Exception as e:
         print(f"Não consegui gravar os dados internos no Supabase: {e}", file=sys.stderr)
 

@@ -92,3 +92,12 @@ alter table pedidos add column if not exists pago_valor numeric;
 alter table pedidos add column if not exists pago_metodo text;
 alter table pedidos add column if not exists pago_parcelas int;
 alter table pedidos add column if not exists pago_em timestamptz;
+
+-- Segurança (2026-12): cliente só cria pedido "novo" sem pagamento/cotação; funções internas fechadas
+drop policy if exists pedidos_criar on pedidos;
+create policy pedidos_criar on pedidos for insert with check (
+  user_id = auth.uid() and status = 'novo' and pago_em is null and pago_valor is null
+  and custo is null and preco_final is null and coalesce(conferido, false) = false);
+revoke execute on function public.novo_usuario() from public, anon, authenticated;
+revoke execute on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;

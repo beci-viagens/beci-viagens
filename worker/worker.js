@@ -291,7 +291,7 @@ async function avisarEmail(req, env, cors) {
   }
   // Marca o pedido como pago no painel do dono (Supabase), se configurado
   if (env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) await fetch(`${env.SUPABASE_URL}/rest/v1/pedidos?id=eq.${+b.codigo.slice(5)}`, { method: "PATCH",
-    headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+    headers: { apikey: env.SUPABASE_SERVICE_KEY, ...(env.SUPABASE_SERVICE_KEY.startsWith("eyJ") ? { Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY } : {}), "Content-Type": "application/json", Prefer: "return=minimal" },
     body: JSON.stringify({ status: "pago", pago_valor: pago.valor, pago_metodo: pago.metodo, pago_parcelas: pago.parcelas, pago_em: new Date().toISOString() }) }).catch(() => {});
   if (!env.RESEND_KEY || !env.EMAIL_DONO) return json({ ok: true, email: false }, cors);
   const pax = (Array.isArray(p.passageiros) ? p.passageiros : []).slice(0, 20);
