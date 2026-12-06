@@ -85,6 +85,7 @@ GBP = 7.2
 # mostram só o preço de venda; custo, milhas e programa ficam só para o dono.
 margem_percentual = 15          # usada quando não há preço de mercado para comparar
 # Competir com o mercado (Skyscanner/Aviasales): ficar um pouco mais barato, sem perder a margem mínima
+idade_maxima_horas = 36          # só preços vistos hoje ou ontem (mais antigos provavelmente já mudaram)
 desconto_mercado = 3             # % abaixo do preço de mercado
 desconto_minimo_reais = 10       # e pelo menos R$ 10 mais barato
 margem_minima = 5                # % de lucro mínimo sobre o custo em milhas (trava de segurança)

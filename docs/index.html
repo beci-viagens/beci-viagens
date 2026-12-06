@@ -166,7 +166,7 @@ addEventListener("hashchange", aba); aba();
 const fill = (id, k) => [...new Set(D.map(o => o[k]))].sort().forEach(v => $(id).add(new Option(k == "programa" ? nome(v) : v, v)));
 function show() {
   const o = $("o").value, r = $("r").value, m = +$("mx").value || 1e9, pr = $("pr").checked, ad = admin() && window.INT;
-  const L = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && x.preco <= m && (!pr || x.promo)).slice(0, 600);
+  const L = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && x.preco <= m && (!pr || x.promo) && (!x.visto || recente(x))).slice(0, 600);
   $("cont").textContent = `${L.length} resultado(s)`;
   VIS = L;
   $("g").innerHTML = L.map((x, i) => `<article class="pass ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}" data-i="${i}" tabindex="0" role="button" aria-label="Pedir cotação ${x.origem} para ${x.destino}">
@@ -245,7 +245,9 @@ const idaEVolta = () => document.querySelector('[name="pq-tipo"]:checked').value
 const tipoUI = () => { const iv = idaEVolta(); $("pq-volta-l").hidden = !iv; $("pq-volta").required = iv; $("pq-form").classList.toggle("iv", iv); };
 document.querySelectorAll('[name="pq-tipo"]').forEach(r => r.onchange = tipoUI); tipoUI();
 const durTxt = m => m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : "";
-const buscarTrecho = (or, de, data) => fetch(`${WORKER}?modo=publico&origem=${or}&destino=${de}&data=${data}`).then(r => r.json()).then(j => { if (j.erro) throw new Error(j.erro); return j.voos || []; });
+// Só preços de HOJE ou ONTEM (mais antigos provavelmente já mudaram)
+const recente = v => { if (!v.visto) return false; const d = Math.round((Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - Date.parse(String(v.visto).slice(0, 10))) / 864e5); return d <= 1; };
+const buscarTrecho = (or, de, data) => fetch(`${WORKER}?modo=publico&origem=${or}&destino=${de}&data=${data}`).then(r => r.json()).then(j => { if (j.erro) throw new Error(j.erro); return (j.voos || []).filter(recente); });
 
 // Sem preço no dia escolhido: procura 3 dias antes e 3 depois
 async function datasProximas(or, de, data, leg) {
