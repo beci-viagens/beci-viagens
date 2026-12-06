@@ -115,10 +115,10 @@
   // ---------- Pedido de cotação a partir de uma oferta ----------
   function pedir(of) {
     if (!eu) { depoisDoLogin = () => pedir(of); return abrirLogin(); }
-    const rota = `${of.origem} → ${of.destino}`;
+    const rota = `${of.origem} → ${of.destino}`, compra = !!(of.valor && PAG.ativo && WK);
     $("dlg").innerHTML = `<form class="modal" id="f-ped">
       <button type="button" class="x" aria-label="Fechar">×</button>
-      <div class="eyebrow">Pedir cotação</div>
+      <div class="eyebrow">${compra ? "Reservar e pagar" : "Pedir cotação"}</div>
       <div class="resumo"><b>${esc(rota)}</b><span>${esc(of.cidade || "")}</span>
         <small>${esc(of.resumo || "")}</small></div>
       <div class="lin"><label>Nome<input id="p-nome" required value="${esc(eu.nome)}"></label>
@@ -126,16 +126,22 @@
       <div class="lin3"><label>Adultos<input id="p-ad" type="number" min="1" value="${of.pessoas || 1}"></label>
         <label>Crianças<input id="p-cr" type="number" min="0" value="0"></label>
         <label>Bebês<input id="p-bb" type="number" min="0" value="0"></label></div>
-      <div class="lin"><label>Ida<input id="p-ida" type="date" value="${esc(of.data || "")}"></label>
+      <div class="lin"${compra ? " hidden" : ""}><label>Ida<input id="p-ida" type="date" value="${esc(of.data || "")}"></label>
         <label>Volta <small>(opcional)</small><input id="p-volta" type="date" value="${esc(of.volta || "")}"></label></div>
-      <div class="lin"><label>Classe<select id="p-cl"><option>Econômica</option><option>Premium economy</option><option>Executiva</option><option>Primeira classe</option></select></label>
+      <div class="lin"${compra ? " hidden" : ""}><label>Classe<select id="p-cl"><option>Econômica</option><option>Premium economy</option><option>Executiva</option><option>Primeira classe</option></select></label>
         <label>Bagagem<select id="p-bag"><option>Só bagagem de mão</option><option>1 mala despachada</option><option>2 malas despachadas</option></select></label></div>
-      <label class="chk"><input type="checkbox" id="p-flex"> Tenho flexibilidade de datas (±3 dias)</label>
-      <label>Observações<textarea id="p-obs" rows="3" placeholder="Horário preferido, assento, hotel, transfer…"></textarea></label>
+      <label class="chk"${compra ? " hidden" : ""}><input type="checkbox" id="p-flex"> Tenho flexibilidade de datas (±3 dias)</label>
+      <label>Observações<textarea id="p-obs" rows="${compra ? 2 : 3}" placeholder="${compra ? "Assento, necessidades especiais…" : "Horário preferido, assento, hotel, transfer…"}"></textarea></label>
+      ${compra ? `<div class="rc-bloco rc-valor"><span>Total a pagar</span><b id="p-total"></b><small>com taxas de embarque · tarifa econômica</small></div>` : ""}
       <p class="erro" id="p-erro" hidden></p>
-      <button class="btn pri" type="submit">Enviar pelo WhatsApp</button>
+      ${compra ? `<div class="rc-bts"><button class="btn pri" type="submit" data-pagar="pix">Pagar com Pix</button>
+        <button class="btn sec" type="submit" data-pagar="cartao">Pagar com cartão · até ${PAG.maxParcelas || 12}x</button></div>
+        <small class="rc-rodape">Pagamento seguro pela InfinitePay. No cartão, a taxa da operadora é somada ao valor. Emissão em até ${PRAZO} após o pagamento.</small>`
+        : `<button class="btn pri" type="submit">Enviar pelo WhatsApp</button>`}
     </form>`;
     abrirDlg();
+    const totalAgora = () => of.valor * Math.max(1, (+$("p-ad").value || 0) + (+$("p-cr").value || 0));
+    if (compra) { const at = () => $("p-total").textContent = reais(totalAgora()); at(); ["p-ad", "p-cr"].forEach(i => $(i).oninput = at); }
     $("f-ped").onsubmit = async e => {
       e.preventDefault(); const b = e.submitter; b.disabled = true;
       const p = { oferta: of, nome: $("p-nome").value, telefone: $("p-tel").value, adultos: +$("p-ad").value, criancas: +$("p-cr").value,
@@ -143,6 +149,7 @@
         classe: $("p-cl").value, bagagem: $("p-bag").value, obs: $("p-obs").value };
       try {
         const salvo = await API.salvarPedido(p);
+        if (compra) { of.pessoas = p.adultos + p.criancas; return pagar({ ...p, ...salvo, oferta: of }, totalAgora(), b, "p-erro"); }
         const pax = [`${p.adultos} adulto(s)`, p.criancas && `${p.criancas} criança(s)`, p.bebes && `${p.bebes} bebê(s)`].filter(Boolean).join(", ");
         const msg = [`Olá, Beci Viagens! Quero cotar esta passagem ✈️`, ``, `*${rota}* ${of.cidade ? "(" + of.cidade + ")" : ""}`, of.resumo || null, ``,
           `👤 ${p.nome}`, `📱 ${p.telefone}`, `👨‍👩‍👧 ${pax}`, `📅 Ida: ${dBR(p.data_ida)}${p.data_volta ? " · Volta: " + dBR(p.data_volta) : " · Só ida"}${p.flexivel ? " (flexível ±3 dias)" : ""}`,
@@ -192,7 +199,7 @@
   // ---------- Pagamento (InfinitePay) ----------
   const PAG = window.BECI?.pagamento || {};
   const WK = window.BECI?.worker || (typeof WORKER !== "undefined" ? WORKER : "");
-  async function pagar(p, total, b) {
+  async function pagar(p, total, b, erroId = "rc-erro") {
     const of = p.oferta || {}, metodo = b.dataset.pagar;
     document.querySelectorAll("[data-pagar]").forEach(x => x.disabled = true); b.textContent = "Abrindo pagamento…";
     try {
@@ -204,7 +211,7 @@
       try { localStorage.setItem("beci_pag_" + codigo(p.id), JSON.stringify(p)); } catch {}
       location.href = j.url;
     } catch (e) {
-      $("rc-erro").textContent = e.message + " Fale com a Beci pelo WhatsApp."; $("rc-erro").hidden = false;
+      $(erroId).textContent = e.message + " Fale com a Beci pelo WhatsApp."; $(erroId).hidden = false;
       document.querySelectorAll("[data-pagar]").forEach(x => x.disabled = false); b.textContent = metodo === "pix" ? "Tentar Pix de novo" : "Tentar cartão de novo";
     }
   }
