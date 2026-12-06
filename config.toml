@@ -9,9 +9,9 @@ travelpayouts_marker = ""        # seu código de afiliado (opcional): rende com
 
 # Programas de milhas pesquisados (códigos do Seats.aero). Os que o Seats.aero não tiver aparecem
 # como "não suportado" no log do GitHub Actions e são ignorados.
-programas = ["smiles", "azul", "latampass", "iberia", "tap", "american", "united", "delta", "aeroplan",
-             "flyingblue", "qatar", "emirates", "etihad", "turkish", "lifemiles", "connectmiles", "alaska",
-             "virginatlantic", "aeromexico", "jetblue", "singapore", "qantas", "velocity", "ethiopian", "eurobonus", "saudia"]
+programas = ["smiles", "azul", "qatar", "emirates", "iberia", "american", "turkish", "aeroplan", "flyingblue",
+             "virginatlantic", "lifemiles", "delta", "united", "alaska", "aeromexico", "ethiopian", "jetblue", "velocity", "etihad"]
+# Testado em 06/12/2026: LATAM Pass, TAP e Copa não existem no Seats.aero; Singapore, SAS, Saudia e Qantas sem dados saindo do Brasil.
 
 # Página do Balcão de Milhas com a cotação do milheiro (cole aqui o link exato).
 # A cada execução o robô lê a página e atualiza os valores do milheiro abaixo.
@@ -20,9 +20,9 @@ balcao_url = "https://balcaodemilhas.com/"
 cabine = "economy"          # economy | premium | business | first
 max_alertas_por_execucao = 15
 
-# Limite de consultas ao Seats.aero por execução. Rodando a cada 15 min (96x/dia),
-# 10 consultas = ~960/dia, dentro do limite de ~1.000/dia do plano Pro.
-consultas_por_execucao = 10
+# Limite de consultas ao Seats.aero por execução. Rodando a cada 30 min (48x/dia),
+# 15 consultas = ~720/dia, dentro do limite de 1.000/dia do plano Pro (sobra para a aba Buscar).
+consultas_por_execucao = 15
 
 # Preço médio do milheiro no balcão (R$ por 1.000 milhas).
 # Margem de erro: soma este valor (R$) em cada milheiro do Balcão antes de calcular custos e tetos

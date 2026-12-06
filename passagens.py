@@ -336,6 +336,8 @@ def main():
     mil.update(cfg.get("milheiro_fixo", {}))   # preços reais da Beci têm prioridade
     for o in ofertas:
         taxas_brl = o["taxas"] * cfg["cotacao"].get(o["moeda_taxas"], 1)
+        if not o["taxas"] and o["regiao"] != "Brasil":   # fonte não informou a taxa: usa a estimativa da região (não subestima o custo)
+            taxas_brl = TAXA_EST.get(o["regiao"], 500); o["taxa_estimada"] = True; o["taxas"], o["moeda_taxas"] = taxas_brl, "BRL"
         prog = o["programa"]
         if prog == "azul" and o["cias"] and set(o["cias"].replace(" ", "").split(",")) - {"AD"}:
             prog = "azul_mundo"  # resgate Azul em companhia parceira
@@ -362,18 +364,32 @@ def main():
     # SEM milhas, programa ou custo.
     rotas = {}
     for o in ofertas: rotas.setdefault(o["id"], []).append(o)
-    def vitrine(v):
-        b = min(v, key=lambda o: o["preco"])
-        return {**{k: b[k] for k in ("id", "origem", "destino", "data", "regiao_pt", "direto", "assentos", "preco", "promo")}, "cias": b["cias"], "visto": b.get("visto")}
-    publico = sorted((vitrine(v) for v in rotas.values()), key=lambda o: o["preco"])   # companhia aérea que opera o voo (não revela o programa)
+    def escolha(v):
+        """A Beci só emite por milhas. Com milhas: preço = custo + margem (nunca prejuízo); se o mercado
+        estiver mais barato, a rota não vai para a vitrine. Sem milhas: mostra o preço de mercado."""
+        milhas = [o for o in v if o["milheiro_usado"] != "dinheiro"]
+        merc = min((o for o in v if o["milheiro_usado"] == "dinheiro"), key=lambda o: o["preco"], default=None)
+        if milhas:
+            b = min(milhas, key=lambda o: o["preco"])
+            if merc and merc["preco"] < b["preco"]:
+                return None                      # mercado mais barato que a emissão em milhas: não anuncia
+            if not merc and not b["promo"]:
+                return None                      # sem preço de mercado para comparar: só anuncia se o custo for de promoção
+            return {**b, "abaixo_mercado": merc["preco"] - b["preco"] if merc else 0}
+        return merc
+    def vitrine(b):
+        return {**{k: b[k] for k in ("id", "origem", "destino", "data", "regiao_pt", "direto", "assentos", "preco", "promo")},
+                "cias": b["cias"], "visto": b.get("visto"), "abaixo_mercado": b.get("abaixo_mercado", 0)}
+    escolhidas = {k: e for k, v in rotas.items() if (e := escolha(v))}
+    publico = sorted((vitrine(b) for b in escolhidas.values()), key=lambda o: o["preco"])   # companhia aérea que opera o voo (não revela o programa)
 
     # evita alerta repetido: só realerta se cair 5%+ ou depois de 3 dias
     est = json.load(open(DATA)) if os.path.exists(DATA) else {}
     agora = datetime.now(timezone.utc)
     novas = []
     for v in rotas.values():
-        o = min(v, key=lambda x: x["preco"])
-        if not o["promo"]: continue
+        o = escolhidas.get(v[0]["id"])
+        if not o or not o["promo"]: continue
         ant = est.get(o["id"])
         if ant and o["reais"] > ant.get("reais", 1e9) * .95 and agora - datetime.fromisoformat(ant["em"]) < timedelta(days=3):
             continue

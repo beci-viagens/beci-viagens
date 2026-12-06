@@ -165,7 +165,7 @@ function show() {
   $("cont").textContent = `${L.length} resultado(s)`;
   VIS = L;
   $("g").innerHTML = L.map((x, i) => `<article class="pass ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}" data-i="${i}" tabindex="0" role="button" aria-label="Pedir cotação ${x.origem} para ${x.destino}">
-    <div class="p-top"><span class="prog">${x.regiao_pt}</span>${x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
+    <div class="p-top"><span class="prog">${x.regiao_pt}</span>${x.abaixo_mercado > 0 ? `<span class="tagp">${brl(x.abaixo_mercado)} ABAIXO DO MERCADO</span>` : x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
     <div class="rota"><div><b>${x.origem}</b><small>${cidade(x.origem)}</small></div><div class="voo"></div><div><b>${x.destino}</b><small>${cidade(x.destino)}</small></div></div>
     <div class="cia">${logoCia(x.cias) || "<span>✈</span>"}Voa <b>${nomeCia(x.cias)}</b></div>
     <div class="corte"></div>
