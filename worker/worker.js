@@ -62,6 +62,30 @@ async function voosEmMilhas(ors, des, data, env) {
   return [...melhor.values()];
 }
 
+// Preço de MERCADO ao vivo, voo a voo (Duffel: direto das companhias, os mesmos voos do Skyscanner).
+// Só usa token Live (ou teste=1 para testes internos), para o cliente nunca ver voos fictícios.
+async function mercadoAoVivo(ors, des, data, env, teste) {
+  const tok = env.DUFFEL_TOKEN || "";
+  if (!tok.startsWith("duffel_live_") && !teste) return [];
+  const pares = ors.slice(0, 3).flatMap(o => des.slice(0, 2).map(d => [o, d])).slice(0, 4), out = new Map();
+  await Promise.all(pares.map(async ([o, d]) => {
+    const r = await fetch("https://api.duffel.com/air/offer_requests?return_offers=true&supplier_timeout=12000", { method: "POST",
+      headers: { Authorization: "Bearer " + tok, "Duffel-Version": "v2", Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ data: { slices: [{ origin: o, destination: d, departure_date: data }], passengers: [{ type: "adult" }], cabin_class: "economy" } }) }).catch(() => null);
+    if (!r?.ok) return;
+    for (const of of (await r.json()).data?.offers || []) {
+      const g = of.slices[0].segments, a = g[0], z = g[g.length - 1];
+      const voo = g.map(x => (x.marketing_carrier?.iata_code || "") + x.marketing_carrier_flight_number).join(" + ");
+      const preco = await emReais(+of.total_amount, of.total_currency); if (preco == null) continue;
+      const k = voo + a.departing_at.slice(0, 16);
+      if (!out.has(k) || out.get(k).preco > preco) out.set(k, { origem: a.origin.iata_code, destino: z.destination.iata_code,
+        cias: [...new Set(g.map(x => x.operating_carrier?.iata_code || x.marketing_carrier?.iata_code))].join(","), voo,
+        sai: a.departing_at.slice(11, 16), duracao: minutos(of.slices[0].duration), paradas: g.length - 1, preco: Math.round(preco), visto: new Date().toISOString().slice(0, 10), aoVivo: true });
+    }
+  }));
+  return [...out.values()];
+}
+
 async function buscaPublica(q, env, cors) {
   const ors = codigos(q.get("origem")), des = codigos(q.get("destino")), data = q.get("data") || "";
   if (!ors.length || !des.length || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return json({ erro: "Informe origem, destino e data." }, cors, 400);
@@ -85,17 +109,22 @@ async function buscaPublica(q, env, cors) {
       preco: Math.round(d.price), visto: busca ? `${busca[3]}-${busca[2]}-${busca[1]}` : null });
   }
   // Voo que a Beci emite por milhas tem prioridade (preço garantido sem prejuízo); os demais ficam com o preço de mercado
-  const daBeci = await milhas, ja = new Set(daBeci.map(v => v.voo.split(" + ")[0]));
+  const vivo = await mercadoAoVivo(ors, des, data, env, q.get("teste") === "1").catch(() => []);
+  const chaveVoo = v => String(v.voo).split(" + ")[0].replace(/^([A-Z0-9]{2})(\d+)$/, (m, c, n) => c + (+n));
+  for (const v of voos) v.voo = `${v.cias}${v.voo}`;                       // Travelpayouts: "AD" + "4840" → "AD4840"
+  const doMercado = new Map();
+  for (const v of [...voos, ...vivo]) { const k = chaveVoo(v); if (!doMercado.has(k) || v.aoVivo || doMercado.get(k).preco > v.preco) doMercado.set(k, v); }
+  const daBeci = await milhas, ja = new Set(daBeci.map(chaveVoo));
   // Compete com o mercado: mesmo voo um pouco mais barato (DESCONTO %, mín. R$ 10), nunca abaixo de custo + MARGEM_MIN %
-  const merc = new Map(voos.map(v => [`${v.cias}${v.voo}`, v.preco]));
+  const merc = new Map([...doMercado].map(([k, v]) => [k, v.preco]));
   const desc = +(env.DESCONTO || 3), mmin = +(env.MARGEM_MIN || 5);
   for (const v of daBeci) {
-    const m = merc.get(v.voo.split(" + ")[0]);
+    const m = merc.get(chaveVoo(v));
     if (m) { const alvo = Math.floor(Math.min(m * (1 - desc / 100), m - 10) / 10) * 10, piso = Math.ceil(v.custo * (1 + mmin / 100) / 10) * 10;
       v.preco = Math.max(alvo, piso); v.mercado = m; }
     delete v.custo;   // o custo nunca vai para o cliente
   }
-  const todos = [...daBeci, ...voos.filter(v => !ja.has(`${v.cias}${v.voo}`))];
+  const todos = [...daBeci, ...[...doMercado.values()].filter(v => !ja.has(chaveVoo(v)))];
   todos.sort((a, b) => a.preco - b.preco);
   return json({ voos: todos.slice(0, 50) }, { ...cors, "Cache-Control": "public, max-age=900" });
 }
