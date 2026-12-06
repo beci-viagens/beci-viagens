@@ -182,7 +182,7 @@ $("g").addEventListener("pointermove", e => { const c = e.target.closest(".pass"
   c.style.setProperty("--mx", e.clientX - b.left + "px"); c.style.setProperty("--my", e.clientY - b.top + "px"); });
 ["o", "r", "mx", "pr"].forEach(i => $(i).oninput = show);
 let VIS = [], VOOS = [], PAX = 1;
-const ofertaDe = x => ({ id: x.id, origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: x.data, regiao: x.regiao_pt, cias: x.cias,
+const ofertaDe = x => ({ id: x.id, valor: x.preco, origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: x.data, regiao: x.regiao_pt, cias: x.cias,
   resumo: `Voa ${nomeCia(x.cias)} · a partir de ${brl(x.preco)} por pessoa · ${dataBR(x.data)} · ${x.direto ? "voo direto" : "com conexão"}` });
 // Linha interna do cartão (só dono): milhas, programa, custo e lucro
 function interno(x) {
@@ -325,15 +325,15 @@ $("pq-res").addEventListener("click", e => {
   if (d) { $(d.dataset.leg == "volta" ? "pq-volta" : "pq-data").value = d.dataset.dia; return pesquisar(); }
   if (e.target.closest("#pq-quero")) { const f = PQF, a = PQ.ida[SEL.ida], b = PQ.volta[SEL.volta];
     return window.Conta.pedir({ origem: a.origem, destino: a.destino, cidade: nomeAero(a.destino), data: f.data, volta: f.volta, pessoas: f.pax, cias: a.cias,
-      resumo: `IDA ${dataBR(f.data)}: ${resumoVoo(a)} | VOLTA ${dataBR(f.volta)}: ${resumoVoo(b)} | total a partir de ${brl(a.preco + b.preco)} por pessoa` }); }
+      valor: a.preco + b.preco, resumo: `IDA ${dataBR(f.data)}: ${resumoVoo(a)} | VOLTA ${dataBR(f.volta)}: ${resumoVoo(b)}` }); }
   const av = e.target.closest("[data-av]");
   if (av) { const o = PQ.vivo[+av.dataset.av], f = PQF, t0 = o.trechos[0];
     return window.Conta.pedir({ origem: t0.origem, destino: t0.destino, cidade: nomeAero(t0.destino), data: f.data, volta: f.iv ? f.volta : "", pessoas: f.pax, cias: t0.cias,
-      resumo: o.trechos.map((t, k) => `${k ? "VOLTA" : "IDA"} ${dataBR(t.dia)}: ${nomeCia(t.cias)} ${t.voo} · ${t.sai}→${t.chega} · ${t.paradas ? t.paradas + " parada(s)" : "direto"}`).join(" | ") +
+      valor: o.por_pessoa, resumo: o.trechos.map((t, k) => `${k ? "VOLTA" : "IDA"} ${dataBR(t.dia)}: ${nomeCia(t.cias)} ${t.voo} · ${t.sai}→${t.chega} · ${t.paradas ? t.paradas + " parada(s)" : "direto"}`).join(" | ") +
         ` | ${o.bagagem ? "com bagagem despachada" : "só bagagem de mão"} | total ${brl(o.total)} (${brl(o.por_pessoa)} por pessoa, ao vivo)` }); }
   const c = e.target.closest(".v.pq"); if (!c) return;
   const leg = c.dataset.leg, i = +c.dataset.i, f = PQF, x = PQ[leg][i];
-  if (!f.iv) return window.Conta.pedir({ origem: x.origem, destino: x.destino, cidade: nomeAero(x.destino), data: f.data, pessoas: f.pax, cias: x.cias, resumo: `Só ida: ${resumoVoo(x)} por pessoa` });
+  if (!f.iv) return window.Conta.pedir({ origem: x.origem, destino: x.destino, cidade: nomeAero(x.destino), data: f.data, pessoas: f.pax, cias: x.cias, valor: x.preco, resumo: `Só ida: ${resumoVoo(x)}` });
   SEL[leg] = i;
   c.parentElement.querySelectorAll(`.v.pq[data-leg="${leg}"]`).forEach(el => { const s = +el.dataset.i === i; el.classList.toggle("sel", s); el.querySelector(".quero-btn").textContent = s ? "✓ Escolhido" : "Escolher este voo"; });
   $("pq-tot").innerHTML = barraTotal();

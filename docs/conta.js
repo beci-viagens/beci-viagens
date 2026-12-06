@@ -148,17 +148,34 @@
           `👤 ${p.nome}`, `📱 ${p.telefone}`, `👨‍👩‍👧 ${pax}`, `📅 Ida: ${dBR(p.data_ida)}${p.data_volta ? " · Volta: " + dBR(p.data_volta) : " · Só ida"}${p.flexivel ? " (flexível ±3 dias)" : ""}`,
           `💺 ${p.classe} · 🧳 ${p.bagagem}`, p.obs ? `📝 ${p.obs}` : null, ``, `Pedido nº ${salvo.id}`].filter(x => x != null).join("\n");
         const link = C.whatsapp ? `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}` : "";
-        $("dlg").innerHTML = `<div class="modal ok"><button type="button" class="x" aria-label="Fechar">×</button>
-          <div class="eyebrow">Pedido nº ${salvo.id} registrado</div><h3>Falta só <em>enviar</em></h3>
-          <pre class="msg">${esc(msg)}</pre>
-          ${link ? `<a class="btn pri wa" href="${link}" target="_blank" rel="noopener">Abrir WhatsApp e enviar</a>`
-                 : `<p class="nota">O número de WhatsApp da Beci ainda não foi configurado (arquivo config.js).</p>`}
-          <button type="button" class="btn sec" id="copiar">Copiar mensagem</button></div>`;
-        abrirDlg();
-        $("copiar").onclick = async () => { try { await navigator.clipboard.writeText(msg); $("copiar").textContent = "Copiada ✓"; } catch { getSelection().selectAllChildren($("dlg").querySelector(".msg")); } };
-        if (link) { const a = document.createElement("a"); a.href = link; a.target = "_blank"; a.rel = "noopener"; a.click(); }
+        mostrarComprovante({ ...p, ...salvo, oferta: of }, link);
       } catch (err) { $("p-erro").textContent = err.message; $("p-erro").hidden = false; b.disabled = false; }
     };
+  }
+
+  // ---------- Comprovante de reserva (automático) ----------
+  const codigo = id => "BECI-" + String(id).padStart(6, "0");
+  const reais = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const PRAZO = window.BECI?.prazoEmissao || "2 dias úteis";
+  function mostrarComprovante(p, link) {
+    const of = p.oferta || {}, pessoas = (p.adultos || 0) + (p.criancas || 0), total = of.valor ? of.valor * Math.max(1, pessoas) : null;
+    const trechos = String(of.resumo || "").split(" | ").filter(Boolean);
+    $("dlg").innerHTML = `<div class="modal recibo" id="recibo"><button type="button" class="x nao-imprime" aria-label="Fechar">×</button>
+      <div class="rc-topo"><img src="logo.png" alt="Beci Viagens"><div><b>Comprovante de reserva</b><small>Beci Viagens & Turismo · São Paulo, SP</small></div></div>
+      <div class="rc-cod"><span>Código da reserva</span><b>${codigo(p.id)}</b><small>Solicitada em ${new Date(p.criado_em || Date.now()).toLocaleString("pt-BR")}</small></div>
+      <div class="rc-status">✅ <b>Reserva recebida.</b> Sua passagem será emitida em até <b>${PRAZO}</b> e o <b>localizador</b> será enviado por WhatsApp e e-mail.</div>
+      <div class="rc-bloco"><span>Viagem</span><b>${esc(of.origem)} → ${esc(of.destino)}${of.cidade ? " · " + esc(of.cidade) : ""}</b>
+        <small>Ida: ${dBR(p.data_ida)}${p.data_volta ? " · Volta: " + dBR(p.data_volta) : " · Só ida"}</small>
+        ${trechos.map(x => `<small>${esc(x)}</small>`).join("")}</div>
+      <div class="rc-bloco"><span>Passageiro responsável</span><b>${esc(p.nome)}</b><small>${esc(p.telefone || "")}</small>
+        <small>${p.adultos} adulto(s)${p.criancas ? ", " + p.criancas + " criança(s)" : ""}${p.bebes ? ", " + p.bebes + " bebê(s)" : ""} · ${esc(p.classe || "Econômica")} · ${esc(p.bagagem || "")}</small></div>
+      ${total ? `<div class="rc-bloco rc-valor"><span>Valor da reserva</span><b>${reais(total)}</b><small>${pessoas > 1 ? reais(of.valor) + " por pessoa · " : ""}com taxas de embarque</small></div>` : ""}
+      <div class="rc-garantia"><b>Nossa garantia:</b> se o voo escolhido não estiver mais disponível no momento da emissão, oferecemos outra opção equivalente ou devolvemos <b>100% do valor</b>.</div>
+      <small class="rc-rodape">Este comprovante confirma o recebimento da sua reserva. O bilhete aéreo (com localizador) é emitido pela Beci Viagens no prazo acima.</small>
+      <div class="rc-bts nao-imprime"><button type="button" class="btn pri" id="rc-print">Salvar em PDF / Imprimir</button>
+        ${link ? `<a class="btn sec wa" href="${link}" target="_blank" rel="noopener">Falar com a Beci no WhatsApp</a>` : ""}</div></div>`;
+    abrirDlg();
+    $("rc-print").onclick = () => window.print();
   }
 
   // ---------- Meus pedidos (cliente) ----------
@@ -166,8 +183,10 @@
     if (!eu) return $("l-pedidos").innerHTML = '<p class="aviso">Entre na sua conta para ver seus pedidos.</p>';
     const L = await API.meusPedidos();
     $("l-pedidos").innerHTML = L.length ? L.map(p => `<div class="ped"><div><b>${esc(p.oferta?.origem)} → ${esc(p.oferta?.destino)}</b>
-      <small>Pedido nº ${p.id} · ${dBR(p.criado_em)} · ida ${dBR(p.data_ida)}</small></div><span class="st st-${p.status}">${STATUS[p.status] || p.status}</span></div>`).join("")
+      <small>${codigo(p.id)} · ${dBR(p.criado_em)} · ida ${dBR(p.data_ida)}</small></div><div class="pc-ac"><span class="st st-${p.status}">${STATUS[p.status] || p.status}</span>
+      <button type="button" class="btn sec mini" data-recibo="${p.id}">Comprovante</button></div></div>`).join("")
       : '<p class="aviso">Você ainda não pediu nenhuma cotação. Clique em uma oferta para começar.</p>';
+    $("l-pedidos").querySelectorAll("[data-recibo]").forEach(b => b.onclick = () => mostrarComprovante(L.find(p => p.id == b.dataset.recibo)));
   }
 
   // ---------- Sugestão de preço que aprende com o histórico ----------

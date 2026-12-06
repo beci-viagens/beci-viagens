@@ -249,3 +249,15 @@ small.int{display:block;margin:4px 0 0}
 .av-l .hr-lg{margin:0}.av-l .lg{width:26px;height:26px}.av-bag{color:var(--mut)}
 @media(max-width:820px){.av-l{grid-template-columns:auto auto 1fr}.av-l>span:last-child{grid-column:1/-1}}
 .conf{color:var(--verm2);font-weight:700}
+/* Comprovante de reserva */
+.recibo{gap:14px}.rc-topo{display:flex;align-items:center;gap:12px}.rc-topo img{height:42px}.rc-topo b{display:block;font:700 20px var(--f-disp)}.rc-topo small{color:var(--mut)}
+.rc-cod{padding:12px;border-radius:12px;background:var(--cartao2);border:1px dashed var(--verm2);display:grid;gap:2px}
+.rc-cod span,.rc-bloco span{font:600 11px var(--f-txt);letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}.rc-cod b{font:700 28px var(--f-disp);letter-spacing:.04em}
+.rc-status{padding:12px;border-radius:12px;background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.45)}
+.rc-bloco{display:grid;gap:3px;padding-top:10px;border-top:1px solid var(--linha)}.rc-bloco b{font-size:16px}.rc-bloco small{color:var(--mut)}
+.rc-valor b{font:700 24px var(--f-disp);color:var(--verm2)}
+.rc-garantia{font-size:13px;padding:10px 12px;border-radius:10px;background:var(--vidro)}.rc-rodape{color:var(--fraco);font-size:11px}
+.rc-bts{display:flex;gap:8px;flex-wrap:wrap}
+@media print{body *{visibility:hidden!important}#recibo,#recibo *{visibility:visible!important}
+  #recibo{position:fixed;inset:0;max-height:none;background:#fff!important;color:#111!important;box-shadow:none;border:0}
+  #recibo small,#recibo span{color:#444!important}.nao-imprime{display:none!important}.rc-topo img{filter:invert(1) hue-rotate(180deg)}}
