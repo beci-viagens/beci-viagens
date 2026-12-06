@@ -2,15 +2,69 @@
 //  • ?modo=publico&origem=GRU,CGH&destino=BEL&data=2027-02-12  → voos e preços do dia (Travelpayouts), para os CLIENTES.
 //  • ?origem=...&destino=...&data=...                           → milhas (Seats.aero), SÓ para o DONO logado.
 //  • ?modo=aovivo&origem=GRU&destino=BEL&data=...&volta=...&pax=2 → preços AO VIVO (Duffel), só com token Live.
-// Variáveis no Cloudflare: TRAVELPAYOUTS_TOKEN (secreta), DUFFEL_TOKEN (secreta, Live), SEATS_AERO_KEY (secreta, opcional),
+// Variáveis no Cloudflare: TRAVELPAYOUTS_TOKEN (secreta), SEATS_AERO_KEY (secreta: liga os voos por milhas na pesquisa do cliente),
+// DUFFEL_TOKEN (secreta, Live), MARGEM (opcional, padrão 15),
 // SUPABASE_URL, SUPABASE_ANON_KEY e SITE (ex.: https://beci-viagens.github.io).
 const json = (obj, cors, status = 200) => new Response(JSON.stringify(obj), { status, headers: cors });
 const codigos = s => String(s || "").toUpperCase().split(",").map(c => c.trim()).filter(c => /^[A-Z]{3}$/.test(c)).slice(0, 4);
+
+// ---------- Preço de venda a partir das MILHAS (Seats.aero), sem revelar milhas ao cliente ----------
+// Milheiro: preços fixos da Beci + cotação do Balcão de Milhas (com folga de R$ 1) + reservas.
+const MIL_FIXO = { smiles: 16, azul: 14.5, latampass: 25 };
+const MIL_RESERVA = { azul_mundo: 14.5, tap: 50, iberia: 53, american: 96, united: 76, aeroplan: 81, lifemiles: 86, flyingblue: 73, delta: 63,
+  qatar: 63, emirates: 101, etihad: 81, turkish: 96, alaska: 97, virginatlantic: 76, aeromexico: 85, jetblue: 41, velocity: 51, ethiopian: 91 };
+let MIL = { em: 0, v: {} };
+async function milheiros() {
+  if (Date.now() - MIL.em < 6 * 3600e3 && Object.keys(MIL.v).length) return MIL.v;
+  const v = { ...MIL_RESERVA };
+  try {
+    const html = await (await fetch("https://balcaodemilhas.com/", { headers: { "User-Agent": "Mozilla/5.0" } })).text();
+    const m = /<script[^>]*id="cotacoes-milhas"[^>]*>([\s\S]*?)<\/script>/.exec(html);
+    const nomes = [["azul_mundo", "azul pelo mundo"], ["latampass", "latam"], ["smiles", "smiles"], ["azul", "azul"], ["iberia", "iberia"], ["tap", "tap"],
+      ["american", "aadvantage"], ["flyingblue", "flying blue"], ["delta", "delta"], ["united", "united"], ["aeroplan", "aeroplan"], ["lifemiles", "lifemiles"], ["qatar", "qatar"]];
+    for (const pr of m ? JSON.parse(m[1]).programas || [] : []) {
+      const n = (pr.nome || "").toLowerCase(), k = nomes.find(([, x]) => n.includes(x));
+      if (k && pr.milheiro && !v["_" + k[0]]) { v[k[0]] = +pr.milheiro + 1; v["_" + k[0]] = 1; }
+    }
+  } catch (e) {}
+  Object.assign(v, MIL_FIXO); MIL = { em: Date.now(), v }; return v;
+}
+async function voosEmMilhas(ors, des, data, env) {
+  if (!env.SEATS_AERO_KEY) return [];
+  const u = new URL("https://seats.aero/partnerapi/search");
+  u.search = new URLSearchParams({ origin_airport: ors.join(","), destination_airport: des.join(","), start_date: data, end_date: data,
+    cabins: "economy", include_trips: "true", take: "500" });
+  const cache = caches.default, chave = new Request(u.toString().replace("seats.aero", "cache.beci.local"));
+  let r = await cache.match(chave);
+  if (!r) {
+    const res = await fetch(u, { headers: { "Partner-Authorization": env.SEATS_AERO_KEY, accept: "application/json" } });
+    if (!res.ok) return [];
+    r = new Response(await res.text(), { headers: { "Cache-Control": "public, max-age=3600" } });   // 1 h: protege o limite diário
+    await cache.put(chave, r.clone());
+  }
+  const j = await r.json(), mil = await milheiros(), margem = +(env.MARGEM || 15), melhor = new Map();
+  for (const a of j.data || []) for (const t of a.AvailabilityTrips || []) {
+    if ((t.Cabin || "economy") !== "economy" || !String(t.DepartsAt || "").startsWith(data)) continue;
+    let prog = t.Source || a.Source;
+    if (prog === "azul" && String(t.Carriers || "").split(",").some(c => c.trim() && c.trim() !== "AD")) prog = "azul_mundo";
+    if (!mil[prog] || !t.MileageCost) continue;
+    const taxa = await emReais((t.TotalTaxes || 0) / 100, t.TaxesCurrency || "BRL");
+    if (taxa == null) continue;
+    const custo = t.MileageCost / 1000 * mil[prog] + taxa, preco = Math.ceil(custo * (1 + margem / 100) / 10) * 10;
+    const voo = String(t.FlightNumbers || "").replace(/\s/g, "").replace(/,/g, " + ");
+    const k = voo + t.DepartsAt;
+    if (!melhor.has(k) || melhor.get(k).preco > preco) melhor.set(k, { origem: t.OriginAirport, destino: t.DestinationAirport,
+      cias: [...new Set(String(t.Carriers || "").split(",").map(c => c.trim()).filter(Boolean))].join(","),
+      voo, sai: String(t.DepartsAt).slice(11, 16), duracao: t.TotalDuration || 0, paradas: t.Stops || 0, preco, visto: String(a.UpdatedAt || "").slice(0, 10) || null, beci: true });
+  }
+  return [...melhor.values()];
+}
 
 async function buscaPublica(q, env, cors) {
   const ors = codigos(q.get("origem")), des = codigos(q.get("destino")), data = q.get("data") || "";
   if (!ors.length || !des.length || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return json({ erro: "Informe origem, destino e data." }, cors, 400);
   const pares = ors.flatMap(o => des.map(d => [o, d])).slice(0, 8);
+  const milhas = voosEmMilhas(ors, des, data, env).catch(() => []);
   const resp = await Promise.all(pares.map(async ([o, d]) => {
     const u = new URL("https://api.travelpayouts.com/aviasales/v3/prices_for_dates");
     u.search = new URLSearchParams({ origin: o, destination: d, departure_at: data, one_way: "true", unique: "false",
@@ -28,8 +82,11 @@ async function buscaPublica(q, env, cors) {
       sai: String(d.departure_at).slice(11, 16), duracao: d.duration_to || d.duration || 0, paradas: d.transfers ?? 0,
       preco: Math.round(d.price), visto: busca ? `${busca[3]}-${busca[2]}-${busca[1]}` : null });
   }
-  voos.sort((a, b) => a.preco - b.preco);
-  return json({ voos: voos.slice(0, 40) }, { ...cors, "Cache-Control": "public, max-age=900" });
+  // Voo que a Beci emite por milhas tem prioridade (preço garantido sem prejuízo); os demais ficam com o preço de mercado
+  const daBeci = await milhas, ja = new Set(daBeci.map(v => v.voo.split(" + ")[0]));
+  const todos = [...daBeci, ...voos.filter(v => !ja.has(`${v.cias}${v.voo}`))];
+  todos.sort((a, b) => a.preco - b.preco);
+  return json({ voos: todos.slice(0, 50) }, { ...cors, "Cache-Control": "public, max-age=900" });
 }
 
 // Preços AO VIVO direto das companhias (Duffel). Só usa token Live, para o cliente nunca ver voos de teste.
