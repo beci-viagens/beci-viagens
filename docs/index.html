@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1796606266">
+<link rel="stylesheet" href="estilo.css?v=1796606450">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -27,7 +27,7 @@
   <div class="globo"><canvas id="cv" aria-label="Globo com rotas saindo do Brasil" role="img"></canvas><div class="leg">CONEXÕES AO VIVO · MUNDO</div></div>
 </section>
 
-<div class="ticker" aria-hidden="true"><div class="trilho" id="tk"></div></div>
+<div class="ticker"><div class="trilho" id="tk"></div></div>
 
 <section class="w" id="pesquisa">
   <div class="sec-tit"><h2>Para onde você <em>quer ir?</em></h2><small>escolha a data e veja os voos do dia</small></div>
@@ -97,10 +97,10 @@
 
 <footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · PREÇOS POR PESSOA, SUJEITOS A DISPONIBILIDADE</div></footer>
 
-<script src="config.js?v=1796606266"></script>
-<script src="supabase.js?v=1796606266"></script>
-<script src="parser.js?v=1796606266"></script>
-<script src="conta.js?v=1796606266"></script>
+<script src="config.js?v=1796606450"></script>
+<script src="supabase.js?v=1796606450"></script>
+<script src="parser.js?v=1796606450"></script>
+<script src="conta.js?v=1796606450"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
 const WORKER = "https://white-lake-2600.beciviagens.workers.dev";
@@ -228,7 +228,7 @@ Promise.all([fetch("ofertas.json?" + Date.now()).then(r => r.json()), ciasOk]).t
   const promos = D.filter(x => x.promo);
   contar($("s-rotas"), D.length); contar($("s-promo"), promos.length); contar($("s-min"), Math.min(...D.map(x => x.preco)), brl);
   const tk = promos.slice(0, 14).map(x => `<span><b>${x.origem} → ${x.destino}</b> ${cidade(x.destino)} · ${dataBR(x.data)} · a partir de <em>${brl(x.preco)}</em></span>`).join("");
-  $("tk").innerHTML = tk + tk;
+  $("tk").innerHTML = tk;
   fill("o", "origem"); fill("r", "regiao_pt"); show();
   const v3 = ([la, lo]) => { const a = la * Math.PI / 180, b = lo * Math.PI / 180; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; };
   rotas = [...new Map(D.map(x => [x.origem + x.destino, x])).values()].filter(x => AP[x.origem] && AP[x.destino]).map((x, i) => ({ a: v3(AP[x.origem]), b: v3(AP[x.destino]), promo: x.promo, t: -i * .35 }));

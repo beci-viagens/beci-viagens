@@ -62,8 +62,8 @@ nav a:not(.on):hover{color:var(--creme)}
 
 /* Letreiro */
 .ticker{border-block:1px solid var(--linha);background:rgba(255,59,74,.04);overflow:hidden;margin-block:28px 8px}
-.ticker .trilho{display:flex;gap:40px;width:max-content;padding-block:12px;animation:rolar 60s linear infinite;font:500 13px var(--f-mono);white-space:nowrap}
-.ticker:hover .trilho{animation-play-state:paused}
+.ticker{overflow-x:auto;scrollbar-width:none}.ticker::-webkit-scrollbar{display:none}
+.ticker .trilho{display:flex;gap:40px;width:max-content;padding:12px 16px;font:500 13px var(--f-mono);white-space:nowrap}
 .ticker span b{color:var(--creme)}.ticker span{color:var(--mut)}.ticker em{font-style:normal;color:var(--verm2)}
 @keyframes rolar{to{transform:translateX(-50%)}}
 
