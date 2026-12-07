@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1796606046">
+<link rel="stylesheet" href="estilo.css?v=1796606266">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -97,10 +97,10 @@
 
 <footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · PREÇOS POR PESSOA, SUJEITOS A DISPONIBILIDADE</div></footer>
 
-<script src="config.js?v=1796606046"></script>
-<script src="supabase.js?v=1796606046"></script>
-<script src="parser.js?v=1796606046"></script>
-<script src="conta.js?v=1796606046"></script>
+<script src="config.js?v=1796606266"></script>
+<script src="supabase.js?v=1796606266"></script>
+<script src="parser.js?v=1796606266"></script>
+<script src="conta.js?v=1796606266"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
 const WORKER = "https://white-lake-2600.beciviagens.workers.dev";
@@ -182,8 +182,6 @@ function show() {
   const bm = $("mais-pass"); if (bm) bm.onclick = e => { e.stopPropagation(); LIM += 48; show(); };
 }
 let LIM = 48;
-$("g").addEventListener("pointermove", e => { const c = e.target.closest(".pass"); if (!c) return; const b = c.getBoundingClientRect();
-  c.style.setProperty("--mx", e.clientX - b.left + "px"); c.style.setProperty("--my", e.clientY - b.top + "px"); });
 ["o", "r", "mx", "pr"].forEach(i => $(i).oninput = show);
 let VIS = [], VOOS = [], PAX = 1;
 const ofertaDe = x => ({ id: x.id, valor: x.preco, origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: x.data, regiao: x.regiao_pt, cias: x.cias,
@@ -408,13 +406,16 @@ let rotas = [];
   // Leve: desenha 24x por segundo (15 no celular) e para quando o globo sai da tela ou a aba fica oculta
   const FPS = innerWidth < 700 ? 15 : 24, PASSO = 60 / FPS;
   let visivel = true, ultimo = 0;
-  new IntersectionObserver(([e]) => { visivel = e.isIntersecting; if (visivel) requestAnimationFrame(laco); }).observe(cv);
+  new IntersectionObserver(([e]) => { visivel = e.isIntersecting; if (visivel && performance.now() < ateQuando) requestAnimationFrame(laco); }).observe(cv);
+  let ateQuando = performance.now() + 8000;
+  const acordar = () => { const parado = performance.now() > ateQuando; ateQuando = performance.now() + 6000; if (parado) requestAnimationFrame(laco); };
+  cv.addEventListener("pointerenter", acordar); cv.addEventListener("pointerdown", acordar);
   function laco(t) {
-    if (!visivel || document.hidden) return;
+    if (!visivel || document.hidden || t > ateQuando) return;
     if (t - ultimo >= 1000 / FPS) { ultimo = t; quadro(); }
     if (!parado) requestAnimationFrame(laco);
   }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) requestAnimationFrame(laco); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && performance.now() < ateQuando) requestAnimationFrame(laco); });
   quadro(); requestAnimationFrame(laco);
 })();
 
