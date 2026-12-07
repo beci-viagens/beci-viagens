@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1796581018">
+<link rel="stylesheet" href="estilo.css?v=1796606046">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -97,10 +97,10 @@
 
 <footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · PREÇOS POR PESSOA, SUJEITOS A DISPONIBILIDADE</div></footer>
 
-<script src="config.js?v=1796581018"></script>
-<script src="supabase.js?v=1796581018"></script>
-<script src="parser.js?v=1796581018"></script>
-<script src="conta.js?v=1796581018"></script>
+<script src="config.js?v=1796606046"></script>
+<script src="supabase.js?v=1796606046"></script>
+<script src="parser.js?v=1796606046"></script>
+<script src="conta.js?v=1796606046"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
 const WORKER = "https://white-lake-2600.beciviagens.workers.dev";
@@ -169,7 +169,8 @@ function show() {
   const L = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && x.preco <= m && (!pr || x.promo) && (!x.visto || recente(x))).slice(0, 600);
   $("cont").textContent = `${L.length} resultado(s)`;
   VIS = L;
-  $("g").innerHTML = L.map((x, i) => `<article class="pass ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}" data-i="${i}" tabindex="0" role="button" aria-label="Pedir cotação ${x.origem} para ${x.destino}">
+  const mais = L.length > LIM;
+  $("g").innerHTML = L.slice(0, LIM).map((x, i) => `<article class="pass ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}" data-i="${i}" tabindex="0" role="button" aria-label="Pedir cotação ${x.origem} para ${x.destino}">
     <div class="p-top"><span class="prog">${x.regiao_pt}</span>${x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
     <div class="rota"><div><b>${x.origem}</b><small>${cidade(x.origem)}</small></div><div class="voo"></div><div><b>${x.destino}</b><small>${cidade(x.destino)}</small></div></div>
     <div class="cia">${logoCia(x.cias) || "<span>✈</span>"}Voa <b>${nomeCia(x.cias)}</b></div>
@@ -177,7 +178,10 @@ function show() {
     <div class="p-bot"><div><small>Data</small><b>${dataBR(x.data)}</b></div><div><small>Voo</small><b>${x.direto ? "Direto" : "Conexão"}</b></div><div class="val"><small>A partir de</small><b>${brl(x.preco)}</b></div></div>
     <div class="meta">por pessoa${x.assentos ? ` · ${x.assentos} lugar(es) neste preço` : ""}${x.visto ? " · preço " + idade(x.visto) + ", sujeito a confirmação" : ""}</div>${ad ? interno(x) : ""}
     <div class="quero">Quero esta passagem <span>→</span></div></article>`).join("") || '<p class="aviso">Nenhuma passagem com esses filtros.</p>';
+  if (mais) $("g").insertAdjacentHTML("beforeend", `<button type="button" class="btn sec mais-pass" id="mais-pass">Mostrar mais passagens (${L.length - LIM} restantes)</button>`);
+  const bm = $("mais-pass"); if (bm) bm.onclick = e => { e.stopPropagation(); LIM += 48; show(); };
 }
+let LIM = 48;
 $("g").addEventListener("pointermove", e => { const c = e.target.closest(".pass"); if (!c) return; const b = c.getBoundingClientRect();
   c.style.setProperty("--mx", e.clientX - b.left + "px"); c.style.setProperty("--my", e.clientY - b.top + "px"); });
 ["o", "r", "mx", "pr"].forEach(i => $(i).oninput = show);
@@ -345,20 +349,20 @@ let rotas = [];
   const cv = $("cv"), cx = cv.getContext("2d"), parado = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const vec = (la, lo) => { const a = la * Math.PI / 180, b = lo * Math.PI / 180; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; };
   // Pontos de fundo (bem discretos)
-  const N = 900, pts = [], gold = Math.PI * (3 - Math.sqrt(5));
+  const N = 450, pts = [], gold = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < N; i++) { const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y); pts.push([Math.cos(gold * i) * r, y, Math.sin(gold * i) * r]); }
   // Fronteiras dos países (mundo.json: listas de lon,lat)
   let linhas = [];
-  fetch("mundo.json").then(r => r.json()).then(L => { linhas = L.map(l => { const v = []; for (let i = 0; i < l.length; i += 2) v.push(vec(l[i + 1], l[i])); return v; }); }).catch(() => {});
+  fetch("mundo.json").then(r => r.json()).then(L => { linhas = L.map(l => { const v = []; for (let i = 0; i < l.length; i += 4) v.push(vec(l[i + 1], l[i])); return v; }).filter(v => v.length > 1); }).catch(() => {});
   // Grandes centros do mundo: as conexões saem de todos eles
   const HUBS = [[40.6,-73.8],[34,-118.4],[25.8,-80.3],[41.9,-87.9],[43.7,-79.6],[19.4,-99.1],[9.1,-79.4],[4.7,-74.1],[-12,-77.1],[-33.4,-70.8],[-34.8,-58.5],
     [-23.4,-46.5],[-22.8,-43.2],[-15.9,-47.9],[-8.1,-34.9],[-1.4,-48.5],[51.5,-.5],[49,2.5],[40.5,-3.6],[38.8,-9.1],[41.8,12.2],[50,8.6],[52.3,4.8],[55.8,37.6],
     [41.3,28.8],[30.1,31.4],[25.3,55.4],[25.3,51.6],[-26.1,28.2],[-1.3,36.9],[6.6,3.3],[33.6,-7.6],[19.1,72.9],[28.6,77.1],[13.7,100.7],[1.4,104],[22.3,113.9],
     [40.1,116.6],[31.2,121.8],[37.5,126.4],[35.8,140.4],[-33.9,151.2],[-37,174.8],[64.1,-21.9],[61.2,-149.9],[21.3,-157.9]].map(([a, b]) => vec(a, b));
   const sorteio = () => { let i, j; do { i = Math.random() * HUBS.length | 0; j = Math.random() * HUBS.length | 0; } while (i == j); return { a: HUBS[i], b: HUBS[j], t: -Math.random() * 1.2, v: .004 + Math.random() * .004 }; };
-  const voos = Array.from({ length: 26 }, sorteio);
+  const voos = Array.from({ length: 14 }, sorteio);
   let W, R, rot = 0.9, tilt = -0.18;
-  const tam = () => { const d = Math.min(devicePixelRatio || 1, 2), s = cv.getBoundingClientRect().width; cv.width = cv.height = s * d; W = cv.width; R = W * 0.42; };
+  const tam = () => { const d = Math.min(devicePixelRatio || 1, 1.5), s = cv.getBoundingClientRect().width; cv.width = cv.height = s * d; W = cv.width; R = W * 0.42; };
   addEventListener("resize", tam); tam();
   const proj = ([x, y, z]) => { const c = Math.cos(rot), s = Math.sin(rot); const X = x * c + z * s; let Z = -x * s + z * c;
     const ct = Math.cos(tilt), st = Math.sin(tilt); const Y = y * ct - Z * st; Z = y * st + Z * ct; return [W / 2 + X * R, W / 2 - Y * R, Z]; };
@@ -370,7 +374,7 @@ let rotas = [];
   function arco(r, cor, larg, brilho) {
     const ini = Math.max(0, r.t - 0.55), fim = Math.max(0, Math.min(1, r.t)); if (fim <= 0 || ini >= 1) return;
     const seg = []; for (let k = 0; k <= 36; k++) seg.push(slerp(r.a, r.b, ini + (fim - ini) * k / 36));
-    cx.beginPath(); tracar(seg, true); cx.strokeStyle = cor; cx.lineWidth = larg; cx.shadowColor = cor; cx.shadowBlur = brilho; cx.stroke(); cx.shadowBlur = 0;
+    cx.beginPath(); tracar(seg, true); cx.strokeStyle = cor; cx.lineWidth = larg; cx.stroke();
     if (r.t < 1) { const [x, y, z] = proj(slerp(r.a, r.b, fim)); if (z > 0) { cx.fillStyle = "#ffe4dc"; cx.beginPath(); cx.arc(x, y, W / 260, 0, 7); cx.fill(); } }
   }
   let pulso = 0;
@@ -391,18 +395,27 @@ let rotas = [];
     cx.strokeStyle = "rgba(255,59,74,.16)"; cx.lineWidth = u * 4; cx.stroke();
     cx.strokeStyle = "rgba(255,110,95,.85)"; cx.lineWidth = u * 1.1; cx.stroke();
     // Conexões entre países do mundo todo
-    for (const r of voos) { r.t += parado ? 0 : r.v; if (r.t > 1.55) Object.assign(r, sorteio()); arco(r, "rgba(251,226,210,.55)", u * 1.2, u * 6); }
+    for (const r of voos) { r.t += parado ? 0 : r.v * PASSO; if (r.t > 1.55) Object.assign(r, sorteio()); arco(r, "rgba(251,226,210,.55)", u * 1.2, u * 6); }
     // Rotas das ofertas (saindo do Brasil) em destaque
-    for (const r of rotas) { r.t += parado ? 0 : 0.005; if (r.t > 1.6) r.t = -Math.random() * 0.6; arco(r, r.promo ? "rgba(255,70,80,.95)" : "rgba(255,150,120,.7)", u * 1.8, u * 10); }
+    for (const r of rotas) { r.t += parado ? 0 : 0.005 * PASSO; if (r.t > 1.6) r.t = -Math.random() * 0.6; arco(r, r.promo ? "rgba(255,70,80,.95)" : "rgba(255,150,120,.7)", u * 1.8, u * 10); }
     // Cidades com pulso
-    pulso = (pulso + (parado ? 0 : .012)) % 1;
+    pulso = (pulso + (parado ? 0 : .012 * PASSO)) % 1;
     for (const c of HUBS) { const [x, y, z] = proj(c); if (z < 0.05) continue;
       cx.fillStyle = `rgba(255,80,85,${.5 + z * .5})`; cx.beginPath(); cx.arc(x, y, u * 1.8, 0, 7); cx.fill();
       cx.strokeStyle = `rgba(255,80,85,${(1 - pulso) * .5 * z})`; cx.lineWidth = u; cx.beginPath(); cx.arc(x, y, u * (2 + pulso * 9), 0, 7); cx.stroke(); }
-    if (!parado) rot += 0.0022;
-    requestAnimationFrame(quadro);
+    if (!parado) rot += 0.0022 * PASSO;
   }
-  quadro();
+  // Leve: desenha 24x por segundo (15 no celular) e para quando o globo sai da tela ou a aba fica oculta
+  const FPS = innerWidth < 700 ? 15 : 24, PASSO = 60 / FPS;
+  let visivel = true, ultimo = 0;
+  new IntersectionObserver(([e]) => { visivel = e.isIntersecting; if (visivel) requestAnimationFrame(laco); }).observe(cv);
+  function laco(t) {
+    if (!visivel || document.hidden) return;
+    if (t - ultimo >= 1000 / FPS) { ultimo = t; quadro(); }
+    if (!parado) requestAnimationFrame(laco);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) requestAnimationFrame(laco); });
+  quadro(); requestAnimationFrame(laco);
 })();
 
 // ---------- Buscar (só o dono): qualquer aeroporto do mundo, ida e volta ----------
@@ -415,9 +428,21 @@ let aeroOk = null;
 function carregarAero() {
   return aeroOk ||= fetch("aeroportos.json").then(r => r.json()).then(L => {
     carregarAeroportos(L);
-    $("dl-aero").innerHTML = L.map(([c, cid, pais, n]) => `<option value="${c}">${cid}, ${pais} · ${n}</option>`).join("");
+    AEROS = L;   // as sugestões são montadas conforme a pessoa digita (só as 30 melhores)
   }).catch(() => {});
 }
+let AEROS = [];
+const semAc = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+document.addEventListener("input", e => {
+  const el = e.target; if (el.getAttribute?.("list") != "dl-aero") return;
+  const q = semAc(el.value.split(",").pop().trim()); if (q.length < 2) return void ($("dl-aero").innerHTML = "");
+  const r = [];
+  for (const a of AEROS) { const [c, cid, pais, n] = a;
+    const p = c.toLowerCase() == q ? 0 : semAc(cid).startsWith(q) ? 1 : c.toLowerCase().startsWith(q) ? 2 : (semAc(cid) + " " + semAc(n) + " " + semAc(pais)).includes(q) ? 3 : -1;
+    if (p >= 0) r.push([p * 3 + (pais == "Brazil" ? 0 : /Chile|Argentina|Portugal|United States|Peru|Uruguay|Colombia|Spain|France|Italy/.test(pais) ? 1 : 2), a]); }
+  r.sort((x, y) => x[0] - y[0]);
+  $("dl-aero").innerHTML = r.slice(0, 30).map(([, [c, cid, pais, n]]) => `<option value="${c}">${cid}, ${pais} · ${n}</option>`).join("");
+});
 addEventListener("hashchange", () => { if (location.hash == "#buscar") carregarAero(); });
 if (location.hash == "#buscar") carregarAero();
 const nomeAero = c => { const i = aeroInfo(c); return AP[c]?.[2] || (i ? `${i[0]}, ${i[1]}` : ""); };
