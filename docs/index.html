@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1796829675">
+<link rel="stylesheet" href="estilo.css?v=1796829941">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -17,20 +17,8 @@
 </div></div>
 
 <section class="w hero">
-  <div>
-    <div class="eyebrow">Radar de passagens · Brasil → Mundo</div>
-    <h1>Seu próximo destino <em>pelo menor preço</em></h1>
-    <p>Nosso radar vasculha companhias aéreas do mundo todo a cada 30 minutos e mostra as passagens mais baratas saindo do Brasil. Gostou de uma? Clique e fale com a gente.</p>
-    <div class="ctas"><a class="btn pri" href="#ofertas" id="ver">Ver passagens →</a></div>
-    <div class="stats"><div><b id="s-rotas">—</b><small>rotas no radar</small></div><div><b id="s-promo">—</b><small>promoções</small></div><div><b id="s-min">—</b><small>menor valor</small></div></div>
-  </div>
-  <div class="globo"><canvas id="cv" aria-label="Globo com rotas saindo do Brasil" role="img"></canvas><div class="leg">CONEXÕES AO VIVO · MUNDO</div></div>
-</section>
-
-<div class="ticker"><div class="trilho" id="tk"></div></div>
-
-<section class="w" id="pesquisa">
-  <div class="sec-tit"><h2>Para onde você <em>quer ir?</em></h2><small>escolha a data e veja os voos do dia</small></div>
+  <div class="pesq-destaque" id="pesquisa">
+  <div class="pesq-tit"><span class="pesq-ico">✈️</span><div><h2>Para onde você <em>quer ir?</em></h2><small>Escolha origem, destino e data e veja na hora os voos e preços de todas as companhias.</small></div></div>
   <form class="pq-form" id="pq-form">
     <div class="pq-tipo" role="radiogroup" aria-label="Tipo de viagem">
       <label><input type="radio" name="pq-tipo" value="iv" checked> Ida e volta</label>
@@ -43,8 +31,22 @@
     <label class="pq-pax">Pessoas<input id="pq-pax" type="number" min="1" max="9" value="1"></label>
     <button class="btn pri" type="submit">Pesquisar</button>
   </form>
-  <div id="pq-res" class="res"></div>
+  
+</div>
+  <div hidden>
+    <div class="eyebrow">Radar de passagens · Brasil → Mundo</div>
+    <h1>Seu próximo destino <em>pelo menor preço</em></h1>
+    <p>Nosso radar vasculha companhias aéreas do mundo todo o tempo todo e mostra as passagens mais baratas saindo do Brasil. Gostou de uma? Clique e fale com a gente.</p>
+    <div class="ctas"><a class="btn pri" href="#pesquisa" id="ver-pesq">Pesquisar voos ↓</a> <a class="btn sec" href="#ofertas" id="ver">Oportunidades do dia</a></div>
+    <div class="stats"><div><b id="s-rotas">—</b><small>rotas no radar</small></div><div><b id="s-promo">—</b><small>promoções</small></div><div><b id="s-min">—</b><small>menor valor</small></div></div>
+  </div>
+  <div class="globo"><canvas id="cv" aria-label="Globo com rotas saindo do Brasil" role="img"></canvas><div class="leg">CONEXÕES AO VIVO · MUNDO</div></div>
 </section>
+<section class="w"><div id="pq-res" class="res"></div></section>
+
+
+
+<div class="ticker"><div class="trilho" id="tk"></div></div>
 
 <section class="w" id="milheiro-sec" hidden>
   <div class="sec-tit"><h2>🔒 Milheiro <em>hoje</em></h2><small id="mfonte"></small></div>
@@ -161,6 +163,8 @@ function aba() {
   window.Conta?.render(a);
 }
 addEventListener("hashchange", aba); aba();
+if (innerWidth <= 820) { const g = document.querySelector(".hero .globo"); g.classList.add("globo-baixo"); $("pq-res").closest("section").after(g); }   // celular: a busca vem antes do globo
+$("ver-pesq").onclick = e => { e.preventDefault(); $("pesquisa").scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => $("pq-or").focus({ preventScroll: true }), 450); };
 
 // ---------- Ofertas ----------
 const fill = (id, k) => [...new Set(D.map(o => o[k]))].sort().forEach(v => $(id).add(new Option(k == "programa" ? nome(v) : v, v)));

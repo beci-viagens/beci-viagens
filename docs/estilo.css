@@ -336,3 +336,35 @@ input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.
   .v.pq .rs .quero-btn{margin-left:auto;white-space:nowrap}
   .cal{padding:8px}.cal-top b{font-size:.8rem;text-align:center}
 }
+/* "Para onde você quer ir?" em destaque, logo abaixo do topo */
+.pesq-destaque{position:relative;z-index:2;margin-top:8px;margin-bottom:28px;scroll-margin-top:90px}
+.pesq-destaque .pesq-tit{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+.pesq-destaque .pesq-ico{flex:0 0 auto;width:58px;height:58px;border-radius:18px;display:grid;place-items:center;font-size:28px;background:linear-gradient(135deg,var(--verm),#ff8a5c);box-shadow:0 10px 30px -8px rgba(255,59,74,.7)}
+.pesq-destaque h2{margin:0;font:700 clamp(30px,4.2vw,48px)/1.05 var(--f-disp);letter-spacing:-.02em}
+.pesq-destaque h2 em{font-family:var(--f-serif);font-style:italic;color:var(--verm2)}
+.pesq-destaque .pesq-tit small{display:block;margin-top:6px;color:var(--mut);font-size:15px}
+.pesq-destaque .pq-form{padding:22px;border:1.5px solid rgba(255,90,80,.6);box-shadow:0 0 0 6px rgba(255,59,74,.08),0 24px 60px -20px rgba(255,59,74,.45),0 18px 40px -24px rgba(0,0,0,.8);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,0)),var(--cartao)}
+.pesq-destaque .pq-form input:not([type=radio]){height:52px;font-size:17px}
+.pesq-destaque .pq-form .btn[type=submit]{height:52px;padding-inline:28px;font-size:17px}
+@media(max-width:960px){.hero{padding-bottom:0}.globo{max-width:300px!important;order:0!important;margin:0 auto}.pesq-destaque .pesq-ico{width:48px;height:48px;font-size:23px;border-radius:14px}.pesq-destaque .pq-form{padding:16px}}
+/* Topo compacto: a busca aparece logo ao abrir o site */
+.hero{padding-block:22px 0;grid-template-columns:1.15fr .85fr}
+.hero h1{font-size:clamp(32px,4.4vw,56px);margin:10px 0 12px}
+.hero p{font-size:16px;margin-bottom:16px}
+.hero .ctas{display:none}
+.hero .stats{margin-top:4px}
+.globo{max-width:430px;margin-left:auto}
+.pesq-destaque{margin-top:18px}
+.globo-baixo{margin:10px auto 26px!important;max-width:300px!important}
+@media(max-width:820px){.hero{grid-template-columns:1fr}.hero p,.hero .stats{display:none}.hero h1{font-size:34px;margin-bottom:4px}.hero .eyebrow{font-size:10px}
+  .pesq-destaque{margin-top:10px}.pesq-destaque h2{font-size:28px}.pesq-destaque .pesq-tit small{font-size:13px}}
+/* Busca no lugar do texto, ao lado do globo */
+.hero{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);align-items:center;padding-block:28px 6px}
+.hero .pesq-destaque{margin:0}
+.hero .pq-form,.hero .pq-form.iv{grid-template-columns:repeat(6,minmax(0,1fr))}
+.hero .pq-form>label{grid-column:span 3}
+.hero .pq-form.iv>label:nth-of-type(n+3){grid-column:span 2}
+.hero .pq-form .btn[type=submit]{grid-column:1/-1;margin-top:4px}
+.hero .globo{max-width:460px;width:100%}
+.hero+section .res:empty{margin:0}
+@media(max-width:820px){.hero{grid-template-columns:1fr}.hero .pq-form,.hero .pq-form.iv{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero .pq-form>label,.hero .pq-form.iv>label:nth-of-type(n+3){grid-column:auto}}
