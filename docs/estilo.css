@@ -412,3 +412,5 @@ nav:not(:has(a:not([hidden]):not(#t-ofertas))){display:none}
 #conta{margin-left:auto}
 /* Quadro da busca vazado: mostra o fundo do site */
 .hero .pesq-destaque .pq-form{background:transparent!important;box-shadow:none!important;border:1.5px solid rgba(255,120,100,.6)!important;backdrop-filter:none}
+@media(min-width:821px){.hero .globo{margin-left:auto;transform:translateX(60px)}}
+html,body{overflow-x:clip}
