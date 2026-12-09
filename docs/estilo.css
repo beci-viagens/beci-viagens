@@ -394,3 +394,12 @@ input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.
 .pass .cia{background:#fff;border-color:transparent;color:#6b4a4e}.pass .cia b{color:#2a0d12}
 .cal-d.on{background:#fff;border-color:#fff;color:#8a1c28}.cal-d.on small{color:#8a1c28}
 .hero .pesq-destaque .pq-form .btn[type=submit]{color:#fff;font-weight:700}
+
+/* O contrário: quadro escuro e campos brancos */
+.hero .pesq-destaque .pq-form{--creme:#fdf7f1;--mut:#e3c9c5;--fraco:#bf9d9a;--linha:rgba(251,243,234,.16);color:#fdf7f1;background:var(--cartao);border:1.5px solid rgba(255,90,80,.55);box-shadow:0 0 0 6px rgba(255,59,74,.08),0 24px 60px -20px rgba(255,59,74,.4),0 18px 40px -24px rgba(0,0,0,.8)}
+.hero .pesq-destaque .pq-form label{color:var(--mut)}
+.hero .pesq-destaque .pq-form label small{color:var(--fraco)}
+.hero .pesq-destaque .pq-form input:not([type=radio]){background-color:#fff;border:1.5px solid #fff;color:#2a0d12}
+.hero .pesq-destaque .pq-form input::placeholder{color:#a8898c}
+.pq-tipo label{border-color:var(--linha)!important;color:var(--mut)!important}
+.pq-tipo label:has(input:checked){background:#fff!important;color:#8a1c28!important}
