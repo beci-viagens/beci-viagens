@@ -308,3 +308,10 @@ input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.
 .cp-rod button{border:0;background:#f6e9ea;color:#8a1c28;border-radius:10px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
 @media (max-width:699px){#calpop{left:0!important;right:0;bottom:0;top:auto!important;width:auto;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
   .cp-dias button{font-size:1.1rem}}
+/* Oportunidades do dia: cartão com foto do destino */
+.pass.oport{padding-top:0;overflow:hidden}
+.pass.oport .foto{position:relative;height:170px;margin:0 -1px 14px;background:linear-gradient(135deg,#7a1f2b,#ff3b4a 60%,#ff9a76) center/cover no-repeat;display:flex;align-items:flex-end;justify-content:space-between;padding:12px 14px}
+.pass.oport .foto::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(20,4,8,.85),rgba(20,4,8,0) 60%)}
+.pass.oport .foto>*{position:relative;z-index:1}
+.pass.oport .foto-n{font-size:1.35rem;font-weight:800;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+.pass.oport .foto .tagp{align-self:flex-start;position:absolute;top:12px;right:14px}

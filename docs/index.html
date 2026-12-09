@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1796829281">
+<link rel="stylesheet" href="estilo.css?v=1796829376">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -52,8 +52,8 @@
 </section>
 
 <main id="ofertas"><div class="w">
-  <div class="sec-tit"><h2>Todas as <em>passagens</em></h2><small id="cont"></small></div>
-  <div class="filtros">
+  <div class="sec-tit"><h2>Oportunidades <em>do dia</em></h2><small id="cont"></small></div>
+  <div class="filtros" hidden>
     <select id="o" aria-label="Origem"><option value="">Todas origens</option></select>
     <select id="r" aria-label="Região"><option value="">Todas regiões</option></select>
     <select id="me" aria-label="Mês"><option value="">Todos os meses</option></select>
@@ -164,25 +164,46 @@ addEventListener("hashchange", aba); aba();
 
 // ---------- Ofertas ----------
 const fill = (id, k) => [...new Set(D.map(o => o[k]))].sort().forEach(v => $(id).add(new Option(k == "programa" ? nome(v) : v, v)));
+// Oportunidades do dia: só as ofertas que se destacam, 1 por destino, com a foto da cidade
+const QTD_OPORT = 12;
 function show() {
-  const o = $("o").value, r = $("r").value, me = $("me").value, m = +$("mx").value || 1e9, pr = $("pr").checked, ad = admin() && window.INT;
-  const L = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && (!me || String(x.data).startsWith(me)) && x.preco <= m && (!pr || x.promo) && (!x.visto || recente(x))).slice(0, 600);
-  $("cont").textContent = `${L.length} resultado(s)`;
+  const ad = admin() && window.INT, nota = x => (x.promo ? 0 : 1e6) - (x.abaixo_mercado || 0) * 50 + x.preco;   // promoção e abaixo do mercado primeiro
+  const melhor = new Map();
+  for (const x of D) { const k = cidade(x.destino); if (x.visto && (!melhor.has(k) || nota(x) < nota(melhor.get(k)))) melhor.set(k, x); }   // 1 por cidade
+  const L = [...melhor.values()].sort((a, b) => nota(a) - nota(b)).slice(0, QTD_OPORT);
+  $("cont").textContent = "as melhores ofertas de hoje · 1 por destino";
   VIS = L;
-  const mais = L.length > LIM;
-  $("g").innerHTML = L.slice(0, LIM).map((x, i) => `<article class="pass ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}" data-i="${i}" tabindex="0" role="button" aria-label="Pedir cotação ${x.origem} para ${x.destino}">
-    <div class="p-top"><span class="prog">${x.regiao_pt}</span>${x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
-    <div class="rota"><div><b>${x.origem}</b><small>${cidade(x.origem)}</small></div><div class="voo"></div><div><b>${x.destino}</b><small>${cidade(x.destino)}</small></div></div>
+  $("g").innerHTML = L.map((x, i) => `<article class="pass oport ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}" data-i="${i}" tabindex="0" role="button" aria-label="Quero ${cidade(x.destino)}">
+    <div class="foto" data-cid="${cidade(x.destino)}"><span class="foto-n">${cidade(x.destino)}</span>${x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
+    <div class="rota"><div><b>${x.origem}</b><small>${cidade(x.origem)}</small></div><div class="voo"></div><div><b>${x.destino}</b><small>${x.regiao_pt}</small></div></div>
     <div class="cia">${logoCia(x.cias) || "<span>✈</span>"}Voa <b>${nomeCia(x.cias)}</b></div>
     <div class="corte"></div>
     <div class="p-bot"><div><small>Data</small><b>${dataBR(x.data)}</b></div><div><small>Voo</small><b>${x.direto ? "Direto" : "Conexão"}</b></div><div class="val"><small>A partir de</small><b>${brl(x.preco)}</b></div></div>
-    <div class="meta">por pessoa${x.assentos ? ` · ${x.assentos} lugar(es) neste preço` : ""}${x.visto ? " · preço " + idade(x.visto) + ", sujeito a confirmação" : ""}</div>${ad ? interno(x) : ""}
-    <div class="quero">Quero esta passagem <span>→</span></div></article>`).join("") || '<p class="aviso">Nenhuma passagem com esses filtros.</p>';
-  if (mais) $("g").insertAdjacentHTML("beforeend", `<button type="button" class="btn sec mais-pass" id="mais-pass">Mostrar mais passagens (${L.length - LIM} restantes)</button>`);
-  const bm = $("mais-pass"); if (bm) bm.onclick = e => { e.stopPropagation(); LIM += 48; show(); };
+    <div class="meta">por pessoa${x.visto ? " · preço " + idade(x.visto) + ", sujeito a confirmação" : ""}</div>${ad ? interno(x) : ""}
+    <div class="quero">Quero esta passagem <span>→</span></div></article>`).join("") || '<p class="aviso">Sem oportunidades agora. Volte daqui a pouco.</p>';
+  fotos();
+}
+// Fotos das cidades (Wikipédia), guardadas no navegador por 30 dias
+let FOTO = {}; try { FOTO = JSON.parse(localStorage.getItem("beci_fotos2") || "{}"); } catch (e) {}
+let fotosVez = 0;
+async function fotos() {
+  const vez = ++fotosVez; await new Promise(r => setTimeout(r, 50)); if (vez != fotosVez) return;   // várias chamadas seguidas: faz só a última
+  const els = [...document.querySelectorAll(".foto[data-cid]")], falta = [...new Set(els.map(e => e.dataset.cid))].filter(c => !(c in FOTO));
+  if (falta.length) {
+    const u = "https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=640&titles=" + encodeURIComponent(falta.join("|"));
+    const j = await fetch(u).then(r => r.json()).catch(() => null);
+    if (j?.query) {
+      const nome = {}; for (const t of falta) nome[t] = t;
+      for (const n of j.query.normalized || []) nome[n.to] = n.from;
+      for (const r of j.query.redirects || []) for (const k in nome) if (k == r.from) nome[r.to] = nome[k];
+      for (const pg of Object.values(j.query.pages || {})) { const orig = nome[pg.title] || pg.title; const f = pg.thumbnail?.source || ""; FOTO[orig] = /\.svg|municip|map|mapa|locator|location|bandeira|flag|bras%C3%A3o|brasao|coat_of_arms|logo/i.test(f) ? "" : f; }
+      for (const t of falta) if (!(t in FOTO)) FOTO[t] = "";
+      try { localStorage.setItem("beci_fotos2", JSON.stringify(FOTO)); } catch (e) {}
+    }
+  }
+  for (const e of els) { const f = FOTO[e.dataset.cid]; if (f) { e.style.backgroundImage = `url("${f}"), linear-gradient(135deg,#7a1f2b,#ff3b4a 60%,#ff9a76)`; e.classList.add("ok"); } }
 }
 let LIM = 48;
-["o", "r", "me", "mx", "pr"].forEach(i => $(i).oninput = () => { LIM = 48; show(); });
 let VIS = [], VOOS = [], PAX = 1;
 const ofertaDe = x => ({ id: x.id, valor: x.preco, origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: x.data, regiao: x.regiao_pt, cias: x.cias,
   resumo: `Voa ${nomeCia(x.cias)} · a partir de ${brl(x.preco)} por pessoa · ${dataBR(x.data)} · ${x.direto ? "voo direto" : "com conexão"}` });
