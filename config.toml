@@ -21,8 +21,9 @@ cabine = "economy"          # economy | premium | business | first
 max_alertas_por_execucao = 15
 
 # Limite de consultas ao Seats.aero por execução. Rodando a cada 30 min (48x/dia),
-# 15 consultas = ~720/dia, dentro do limite de 1.000/dia do plano Pro (sobra para a aba Buscar).
-consultas_por_execucao = 15
+# 12 consultas = ~576/dia, dentro do limite de 1.000/dia do plano Pro (sobram ~400 para a busca do site).
+consultas_por_execucao = 12
+meses_a_frente = 12              # o robô cobre o ano inteiro, mês a mês, em rodízio
 
 # Preço médio do milheiro no balcão (R$ por 1.000 milhas).
 # Margem de erro: soma este valor (R$) em cada milheiro do Balcão antes de calcular custos e tetos

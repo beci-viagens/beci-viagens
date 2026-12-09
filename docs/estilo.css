@@ -268,3 +268,12 @@ small.int{display:block;margin:4px 0 0}
 .mais-pass{grid-column:1/-1;justify-self:center;margin:8px 0}
 .pass{animation-delay:calc(min(var(--i,0),12) * 30ms)}
 .pass{contain:layout paint}.vivo i{animation-iteration-count:4}
+.cal{margin:8px 0 14px;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px;background:rgba(255,255,255,.04)}
+.cal-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:.85rem}
+.cal-nav{background:none;border:1px solid rgba(255,255,255,.25);color:inherit;border-radius:8px;width:34px;height:30px;cursor:pointer;font-size:1.1rem}
+.cal-dias{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.cal-d{flex:0 0 auto;min-width:62px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:9px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.15);color:inherit;cursor:pointer}
+.cal-d span{font-weight:700}.cal-d small{font-size:.72rem;opacity:.85}
+.cal-d.min{border-color:#3ecf8e}.cal-d.min small{color:#3ecf8e;opacity:1}
+.cal-d.on{background:#ff3b4a;border-color:#ff3b4a}.cal-d.on small{color:#fff}
+.cal-vazio{opacity:.7}

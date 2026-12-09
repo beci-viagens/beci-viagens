@@ -96,9 +96,12 @@ async function datasComPreco(q, env, cors) {
   const ors = codigos(q.get("origem")), des = codigos(q.get("destino")), data = q.get("data") || "", jan = Math.min(15, +q.get("janela") || 10);
   if (!ors.length || !des.length || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return json({ erro: "Informe origem, destino e data." }, cors, 400);
   const d0 = Date.parse(data + "T12:00:00Z"), hoje = new Date().toISOString().slice(0, 10), iso = ms => new Date(ms).toISOString().slice(0, 10);
-  const ini = [iso(d0 - jan * 864e5), hoje].sort()[1], fim = iso(d0 + jan * 864e5);
-  const fresco = v => v && Date.now() - Date.parse(String(v).slice(0, 10) + "T23:59:59Z") <= 864e5 * 1.5;   // hoje ou ontem
-  const porDia = new Map(), anota = (dia, preco) => { if (dia >= ini && dia <= fim && dia !== data && (!porDia.has(dia) || porDia.get(dia) > preco)) porDia.set(dia, preco); };
+  const mes = /^\d{4}-\d{2}$/.test(q.get("mes") || "") ? q.get("mes") : "";   // calendário: o mês inteiro
+  const ini = mes ? [mes + "-01", hoje].sort()[1] : [iso(d0 - jan * 864e5), hoje].sort()[1];
+  const fim = mes ? iso(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7), 0)) : iso(d0 + jan * 864e5);
+  if (mes && fim < hoje) return json({ datas: [] }, cors);
+  const fresco = v => v && Date.now() - Date.parse(String(v).slice(0, 10) + "T23:59:59Z") <= 864e5 * 7.5;   // até 7 dias, como o Seats.aero mostra
+  const porDia = new Map(), anota = (dia, preco) => { if (dia >= ini && dia <= fim && (mes || dia !== data) && (!porDia.has(dia) || porDia.get(dia) > preco)) porDia.set(dia, preco); };
   for (const v of await voosEmMilhas(ors, des, ini, env, fim).catch(() => [])) if (fresco(v.visto)) anota(v.dia, v.preco);
   const meses = [...new Set([ini.slice(0, 7), fim.slice(0, 7)])];
   await Promise.all(ors.slice(0, 3).flatMap(o => des.slice(0, 2).flatMap(d => meses.map(async m => {
@@ -110,6 +113,7 @@ async function datasComPreco(q, env, cors) {
       anota(String(x.departure_at).slice(0, 10), Math.round(x.price));
     }
   }))));
+  if (mes) return json({ mes, datas: [...porDia].map(([dia, preco]) => ({ dia, preco })).sort((a, b) => a.dia.localeCompare(b.dia)) }, { ...cors, "Cache-Control": "public, max-age=1800" });
   const datas = [...porDia].map(([dia, preco]) => ({ dia, preco })).sort((a, b) => Math.abs(Date.parse(a.dia) - d0) - Math.abs(Date.parse(b.dia) - d0));
   return json({ datas: datas.slice(0, 8) }, { ...cors, "Cache-Control": "public, max-age=1800" });
 }

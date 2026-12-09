@@ -19,12 +19,24 @@ def get(params, key):
         return json.load(r)
 
 
-def buscar_programa(prog, cfg, key, max_consultas):
-    """Busca um programa. Devolve (ofertas, consultas_usadas, deu_certo)."""
+def meses_a_frente(n=12):
+    """Lista de (primeiro_dia, último_dia) dos próximos n meses, começando hoje."""
+    hoje, out = date.today(), []
+    ini = hoje
+    for _ in range(n):
+        prox = (ini.replace(day=1) + timedelta(days=32)).replace(day=1)
+        out.append((ini, prox - timedelta(days=1)))
+        ini = prox
+    return out
+
+
+def buscar_programa(prog, cfg, key, max_consultas, ini=None, fim=None):
+    """Busca um programa num período (um mês). Devolve (ofertas, consultas_usadas, deu_certo)."""
     c, hoje, cursor, ofertas, usadas = CAB[cfg["cabine"]], date.today(), None, [], 0
-    while usadas < min(5, max_consultas):
+    ini, fim = ini or hoje, fim or hoje + timedelta(days=330)
+    while usadas < min(4, max_consultas):
         p = {"source": prog, "cabin": cfg["cabine"], "origin_region": "South America",
-             "start_date": hoje.isoformat(), "end_date": (hoje + timedelta(days=330)).isoformat(), "take": 1000}
+             "start_date": ini.isoformat(), "end_date": fim.isoformat(), "take": 1000}
         if cursor: p["cursor"] = cursor
         usadas += 1
         try:
@@ -51,24 +63,36 @@ def buscar_programa(prog, cfg, key, max_consultas):
 
 
 def buscar(cfg, key):
-    """Rodízio: a cada execução atualiza os programas com dados mais antigos, dentro do limite
-    de consultas, e devolve o cache completo (dados de até 24 h)."""
+    """Rodízio por programa E por mês (ano inteiro): a cada execução atualiza os pedaços mais antigos
+    (os 3 meses mais próximos têm prioridade dobrada), dentro do limite de consultas, e devolve o cache
+    completo com dados de até 36 h."""
     cache = json.load(open(CACHE)) if os.path.exists(CACHE) else {}
-    agora = datetime.now(timezone.utc)
-    velho = lambda prog: datetime.fromisoformat(cache[prog]["em"]) if prog in cache else datetime.min.replace(tzinfo=timezone.utc)
+    cache = {k: v for k, v in cache.items() if "|" in k}          # descarta o formato antigo (um pedaço por programa)
+    agora, nunca = datetime.now(timezone.utc), datetime.min.replace(tzinfo=timezone.utc)
+    meses = meses_a_frente(cfg.get("meses_a_frente", 12))
+    em = lambda k: datetime.fromisoformat(cache[k]["em"]) if k in cache else nunca
+    erro_prog = {k.split("|")[0] for k, v in cache.items() if v.get("erro") and agora - em(k) < timedelta(hours=24)}
+    pedacos = []
+    for i, (ini, fim) in enumerate(meses):
+        for prog in cfg["programas"]:
+            if prog in erro_prog: continue                         # programa não suportado: tenta de novo só amanhã
+            k = f"{prog}|{ini:%Y-%m}"
+            idade = (agora - em(k)).total_seconds() / 3600 if k in cache else 1e6
+            peso = (2 if i < 3 else 1) * (2 if prog in ("smiles", "azul") else 1)
+            pedacos.append((idade * peso, k, prog, ini, fim))
     resta = cfg.get("consultas_por_execucao", 10)
-    for prog in sorted(cfg["programas"], key=velho):
+    for _, k, prog, ini, fim in sorted(pedacos, reverse=True):
         if resta <= 0: break
-        if cache.get(prog, {}).get("erro") and agora - velho(prog) < timedelta(hours=24):
-            continue  # programa não suportado: tenta de novo só amanhã
-        ofs, usadas, ok = buscar_programa(prog, cfg, key, resta)
+        ofs, usadas, ok = buscar_programa(prog, cfg, key, resta, ini, fim)
         resta -= usadas
-        cache[prog] = {"em": agora.isoformat(), "ofertas": ofs, "erro": not ok}
-        print(f"[{prog}] {len(ofs)} ofertas ({usadas} consulta(s))")
+        cache[k] = {"em": agora.isoformat(), "ofertas": ofs, "erro": not ok}
+        print(f"[{k}] {len(ofs)} ofertas ({usadas} consulta(s))")
+        if not ok: erro_prog.add(prog)
+    validos = {f"{p}|{ini:%Y-%m}" for ini, _ in meses for p in cfg["programas"]}
+    cache = {k: v for k, v in cache.items() if k in validos}       # meses que já passaram saem do cache
     os.makedirs("data", exist_ok=True)
     json.dump(cache, open(CACHE, "w"))
-    return [o for prog, v in cache.items() if prog in cfg["programas"] and not v["erro"]
-            and agora - datetime.fromisoformat(v["em"]) < timedelta(hours=24) for o in v["ofertas"]]
+    return [o for k, v in cache.items() if not v["erro"] and agora - em(k) < timedelta(hours=36) for o in v["ofertas"]]
 
 
 # ---------- Preços reais em dinheiro (Travelpayouts / Aviasales, grátis) ----------
@@ -317,7 +341,7 @@ def main():
     # melhor oferta por rota e programa
     melhor = {}
     for o in ofertas:
-        k = (o["origem"], o["destino"], o["programa"])
+        k = (o["origem"], o["destino"], o["programa"], str(o["data"])[:7])
         if k not in melhor or o["milhas"] < melhor[k]["milhas"]:
             melhor[k] = o
     ofertas = list(melhor.values())
@@ -347,17 +371,17 @@ def main():
         o["preco"] = preco_venda(o["reais"], margem)                              # venda
         o["promo"] = o["reais"] <= lim.get(o["regiao"], 0)
         o["regiao_pt"] = REG_PT.get(o["regiao"], o["regiao"])
-        o["id"] = hashlib.md5(f'{o["origem"]}{o["destino"]}'.encode()).hexdigest()[:8]
+        o["id"] = hashlib.md5(f'{o["origem"]}{o["destino"]}{str(o["data"])[:7]}'.encode()).hexdigest()[:8]
     # Preço em dinheiro (mercado): o cliente pagaria isso comprando direto. Vira o preço público quando não há milhas mais baratas.
     melhor_d = {}
     for o in [o for o in dinheiro if recente(o)]:
-        k = (o["origem"], o["destino"])
+        k = (o["origem"], o["destino"], str(o["data"])[:7])
         if k not in melhor_d or o["preco_mercado"] < melhor_d[k]["preco_mercado"]: melhor_d[k] = o
     for o in melhor_d.values():
         o["tetos"] = tetos_milhas(o, mil, margem)
         o.update(milheiro_usado="dinheiro", reais=o["preco_mercado"], preco=o["preco_mercado"],
                  promo=o["preco_mercado"] <= lim.get(o["regiao"], 0), regiao_pt=REG_PT.get(o["regiao"], o["regiao"]),
-                 id=hashlib.md5(f'{o["origem"]}{o["destino"]}'.encode()).hexdigest()[:8])
+                 id=hashlib.md5(f'{o["origem"]}{o["destino"]}{str(o["data"])[:7]}'.encode()).hexdigest()[:8])
     ofertas = ofertas + list(melhor_d.values())
     ofertas.sort(key=lambda o: o["reais"])
 

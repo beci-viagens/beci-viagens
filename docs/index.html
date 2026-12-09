@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1796606450">
+<link rel="stylesheet" href="estilo.css?v=1796825675">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -56,6 +56,7 @@
   <div class="filtros">
     <select id="o" aria-label="Origem"><option value="">Todas origens</option></select>
     <select id="r" aria-label="Região"><option value="">Todas regiões</option></select>
+    <select id="me" aria-label="Mês"><option value="">Todos os meses</option></select>
     <input id="mx" type="number" placeholder="Máx. R$" step="100" aria-label="Valor máximo em reais">
     <label class="chk"><input id="pr" type="checkbox"> Só promoções</label>
   </div>
@@ -97,10 +98,10 @@
 
 <footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · PREÇOS POR PESSOA, SUJEITOS A DISPONIBILIDADE</div></footer>
 
-<script src="config.js?v=1796606450"></script>
+<script src="config.js?v=1796825675"></script>
 <script src="supabase.js?v=1796606450"></script>
 <script src="parser.js?v=1796606450"></script>
-<script src="conta.js?v=1796606450"></script>
+<script src="conta.js?v=1796825675"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
 const WORKER = "https://white-lake-2600.beciviagens.workers.dev";
@@ -165,8 +166,8 @@ addEventListener("hashchange", aba); aba();
 // ---------- Ofertas ----------
 const fill = (id, k) => [...new Set(D.map(o => o[k]))].sort().forEach(v => $(id).add(new Option(k == "programa" ? nome(v) : v, v)));
 function show() {
-  const o = $("o").value, r = $("r").value, m = +$("mx").value || 1e9, pr = $("pr").checked, ad = admin() && window.INT;
-  const L = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && x.preco <= m && (!pr || x.promo) && (!x.visto || recente(x))).slice(0, 600);
+  const o = $("o").value, r = $("r").value, me = $("me").value, m = +$("mx").value || 1e9, pr = $("pr").checked, ad = admin() && window.INT;
+  const L = D.filter(x => (!o || x.origem == o) && (!r || x.regiao_pt == r) && (!me || String(x.data).startsWith(me)) && x.preco <= m && (!pr || x.promo) && (!x.visto || recente(x))).slice(0, 600);
   $("cont").textContent = `${L.length} resultado(s)`;
   VIS = L;
   const mais = L.length > LIM;
@@ -182,7 +183,7 @@ function show() {
   const bm = $("mais-pass"); if (bm) bm.onclick = e => { e.stopPropagation(); LIM += 48; show(); };
 }
 let LIM = 48;
-["o", "r", "mx", "pr"].forEach(i => $(i).oninput = show);
+["o", "r", "me", "mx", "pr"].forEach(i => $(i).oninput = () => { LIM = 48; show(); });
 let VIS = [], VOOS = [], PAX = 1;
 const ofertaDe = x => ({ id: x.id, valor: x.preco, origem: x.origem, destino: x.destino, cidade: cidade(x.destino), data: x.data, regiao: x.regiao_pt, cias: x.cias,
   resumo: `Voa ${nomeCia(x.cias)} · a partir de ${brl(x.preco)} por pessoa · ${dataBR(x.data)} · ${x.direto ? "voo direto" : "com conexão"}` });
@@ -229,7 +230,10 @@ Promise.all([fetch("ofertas.json?" + Date.now()).then(r => r.json()), ciasOk]).t
   contar($("s-rotas"), D.length); contar($("s-promo"), promos.length); contar($("s-min"), Math.min(...D.map(x => x.preco)), brl);
   const tk = promos.slice(0, 14).map(x => `<span><b>${x.origem} → ${x.destino}</b> ${cidade(x.destino)} · ${dataBR(x.data)} · a partir de <em>${brl(x.preco)}</em></span>`).join("");
   $("tk").innerHTML = tk;
-  fill("o", "origem"); fill("r", "regiao_pt"); show();
+  fill("o", "origem"); fill("r", "regiao_pt");
+  const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  [...new Set(D.map(o => String(o.data).slice(0, 7)))].sort().forEach(m => $("me").add(new Option(`${MES[+m.slice(5) - 1]}/${m.slice(2, 4)}`, m)));
+  show();
   const v3 = ([la, lo]) => { const a = la * Math.PI / 180, b = lo * Math.PI / 180; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; };
   rotas = [...new Map(D.map(x => [x.origem + x.destino, x])).values()].filter(x => AP[x.origem] && AP[x.destino]).map((x, i) => ({ a: v3(AP[x.origem]), b: v3(AP[x.destino]), promo: x.promo, t: -i * .35 }));
 }).catch(() => { $("g").innerHTML = '<p class="aviso">Não foi possível carregar as ofertas.</p>'; $("u").textContent = "OFFLINE"; });
@@ -248,12 +252,12 @@ const tipoUI = () => { const iv = idaEVolta(); $("pq-volta-l").hidden = !iv; $("
 document.querySelectorAll('[name="pq-tipo"]').forEach(r => r.onchange = tipoUI); tipoUI();
 const durTxt = m => m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : "";
 // Só preços de HOJE ou ONTEM (mais antigos provavelmente já mudaram)
-const recente = v => { if (!v.visto) return false; const d = Math.round((Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - Date.parse(String(v.visto).slice(0, 10))) / 864e5); return d <= 1; };
+const recente = v => { if (!v.visto) return false; const d = Math.round((Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - Date.parse(String(v.visto).slice(0, 10))) / 864e5); return d <= 7; };   // igual ao Seats.aero: tudo o que ele tem guardado (até 7 dias)
 // Prioridade: preços de hoje/ontem; se não houver nenhum, mostra os de até 7 dias (marcados "a confirmar")
 const diasDe = v => v.visto ? Math.round((Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - Date.parse(String(v.visto).slice(0, 10))) / 864e5) : 99;
 const buscarTrecho = (or, de, data) => fetch(`${WORKER}?modo=publico&origem=${or}&destino=${de}&data=${data}`).then(r => r.json()).then(j => {
   if (j.erro) throw new Error(j.erro);
-  return (j.voos || []).filter(recente);   // só preços vistos hoje ou ontem
+  return (j.voos || []).filter(recente);
 });
 
 // Sem preço no dia escolhido: sugere outras datas com preço ATUAL (até 10 dias antes e depois)
@@ -269,12 +273,24 @@ async function datasProximas(or, de, data, leg) {
   return `<p class="aviso">Não encontramos preço atualizado para ${dataBR(data)}.${ok.length ? " Estas datas próximas têm opções:" : " Peça sua cotação que a gente pesquisa para você."}</p>` +
     (ok.length ? `<div class="prox">${ok.map(x => `<button type="button" class="btn sec mini" data-dia="${x.dia}" data-leg="${leg}">${dataBR(x.dia)} · a partir de ${brl(x.preco)}</button>`).join("")}</div>` : "");
 }
+// Calendário do mês: menor preço atualizado de cada dia (clique para trocar a data)
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const somaMes = (m, n) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+async function calendario(leg, or, de, data, mes) {
+  mes = mes || data.slice(0, 7);
+  const L = await fetch(`${WORKER}?modo=datas&origem=${or}&destino=${de}&data=${data}&mes=${mes}`).then(r => r.ok ? r.json() : null).then(j => j?.datas || []).catch(() => []);
+  const min = L.length ? Math.min(...L.map(x => x.preco)) : 0, ant = somaMes(mes, -1), prox = somaMes(mes, 1);
+  const nav = (m, t) => `<button type="button" class="cal-nav" data-calmes="${m}" data-leg="${leg}" data-or="${or}" data-de="${de}" data-data="${data}">${t}</button>`;
+  return `<div class="cal" data-cal="${leg}"><div class="cal-top">${ant >= hojeISO().slice(0, 7) ? nav(ant, "‹") : "<span></span>"}<b>${MESES[+mes.slice(5) - 1]}/${mes.slice(2, 4)} · menor preço por dia</b>${nav(prox, "›")}</div>
+    <div class="cal-dias">${L.length ? L.map(x => `<button type="button" class="cal-d${x.dia == data ? " on" : ""}${x.preco == min ? " min" : ""}" data-dia="${x.dia}" data-leg="${leg}"><span>${+x.dia.slice(8)}</span><small>${brl(x.preco).replace(/,\d\d$/, "")}</small></button>`).join("") : `<small class="cal-vazio">Sem preço atualizado neste mês ainda.</small>`}</div></div>`;
+}
 async function blocoTrecho(leg, or, de, data, f) {
-  const v = PQ[leg] = await buscarTrecho(or, de, data).catch(() => null);
-  if (v == null) return `<p class="aviso">A busca está indisponível agora.</p>`;
+  const [v0, cal] = await Promise.all([buscarTrecho(or, de, data).catch(() => null), calendario(leg, or, de, data)]);
+  const v = PQ[leg] = v0;
+  if (v == null) return cal + `<p class="aviso">A busca está indisponível agora.</p>`;
   const tit = f.iv ? `<h3 class="leg-t">${leg == "ida" ? "✈️ Ida" : "🔁 Volta"} · ${dataBR(data)}</h3>` : `<small>${v.length} voo(s) em ${dataBR(data)}, do mais barato ao mais caro${f.pax > 1 ? " · total para " + f.pax + " pessoas" : ""}:</small>`;
-  if (!v.length) return tit + await datasProximas(or, de, data, leg);
-  return tit + v.map((x, i) => `<div class="v pq${f.iv && SEL[leg] === i ? " sel" : ""}" data-leg="${leg}" data-i="${i}" tabindex="0" role="button">
+  if (!v.length) return cal + tit + await datasProximas(or, de, data, leg);
+  return cal + tit + v.map((x, i) => `<div class="v pq${f.iv && SEL[leg] === i ? " sel" : ""}" data-leg="${leg}" data-i="${i}" tabindex="0" role="button">
     <div class="hr"><div class="hr-lg">${logoCia(x.cias)}</div>${x.sai}</div>
     <div class="det">${x.origem} → ${x.destino} · ${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""}<br>${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + durTxt(x.duracao) + " DE VIAGEM" : ""}${x.visto ? " · PREÇO " + idade(x.visto).toUpperCase() : ""}${x.confirmar ? '<br><span class="conf">⚠ preço a confirmar na cotação</span>' : ""}</div>
     <div class="rs"><b>${brl(x.preco * f.pax)}</b><small>${f.pax > 1 ? "total" : "por pessoa"} · a partir de</small><span class="quero-btn">${f.iv ? (SEL[leg] === i ? "✓ Escolhido" : "Escolher este voo") : "Quero este voo →"}</span></div></div>`).join("");
@@ -323,6 +339,9 @@ function ligaCot(f) {
 }
 $("pq-form").onsubmit = e => { e.preventDefault(); pesquisar(); };
 $("pq-res").addEventListener("click", e => {
+  const cm = e.target.closest("[data-calmes]");
+  if (cm) { const b = cm.closest(".cal"), k = cm.dataset; b.style.opacity = .5;
+    return calendario(k.leg, k.or, k.de, k.data, k.calmes).then(h => { b.outerHTML = h; }); }
   const d = e.target.closest("[data-dia]");
   if (d) { $(d.dataset.leg == "volta" ? "pq-volta" : "pq-data").value = d.dataset.dia; return pesquisar(); }
   if (e.target.closest("#pq-quero")) { const f = PQF, a = PQ.ida[SEL.ida], b = PQ.volta[SEL.volta];
