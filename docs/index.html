@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1796829376">
+<link rel="stylesheet" href="estilo.css?v=1796829675">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -318,7 +318,7 @@ async function blocoTrecho(leg, or, de, data, f) {
 const resumoVoo = x => `${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""} · ${x.origem}→${x.destino} · sai ${x.sai} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + durTxt(x.duracao) : ""} · ${brl(x.preco)}`;
 function barraTotal() {
   const f = PQF; if (!f.iv) return "";
-  const a = PQ.ida[SEL.ida], b = PQ.volta[SEL.volta];
+  const a = PQ.ida?.[SEL.ida], b = PQ.volta?.[SEL.volta];
   if (!a && !b) return `<div class="total-v"><span>Escolha um voo de ida e um de volta para ver o total.</span></div>`;
   const tot = ((a?.preco || 0) + (b?.preco || 0)) * f.pax;
   return `<div class="total-v"><div><span>${a ? "✓ Ida " + a.sai : "Falta a ida"} · ${b ? "✓ Volta " + b.sai : "Falta a volta"}</span><b>${brl(tot)}</b><small>${f.pax > 1 ? "total para " + f.pax + " pessoas" : "por pessoa"} · a partir de</small></div>
