@@ -281,3 +281,6 @@ small.int{display:block;margin:4px 0 0}
 #sug button{display:flex;gap:10px;align-items:center;width:100%;padding:9px 12px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.07);color:#fff;text-align:left;cursor:pointer;font:inherit}
 #sug button:hover,#sug button.on{background:rgba(255,59,74,.25)}
 #sug b{min-width:38px;color:#ff8a8a}#sug span{display:flex;flex-direction:column;font-size:.9rem}#sug small{opacity:.65;font-size:.75rem}
+/* Mãozinha em tudo que é clicável */
+a,button,select,summary,label,[role="button"],[data-k],[data-dia],[data-av],[data-i],[data-calmes],[onclick],.v,.pass,.btn,.cal-d,.quero-btn,input[type="radio"],input[type="checkbox"],input[type="date"],input[type="submit"]{cursor:pointer}
+button:disabled,.btn:disabled{cursor:not-allowed}
