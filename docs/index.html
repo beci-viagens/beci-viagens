@@ -422,11 +422,11 @@ let rotas = [];
     if (!parado) rot += 0.0022 * PASSO;
   }
   // Leve: desenha 24x por segundo (15 no celular) e para quando o globo sai da tela ou a aba fica oculta
-  const FPS = innerWidth < 700 ? 15 : 24, PASSO = 60 / FPS;
+  const FPS = innerWidth < 700 ? 12 : 24, PASSO = 60 / FPS;
   let visivel = true, ultimo = 0;
   new IntersectionObserver(([e]) => { visivel = e.isIntersecting; if (visivel && performance.now() < ateQuando) requestAnimationFrame(laco); }).observe(cv);
-  let ateQuando = performance.now() + 8000;
-  const acordar = () => { const parado = performance.now() > ateQuando; ateQuando = performance.now() + 6000; if (parado) requestAnimationFrame(laco); };
+  let ateQuando = Infinity;   // gira sempre (para sozinho quando sai da tela ou a aba fica escondida)
+  const acordar = () => { const parado = performance.now() > ateQuando; ateQuando = Infinity; if (parado) requestAnimationFrame(laco); };
   cv.addEventListener("pointerenter", acordar); cv.addEventListener("pointerdown", acordar);
   function laco(t) {
     if (!visivel || document.hidden || t > ateQuando) return;
