@@ -14,7 +14,8 @@ const codigos = s => String(s || "").toUpperCase().split(",").map(c => c.trim())
 const MIL_FIXO = { smiles: 16, azul: 14.5, latampass: 25 };
 const MIL_RESERVA = { azul_mundo: 14.5, tap: 50, iberia: 53, american: 96, united: 76, aeroplan: 81, lifemiles: 86, flyingblue: 73, delta: 63,
   qatar: 63, emirates: 101, etihad: 81, turkish: 96, alaska: 97, virginatlantic: 76, aeromexico: 85, jetblue: 41, velocity: 51, ethiopian: 91,
-  livelo: +(globalThis.MILHEIRO_LIVELO || 35) };   // Livelo: ajuste com o preço que a Beci paga
+  connectmiles: 60, british: 60, qantas: 80, lufthansa: 100, finnair: 60, singapore: 92, eurobonus: 50, saudia: 40, jal: 88, asiamiles: 93, eva: 85,
+  porter: 70, spirit: 40, frontier: 40, livelo: +(globalThis.MILHEIRO_LIVELO || 35) };   // Livelo: ajuste com o preço que a Beci paga
 let MIL = { em: 0, v: {} };
 async function milheiros() {
   if (Date.now() - MIL.em < 6 * 3600e3 && Object.keys(MIL.v).length) return MIL.v;
@@ -49,7 +50,7 @@ async function voosEmMilhas(ors, des, data, env, ate) {   // ate: último dia (p
   for (const a of j.data || []) for (const t of a.AvailabilityTrips || []) {
     const dia = String(t.DepartsAt || "").slice(0, 10);
     if ((t.Cabin || "economy") !== "economy" || dia < data || dia > (ate || data)) continue;
-    let prog = t.Source || a.Source;
+    let prog = t.Source || a.Source; prog = { latam: "latampass", copa: "connectmiles" }[prog] || prog;   // todos os programas do Seats.aero
     if (prog === "azul" && String(t.Carriers || "").split(",").some(c => c.trim() && c.trim() !== "AD")) prog = "azul_mundo";
     if (!mil[prog] || !t.MileageCost) continue;
     const visto = t.UpdatedAt || a.UpdatedAt;

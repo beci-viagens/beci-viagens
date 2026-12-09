@@ -9,9 +9,10 @@ travelpayouts_marker = ""        # seu código de afiliado (opcional): rende com
 
 # Programas de milhas pesquisados (códigos do Seats.aero). Os que o Seats.aero não tiver aparecem
 # como "não suportado" no log do GitHub Actions e são ignorados.
-programas = ["smiles", "azul", "qatar", "emirates", "iberia", "american", "turkish", "aeroplan", "flyingblue",
-             "virginatlantic", "lifemiles", "delta", "united", "alaska", "aeromexico", "ethiopian", "jetblue", "velocity", "etihad"]
-# Testado em 06/12/2026: LATAM Pass, TAP e Copa não existem no Seats.aero; Singapore, SAS, Saudia e Qantas sem dados saindo do Brasil.
+programas = ["smiles", "azul", "latam", "livelo", "copa", "united", "aeroplan", "american", "delta", "qatar", "iberia", "british",
+             "flyingblue", "virginatlantic", "lifemiles", "turkish", "emirates", "etihad", "alaska", "aeromexico", "jetblue", "velocity",
+             "qantas", "lufthansa", "finnair", "ethiopian", "singapore", "eurobonus", "saudia", "jal", "asiamiles", "eva", "porter", "spirit", "frontier"]
+# Todos os 35 programas do Seats.aero (conferido em 09/12/2026). "latam" = LATAM Pass, "copa" = ConnectMiles.
 
 # Página do Balcão de Milhas com a cotação do milheiro (cole aqui o link exato).
 # A cada execução o robô lê a página e atualiza os valores do milheiro abaixo.
@@ -73,6 +74,12 @@ jetblue = 40
 velocity = 50
 eurobonus = 50
 saudia = 40
+livelo = 35
+asiamiles = 93
+eva = 85
+porter = 70
+spirit = 40
+frontier = 40
 
 # Cotação para converter as taxas em R$ (valores reserva: o robô usa a cotação oficial do Banco Central do dia)
 [cotacao]

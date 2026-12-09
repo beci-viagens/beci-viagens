@@ -54,7 +54,7 @@ def buscar_programa(prog, cfg, key, max_consultas, ini=None, fim=None):
             ofertas.append({"origem": rt["OriginAirport"], "destino": dst, "data": a["Date"], "milhas": milhas,
                    "taxas": a.get(f"{c}TotalTaxes", 0) / 100, "moeda_taxas": a.get("TaxesCurrency", ""),
                    "direto": bool(a.get(f"{c}Direct")), "assentos": a.get(f"{c}RemainingSeats", 0),
-                   "programa": prog, "regiao": "Brasil" if dst in BR else rt["DestinationRegion"],
+                   "programa": {"latam": "latampass", "copa": "connectmiles"}.get(prog, prog), "regiao": "Brasil" if dst in BR else rt["DestinationRegion"],
                    "cias": a.get(f"{c}Airlines", ""), "visto": a.get("UpdatedAt") or a.get("CreatedAt")})
         cursor = r.get("cursor")
         if not r.get("hasMore"): break
