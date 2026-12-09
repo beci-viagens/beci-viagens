@@ -414,3 +414,5 @@ nav:not(:has(a:not([hidden]):not(#t-ofertas))){display:none}
 .hero .pesq-destaque .pq-form{background:transparent!important;box-shadow:none!important;border:1.5px solid rgba(255,120,100,.6)!important;backdrop-filter:none}
 @media(min-width:821px){.hero .globo{margin-left:auto;transform:translateX(60px)}}
 html,body{overflow-x:clip}
+.slogan{font-family:Raleway,system-ui,sans-serif;font-weight:500;font-size:clamp(18px,1.8vw,22px);color:var(--mut);margin:0 0 14px;letter-spacing:.01em}.slogan em{font-family:Raleway,system-ui,sans-serif;font-style:italic;font-weight:700;color:var(--verm2)}
+.hero p.slogan{font-size:clamp(19px,1.9vw,24px);margin:0 0 12px;max-width:none}
