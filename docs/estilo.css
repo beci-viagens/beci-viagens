@@ -403,3 +403,4 @@ input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.
 .hero .pesq-destaque .pq-form input::placeholder{color:#a8898c}
 .pq-tipo label{border-color:var(--linha)!important;color:var(--mut)!important}
 .pq-tipo label:has(input:checked){background:#fff!important;color:#8a1c28!important}
+.vivo[hidden]{display:none!important}
