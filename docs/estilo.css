@@ -410,3 +410,5 @@ nav:not(:has(a:not([hidden]):not(#t-ofertas))){display:none}
 /* Quadro da busca mais claro */
 .hero .pesq-destaque .pq-form{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.07)),#5a1a24;border-color:rgba(255,140,120,.55)}
 #conta{margin-left:auto}
+/* Quadro da busca vazado: mostra o fundo do site */
+.hero .pesq-destaque .pq-form{background:transparent!important;box-shadow:none!important;border:1.5px solid rgba(255,120,100,.6)!important;backdrop-filter:none}
