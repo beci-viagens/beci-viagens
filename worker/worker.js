@@ -11,7 +11,7 @@ const codigos = s => String(s || "").toUpperCase().split(",").map(c => c.trim())
 
 // ---------- Preço de venda a partir das MILHAS (Seats.aero), sem revelar milhas ao cliente ----------
 // Milheiro: preços fixos da Beci + cotação do Balcão de Milhas (com folga de R$ 1) + reservas.
-const MIL_FIXO = { smiles: 15.84, azul: 14.1, latampass: 24.66 };
+const MIL_FIXO = { smiles: 16, azul: 14, latampass: 25 };
 const MIL_RESERVA = { azul_mundo: 13.27, tap: 48, iberia: 53, american: 91, united: 76, aeroplan: 85, lifemiles: 75, flyingblue: 75, delta: 70,
   qatar: 60, emirates: 100, etihad: 80, turkish: 95, alaska: 96, virginatlantic: 75, aeromexico: 84, jetblue: 41, velocity: 51, ethiopian: 90,
   connectmiles: 58, british: 60, qantas: 80, lufthansa: 100, finnair: 60, singapore: 92, eurobonus: 50, saudia: 40, jal: 88, asiamiles: 93, eva: 85,

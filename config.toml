@@ -32,16 +32,16 @@ milheiro_folga = 1.0
 
 # Preços que a Beci realmente paga (R$ por mil). Têm prioridade sobre o Balcão e NÃO recebem a folga.
 [milheiro_fixo]
-smiles = 15.84
-azul = 14.10
-latampass = 24.66
+smiles = 16.00
+azul = 14.00
+latampass = 25.00
 
 [milheiro]
 # Cotação média do Balcão de Milhas (transações do dia anterior), informada em 09/12/2026.
 # Valores reserva: o robô substitui pelos do dia quando consegue ler o balcao_url.
-smiles = 15.84
-latampass = 24.66
-azul = 14.10
+smiles = 16.00
+latampass = 25.00
+azul = 14.00
 azul_mundo = 13.27
 tap = 48.00
 iberia = 53.00
