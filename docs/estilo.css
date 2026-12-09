@@ -277,3 +277,7 @@ small.int{display:block;margin:4px 0 0}
 .cal-d.min{border-color:#3ecf8e}.cal-d.min small{color:#3ecf8e;opacity:1}
 .cal-d.on{background:#ff3b4a;border-color:#ff3b4a}.cal-d.on small{color:#fff}
 .cal-vazio{opacity:.7}
+#sug{position:absolute;z-index:999;background:#2a0d12;border:1px solid rgba(255,255,255,.18);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);overflow:hidden;max-height:60vh;overflow-y:auto}
+#sug button{display:flex;gap:10px;align-items:center;width:100%;padding:9px 12px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.07);color:#fff;text-align:left;cursor:pointer;font:inherit}
+#sug button:hover,#sug button.on{background:rgba(255,59,74,.25)}
+#sug b{min-width:38px;color:#ff8a8a}#sug span{display:flex;flex-direction:column;font-size:.9rem}#sug small{opacity:.65;font-size:.75rem}

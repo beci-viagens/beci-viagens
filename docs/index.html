@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1796826940">
+<link rel="stylesheet" href="estilo.css?v=1796828597">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -36,8 +36,8 @@
       <label><input type="radio" name="pq-tipo" value="iv" checked> Ida e volta</label>
       <label><input type="radio" name="pq-tipo" value="ida"> Só ida</label>
     </div>
-    <label>Saindo de<input id="pq-or" list="dl-aero" placeholder="Cidade ou aeroporto" autocomplete="off" required><small id="pq-or-n"></small></label>
-    <label>Indo para<input id="pq-de" list="dl-aero" placeholder="Cidade ou aeroporto" autocomplete="off" required><small id="pq-de-n"></small></label>
+    <label>Saindo de<input id="pq-or" data-aero="1" placeholder="Cidade ou aeroporto" autocomplete="off" required><small id="pq-or-n"></small></label>
+    <label>Indo para<input id="pq-de" data-aero="1" placeholder="Cidade ou aeroporto" autocomplete="off" required><small id="pq-de-n"></small></label>
     <label>Data da ida<input id="pq-data" type="date" required></label>
     <label id="pq-volta-l">Data da volta<input id="pq-volta" type="date"></label>
     <label class="pq-pax">Pessoas<input id="pq-pax" type="number" min="1" max="9" value="1"></label>
@@ -70,9 +70,9 @@
     <div class="acoes"><button class="mic" id="mic" title="Falar" aria-label="Falar">🎤</button><button class="btn pri" id="go">Buscar</button></div>
   </div></div>
   <div class="campos" id="campos">
-    <label>Origem<input id="f-or" list="dl-aero" placeholder="Cidade ou aeroporto" autocomplete="off"><small id="f-or-n"></small></label>
+    <label>Origem<input id="f-or" data-aero="1" placeholder="Cidade ou aeroporto" autocomplete="off"><small id="f-or-n"></small></label>
     <button type="button" class="troca-btn" id="f-troca" title="Inverter origem e destino" aria-label="Inverter origem e destino">⇄</button>
-    <label>Destino<input id="f-de" list="dl-aero" placeholder="Cidade ou aeroporto" autocomplete="off"><small id="f-de-n"></small></label>
+    <label>Destino<input id="f-de" data-aero="1" placeholder="Cidade ou aeroporto" autocomplete="off"><small id="f-de-n"></small></label>
     <label>Ida<input id="f-ida" type="date"></label>
     <label>Volta <small>(opcional)</small><input id="f-volta" type="date"></label>
     <label class="pq">Pessoas<input id="f-pax" type="number" min="1" value="1"></label>
@@ -93,15 +93,14 @@
   <div id="l-admin"></div>
 </div></main>
 
-<datalist id="dl-aero"></datalist>
 <dialog id="dlg"></dialog>
 
 <footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · PREÇOS POR PESSOA, SUJEITOS A DISPONIBILIDADE</div></footer>
 
-<script src="config.js?v=1796826940"></script>
+<script src="config.js?v=1796828597"></script>
 <script src="supabase.js?v=1796606450"></script>
 <script src="parser.js?v=1796606450"></script>
-<script src="conta.js?v=1796826940"></script>
+<script src="conta.js?v=1796828597"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
 const WORKER = "https://white-lake-2600.beciviagens.workers.dev";
@@ -273,14 +272,14 @@ async function datasProximas(or, de, data, leg) {
     (ok.length ? `<div class="prox">${ok.map(x => `<button type="button" class="btn sec mini" data-dia="${x.dia}" data-leg="${leg}">${dataBR(x.dia)} · a partir de ${brl(x.preco)}</button>`).join("")}</div>` : "");
 }
 // Calendário do mês: menor preço atualizado de cada dia (clique para trocar a data)
-const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const MES_CAL = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const somaMes = (m, n) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 async function calendario(leg, or, de, data, mes) {
   mes = mes || data.slice(0, 7);
   const L = await fetch(`${WORKER}?modo=datas&origem=${or}&destino=${de}&data=${data}&mes=${mes}`).then(r => r.ok ? r.json() : null).then(j => j?.datas || []).catch(() => []);
   const min = L.length ? Math.min(...L.map(x => x.preco)) : 0, ant = somaMes(mes, -1), prox = somaMes(mes, 1);
   const nav = (m, t) => `<button type="button" class="cal-nav" data-calmes="${m}" data-leg="${leg}" data-or="${or}" data-de="${de}" data-data="${data}">${t}</button>`;
-  return `<div class="cal" data-cal="${leg}"><div class="cal-top">${ant >= hojeISO().slice(0, 7) ? nav(ant, "‹") : "<span></span>"}<b>${MESES[+mes.slice(5) - 1]}/${mes.slice(2, 4)} · menor preço por dia</b>${nav(prox, "›")}</div>
+  return `<div class="cal" data-cal="${leg}"><div class="cal-top">${ant >= hojeISO().slice(0, 7) ? nav(ant, "‹") : "<span></span>"}<b>${MES_CAL[+mes.slice(5) - 1]}/${mes.slice(2, 4)} · menor preço por dia</b>${nav(prox, "›")}</div>
     <div class="cal-dias">${L.length ? L.map(x => `<button type="button" class="cal-d${x.dia == data ? " on" : ""}${x.preco == min ? " min" : ""}" data-dia="${x.dia}" data-leg="${leg}"><span>${+x.dia.slice(8)}</span><small>${brl(x.preco).replace(/,\d\d$/, "")}</small></button>`).join("") : `<small class="cal-vazio">Sem preço atualizado neste mês ainda.</small>`}</div></div>`;
 }
 async function blocoTrecho(leg, or, de, data, f) {
@@ -452,15 +451,41 @@ function carregarAero() {
 }
 let AEROS = [];
 const semAc = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-document.addEventListener("input", e => {
-  const el = e.target; if (el.getAttribute?.("list") != "dl-aero") return;
-  const q = semAc(el.value.split(",").pop().trim()); if (q.length < 2) return void ($("dl-aero").innerHTML = "");
+// Sugestões de cidades/aeroportos enquanto digita (lista própria: funciona também no Safari/iPhone)
+const SUG = document.createElement("div"); SUG.id = "sug"; SUG.hidden = true; document.body.appendChild(SUG);
+let sugEl = null, sugI = -1, sugL = [];
+const fecharSug = () => { SUG.hidden = true; sugEl = null; sugI = -1; };
+function escolherSug(k) {
+  const a = sugL[k]; if (!a || !sugEl) return;
+  const partes = sugEl.value.split(","); partes[partes.length - 1] = (partes.length > 1 ? " " : "") + a[0];
+  sugEl.value = partes.join(","); const el = sugEl; fecharSug();
+  el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); fecharSug();
+}
+async function sugerir(el) {
+  await carregarAero();
+  const q = semAc(el.value.split(",").pop().trim()); if (q.length < 2 || document.activeElement !== el) return fecharSug();
   const r = [];
   for (const a of AEROS) { const [c, cid, pais, n] = a;
     const p = c.toLowerCase() == q ? 0 : semAc(cid).startsWith(q) ? 1 : c.toLowerCase().startsWith(q) ? 2 : (semAc(cid) + " " + semAc(n) + " " + semAc(pais)).includes(q) ? 3 : -1;
     if (p >= 0) r.push([p * 3 + (pais == "Brazil" ? 0 : /Chile|Argentina|Portugal|United States|Peru|Uruguay|Colombia|Spain|France|Italy/.test(pais) ? 1 : 2), a]); }
-  r.sort((x, y) => x[0] - y[0]);
-  $("dl-aero").innerHTML = r.slice(0, 30).map(([, [c, cid, pais, n]]) => `<option value="${c}">${cid}, ${pais} · ${n}</option>`).join("");
+  r.sort((x, y) => x[0] - y[0]); sugL = r.slice(0, 8).map(x => x[1]);
+  if (!sugL.length) return fecharSug();
+  sugEl = el; sugI = -1;
+  const b = el.getBoundingClientRect();
+  Object.assign(SUG.style, { left: b.left + scrollX + "px", top: b.bottom + scrollY + 4 + "px", width: Math.max(b.width, 260) + "px" });
+  SUG.innerHTML = sugL.map(([c, cid, pais, n], k) => `<button type="button" data-k="${k}"><b>${c}</b><span>${cid}, ${pais}<small>${n}</small></span></button>`).join("");
+  SUG.hidden = false;
+}
+document.addEventListener("input", e => { if (e.target.dataset?.aero) sugerir(e.target); });
+document.addEventListener("focusin", e => { if (e.target.dataset?.aero) carregarAero(); });
+document.addEventListener("focusout", e => { if (e.target === sugEl) setTimeout(fecharSug, 150); });
+SUG.addEventListener("pointerdown", e => { const k = e.target.closest("[data-k]"); if (k) { e.preventDefault(); escolherSug(+k.dataset.k); } });
+document.addEventListener("keydown", e => {
+  if (SUG.hidden || e.target !== sugEl) return;
+  if (e.key == "ArrowDown" || e.key == "ArrowUp") { e.preventDefault(); sugI = (sugI + (e.key == "ArrowDown" ? 1 : -1) + sugL.length) % sugL.length;
+    SUG.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k == sugI)); }
+  else if (e.key == "Enter" && sugI >= 0) { e.preventDefault(); escolherSug(sugI); }
+  else if (e.key == "Escape") fecharSug();
 });
 addEventListener("hashchange", () => { if (location.hash == "#buscar") carregarAero(); });
 if (location.hash == "#buscar") carregarAero();
