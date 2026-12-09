@@ -32,38 +32,38 @@ milheiro_folga = 1.0
 
 # Preços que a Beci realmente paga (R$ por mil). Têm prioridade sobre o Balcão e NÃO recebem a folga.
 [milheiro_fixo]
-smiles = 16.00
-azul = 14.50
-latampass = 25.00
+smiles = 15.84
+azul = 14.10
+latampass = 24.66
 
 [milheiro]
-# Cotação média do Balcão de Milhas (transações do dia anterior), informada em 29/11/2026.
+# Cotação média do Balcão de Milhas (transações do dia anterior), informada em 09/12/2026.
 # Valores reserva: o robô substitui pelos do dia quando consegue ler o balcao_url.
-smiles = 15.99
-latampass = 24.40
-azul = 15.89
-azul_mundo = 13.00
-tap = 43.00
-iberia = 54.25
-qatar = 69.00
-american = 93.33
-connectmiles = 60.00
+smiles = 15.84
+latampass = 24.66
+azul = 14.10
+azul_mundo = 13.27
+tap = 47.67
+iberia = 53.00
+qatar = 60.00
+american = 90.52
+connectmiles = 57.60
 british = 60.00
 finnair = 60.00
 alaska = 96.00
 cathay = 93.00
 jal = 88.00
 qantas = 80.00
-united = 77.00
+united = 76.00
 lifemiles = 75.00
-aeroplan = 77.00
+aeroplan = 84.95
 lufthansa = 100.00
 singapore = 92.00
 ana = 90.00
 aegean = 95.00
 ethiopian = 90.00
 turkish = 95.00
-flyingblue = 80.00
+flyingblue = 75.00
 delta = 70.00
 aeromexico = 84.00
 suma = 68.00
@@ -75,7 +75,7 @@ velocity = 50
 eurobonus = 50
 saudia = 40
 livelo = 35
-asiamiles = 93
+asiamiles = 93.00
 eva = 85
 porter = 70
 spirit = 40
