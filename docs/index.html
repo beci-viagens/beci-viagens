@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1796829066">
+<link rel="stylesheet" href="estilo.css?v=1796829281">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -101,6 +101,7 @@
 <script src="supabase.js?v=1796606450"></script>
 <script src="parser.js?v=1796606450"></script>
 <script src="conta.js?v=1796828597"></script>
+<script src="datas.js?v=1796829281"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
 const WORKER = "https://white-lake-2600.beciviagens.workers.dev";
@@ -335,7 +336,9 @@ function ligaCot(f) {
   $("pq-cot")?.addEventListener("click", () => window.Conta.pedir({ origem: f.or.split(",")[0], destino: f.de.split(",")[0], cidade: nomeAero(f.de.split(",")[0]), data: f.data, volta: f.iv ? f.volta : "", pessoas: f.pax,
     resumo: `Cotação pedida pela busca do site: ${f.iv ? "ida " + dataBR(f.data) + " e volta " + dataBR(f.volta) : "só ida " + dataBR(f.data)}` }));
 }
-$("pq-form").onsubmit = e => { e.preventDefault(); pesquisar(); };
+$("pq-form").onsubmit = e => { e.preventDefault();
+  for (const id of ["pq-data", ...(idaEVolta() ? ["pq-volta"] : [])]) if (!$(id).value) return window.BeciCal ? BeciCal.abrir($(id)) : $(id).focus();   // falta a data: abre o calendário
+  pesquisar(); };
 $("pq-res").addEventListener("click", e => {
   const cm = e.target.closest("[data-calmes]");
   if (cm) { const b = cm.closest(".cal"), k = cm.dataset; b.style.opacity = .5;
