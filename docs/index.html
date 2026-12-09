@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1796825675">
+<link rel="stylesheet" href="estilo.css?v=1796826535">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -98,10 +98,10 @@
 
 <footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · PREÇOS POR PESSOA, SUJEITOS A DISPONIBILIDADE</div></footer>
 
-<script src="config.js?v=1796825675"></script>
+<script src="config.js?v=1796826535"></script>
 <script src="supabase.js?v=1796606450"></script>
 <script src="parser.js?v=1796606450"></script>
-<script src="conta.js?v=1796825675"></script>
+<script src="conta.js?v=1796826535"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
 const WORKER = "https://white-lake-2600.beciviagens.workers.dev";
@@ -148,9 +148,8 @@ const nomeCia = s => [...new Set(String(s || "").split(",").map(c => c.trim()).f
 const donoProg = p => CIAS.programas[p] || "";
 // "há 25 min", "há 3 h"
 // Dia em que o preço foi encontrado (a fonte informa só o dia, não a hora)
-const idade = s => { const d = new Date(s), h = new Date(), dia = x => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
-  const n = Math.round((dia(h) - Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())) / 864e5);
-  return n <= 0 ? "de hoje" : n == 1 ? "de ontem" : `de ${n} dias atrás`; };
+const idade = s => { const m = Math.max(0, Math.round((Date.now() - Date.parse(s)) / 6e4));
+  return m < 2 ? "visto agora" : m < 60 ? `visto há ${m} min` : `visto há ${Math.round(m / 60)} h`; };
 
 // ---------- Abas ----------
 const ABAS = ["ofertas", "buscar", "pedidos", "admin"];
@@ -252,7 +251,7 @@ const tipoUI = () => { const iv = idaEVolta(); $("pq-volta-l").hidden = !iv; $("
 document.querySelectorAll('[name="pq-tipo"]').forEach(r => r.onchange = tipoUI); tipoUI();
 const durTxt = m => m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : "";
 // Só preços de HOJE ou ONTEM (mais antigos provavelmente já mudaram)
-const recente = v => { if (!v.visto) return false; const d = Math.round((Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - Date.parse(String(v.visto).slice(0, 10))) / 864e5); return d <= 7; };   // igual ao Seats.aero: tudo o que ele tem guardado (até 7 dias)
+const recente = v => !!v.visto;   // o servidor já manda só o que o Seats.aero viu agora
 // Prioridade: preços de hoje/ontem; se não houver nenhum, mostra os de até 7 dias (marcados "a confirmar")
 const diasDe = v => v.visto ? Math.round((Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - Date.parse(String(v.visto).slice(0, 10))) / 864e5) : 99;
 const buscarTrecho = (or, de, data) => fetch(`${WORKER}?modo=publico&origem=${or}&destino=${de}&data=${data}`).then(r => r.json()).then(j => {
@@ -292,7 +291,7 @@ async function blocoTrecho(leg, or, de, data, f) {
   if (!v.length) return cal + tit + await datasProximas(or, de, data, leg);
   return cal + tit + v.map((x, i) => `<div class="v pq${f.iv && SEL[leg] === i ? " sel" : ""}" data-leg="${leg}" data-i="${i}" tabindex="0" role="button">
     <div class="hr"><div class="hr-lg">${logoCia(x.cias)}</div>${x.sai}</div>
-    <div class="det">${x.origem} → ${x.destino} · ${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""}<br>${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + durTxt(x.duracao) + " DE VIAGEM" : ""}${x.visto ? " · PREÇO " + idade(x.visto).toUpperCase() : ""}${x.confirmar ? '<br><span class="conf">⚠ preço a confirmar na cotação</span>' : ""}</div>
+    <div class="det">${x.origem} → ${x.destino} · ${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""}<br>${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + durTxt(x.duracao) + " DE VIAGEM" : ""}${x.visto ? " · " + idade(x.visto).toUpperCase() : ""}${x.confirmar ? '<br><span class="conf">⚠ preço a confirmar na cotação</span>' : ""}</div>
     <div class="rs"><b>${brl(x.preco * f.pax)}</b><small>${f.pax > 1 ? "total" : "por pessoa"} · a partir de</small><span class="quero-btn">${f.iv ? (SEL[leg] === i ? "✓ Escolhido" : "Escolher este voo") : "Quero este voo →"}</span></div></div>`).join("");
 }
 const resumoVoo = x => `${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""} · ${x.origem}→${x.destino} · sai ${x.sai} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + durTxt(x.duracao) : ""} · ${brl(x.preco)}`;

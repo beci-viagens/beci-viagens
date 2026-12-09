@@ -33,6 +33,7 @@ async function milheiros() {
 }
 async function voosEmMilhas(ors, des, data, env, ate) {   // ate: último dia (para buscar um período de uma vez)
   if (!env.SEATS_AERO_KEY) return [];
+  const janela = +(env.FRESCOR_MIN || 60) * 6e4;   // só vagas que o Seats.aero viu nos últimos FRESCOR_MIN minutos ("Just now")
   const u = new URL("https://seats.aero/partnerapi/search");
   u.search = new URLSearchParams({ origin_airport: ors.join(","), destination_airport: des.join(","), start_date: data, end_date: ate || data,
     cabins: "economy", include_trips: "true", take: "500" });
@@ -41,7 +42,7 @@ async function voosEmMilhas(ors, des, data, env, ate) {   // ate: último dia (p
   if (!r) {
     const res = await fetch(u, { headers: { "Partner-Authorization": env.SEATS_AERO_KEY, accept: "application/json" } });
     if (!res.ok) return [];
-    r = new Response(await res.text(), { headers: { "Cache-Control": "public, max-age=3600" } });   // 1 h: protege o limite diário
+    r = new Response(await res.text(), { headers: { "Cache-Control": "public, max-age=300" } });   // 5 min: sempre o mais novo do Seats.aero
     await cache.put(chave, r.clone());
   }
   const j = await r.json(), mil = await milheiros(), margem = +(env.MARGEM || 15), melhor = new Map();
@@ -51,7 +52,8 @@ async function voosEmMilhas(ors, des, data, env, ate) {   // ate: último dia (p
     let prog = t.Source || a.Source;
     if (prog === "azul" && String(t.Carriers || "").split(",").some(c => c.trim() && c.trim() !== "AD")) prog = "azul_mundo";
     if (!mil[prog] || !t.MileageCost) continue;
-    if (a.UpdatedAt && Date.now() - Date.parse(a.UpdatedAt) > 7 * 864e5) continue;   // vaga vista há mais de 7 dias (o site prioriza as mais recentes)
+    const visto = t.UpdatedAt || a.UpdatedAt;
+    if (!visto || Date.now() - Date.parse(visto) > janela) continue;   // vista há mais tempo: não mostra
     const moeda = t.TaxesCurrency || a.TaxesCurrency || (/^(smiles|azul|azul_mundo|livelo)$/.test(prog) ? "BRL" : "USD");
     const taxa = await emReais((t.TotalTaxes || 0) / 100, moeda);
     if (taxa == null) continue;
@@ -60,7 +62,7 @@ async function voosEmMilhas(ors, des, data, env, ate) {   // ate: último dia (p
     const k = voo + t.DepartsAt;
     if (!melhor.has(k) || melhor.get(k).preco > preco) melhor.set(k, { origem: t.OriginAirport, destino: t.DestinationAirport,
       cias: [...new Set(String(t.Carriers || "").split(",").map(c => c.trim()).filter(Boolean))].join(","),
-      voo, dia, sai: String(t.DepartsAt).slice(11, 16), duracao: t.TotalDuration || 0, paradas: t.Stops || 0, preco, custo, visto: String(a.UpdatedAt || "").slice(0, 10) || null, beci: true,
+      voo, dia, sai: String(t.DepartsAt).slice(11, 16), duracao: t.TotalDuration || 0, paradas: t.Stops || 0, preco, custo, visto, beci: true,
       _int: { programa: prog, milhas: t.MileageCost, taxas: Math.round(taxa), milheiro: mil[prog], custo } });
   }
   return [...melhor.values()];
@@ -100,22 +102,12 @@ async function datasComPreco(q, env, cors) {
   const ini = mes ? [mes + "-01", hoje].sort()[1] : [iso(d0 - jan * 864e5), hoje].sort()[1];
   const fim = mes ? iso(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7), 0)) : iso(d0 + jan * 864e5);
   if (mes && fim < hoje) return json({ datas: [] }, cors);
-  const fresco = v => v && Date.now() - Date.parse(String(v).slice(0, 10) + "T23:59:59Z") <= 864e5 * 7.5;   // até 7 dias, como o Seats.aero mostra
+  const fresco = v => !!v;   // voosEmMilhas já devolve só o que foi visto agora   // até 7 dias, como o Seats.aero mostra
   const porDia = new Map(), anota = (dia, preco) => { if (dia >= ini && dia <= fim && (mes || dia !== data) && (!porDia.has(dia) || porDia.get(dia) > preco)) porDia.set(dia, preco); };
   for (const v of await voosEmMilhas(ors, des, ini, env, fim).catch(() => [])) if (fresco(v.visto)) anota(v.dia, v.preco);
-  const meses = [...new Set([ini.slice(0, 7), fim.slice(0, 7)])];
-  await Promise.all(ors.slice(0, 3).flatMap(o => des.slice(0, 2).flatMap(d => meses.map(async m => {
-    const u = new URL("https://api.travelpayouts.com/aviasales/v3/prices_for_dates");
-    u.search = new URLSearchParams({ origin: o, destination: d, departure_at: m, one_way: "true", unique: "false", sorting: "price", currency: "brl", market: "br", limit: "100", page: "1" });
-    const r = await fetch(u, { headers: { "X-Access-Token": env.TRAVELPAYOUTS_TOKEN } }).catch(() => null);
-    for (const x of r?.ok ? (await r.json()).data || [] : []) {
-      const b = /search_date=(\d{2})(\d{2})(\d{4})/.exec(x.link || ""); if (!b || !fresco(`${b[3]}-${b[2]}-${b[1]}`)) continue;
-      anota(String(x.departure_at).slice(0, 10), Math.round(x.price));
-    }
-  }))));
-  if (mes) return json({ mes, datas: [...porDia].map(([dia, preco]) => ({ dia, preco })).sort((a, b) => a.dia.localeCompare(b.dia)) }, { ...cors, "Cache-Control": "public, max-age=1800" });
+  if (mes) return json({ mes, datas: [...porDia].map(([dia, preco]) => ({ dia, preco })).sort((a, b) => a.dia.localeCompare(b.dia)) }, { ...cors, "Cache-Control": "public, max-age=300" });
   const datas = [...porDia].map(([dia, preco]) => ({ dia, preco })).sort((a, b) => Math.abs(Date.parse(a.dia) - d0) - Math.abs(Date.parse(b.dia) - d0));
-  return json({ datas: datas.slice(0, 8) }, { ...cors, "Cache-Control": "public, max-age=1800" });
+  return json({ datas: datas.slice(0, 8) }, { ...cors, "Cache-Control": "public, max-age=300" });
 }
 
 // Quais programas emitem cada companhia (para o dono saber por onde emitir quando o preço veio do mercado)
@@ -178,9 +170,9 @@ async function buscaPublica(q, env, cors, dono = false) {
     if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo };
     delete v._int;    // milhas e programa só para o dono
   }
-  const todos = [...daBeci, ...[...doMercado.values()].filter(v => !ja.has(chaveVoo(v)))];
+  const todos = [...daBeci, ...vivo.filter(v => !ja.has(chaveVoo(v)))];   // só preços vistos agora (Seats.aero) ou ao vivo
   todos.sort((a, b) => a.preco - b.preco);
-  return json({ voos: todos.slice(0, 50) }, { ...cors, "Cache-Control": dono ? "no-store" : "public, max-age=900", Vary: "X-Dono" });
+  return json({ voos: todos.slice(0, 50) }, { ...cors, "Cache-Control": dono ? "no-store" : "public, max-age=120", Vary: "X-Dono" });
 }
 
 // Preços AO VIVO direto das companhias (Duffel). Só usa token Live, para o cliente nunca ver voos de teste.
