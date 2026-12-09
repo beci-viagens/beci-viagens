@@ -453,16 +453,17 @@ let AEROS = [];
 const semAc = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // Sugestões de cidades/aeroportos enquanto digita (lista própria: funciona também no Safari/iPhone)
 const SUG = document.createElement("div"); SUG.id = "sug"; SUG.hidden = true; document.body.appendChild(SUG);
-let sugEl = null, sugI = -1, sugL = [];
+let sugEl = null, sugI = -1, sugL = [], sugCalar = false, sugVez = 0;
 const fecharSug = () => { SUG.hidden = true; sugEl = null; sugI = -1; };
 function escolherSug(k) {
   const a = sugL[k]; if (!a || !sugEl) return;
   const partes = sugEl.value.split(","); partes[partes.length - 1] = (partes.length > 1 ? " " : "") + a[0];
-  sugEl.value = partes.join(","); const el = sugEl; fecharSug();
-  el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); fecharSug();
+  sugEl.value = partes.join(","); const el = sugEl; fecharSug(); sugVez++; sugCalar = true;   // escolheu: a lista não reabre
+  el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); sugCalar = false; fecharSug();
+  const prox = el.id == "pq-or" ? $("pq-de") : el.id == "f-or" ? $("f-de") : null; if (prox && !prox.value) prox.focus(); else el.blur();
 }
-async function sugerir(el) {
-  await carregarAero();
+async function sugerir(el, vez) {
+  await carregarAero(); if (vez !== sugVez) return;   // já digitou outra letra ou já escolheu
   const q = semAc(el.value.split(",").pop().trim()); if (q.length < 2 || document.activeElement !== el) return fecharSug();
   const r = [];
   for (const a of AEROS) { const [c, cid, pais, n] = a;
@@ -476,11 +477,14 @@ async function sugerir(el) {
   SUG.innerHTML = sugL.map(([c, cid, pais, n], k) => `<button type="button" data-k="${k}"><b>${c}</b><span>${cid}, ${pais}<small>${n}</small></span></button>`).join("");
   SUG.hidden = false;
 }
-document.addEventListener("input", e => { if (e.target.dataset?.aero) sugerir(e.target); });
+document.addEventListener("input", e => { if (e.target.dataset?.aero && !sugCalar) sugerir(e.target, ++sugVez); });
 document.addEventListener("focusin", e => { if (e.target.dataset?.aero) carregarAero(); });
-document.addEventListener("focusout", e => { if (e.target === sugEl) setTimeout(fecharSug, 150); });
-SUG.addEventListener("pointerdown", e => { const k = e.target.closest("[data-k]"); if (k) { e.preventDefault(); escolherSug(+k.dataset.k); } });
+document.addEventListener("focusout", e => { if (e.target === sugEl) setTimeout(() => { if (document.activeElement !== e.target) fecharSug(); }, 150); });
+SUG.addEventListener("pointerdown", e => e.preventDefault());   // não tira o foco do campo
+SUG.addEventListener("mousedown", e => e.preventDefault());
+SUG.addEventListener("click", e => { const k = e.target.closest("[data-k]"); if (k) escolherSug(+k.dataset.k); });   // 1 toque escolhe (sem "clique fantasma" no campo de baixo)
 document.addEventListener("keydown", e => {
+  if (e.target.dataset?.aero && !SUG.hidden && e.target === sugEl && e.key == "Enter" && sugI < 0) { e.preventDefault(); return escolherSug(0); }
   if (SUG.hidden || e.target !== sugEl) return;
   if (e.key == "ArrowDown" || e.key == "ArrowUp") { e.preventDefault(); sugI = (sugI + (e.key == "ArrowDown" ? 1 : -1) + sugL.length) % sugL.length;
     SUG.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k == sugI)); }
