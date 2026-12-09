@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1796826535">
+<link rel="stylesheet" href="estilo.css?v=1796826940">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -98,10 +98,10 @@
 
 <footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · PREÇOS POR PESSOA, SUJEITOS A DISPONIBILIDADE</div></footer>
 
-<script src="config.js?v=1796826535"></script>
+<script src="config.js?v=1796826940"></script>
 <script src="supabase.js?v=1796606450"></script>
 <script src="parser.js?v=1796606450"></script>
-<script src="conta.js?v=1796826535"></script>
+<script src="conta.js?v=1796826940"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
 const WORKER = "https://white-lake-2600.beciviagens.workers.dev";
@@ -149,7 +149,7 @@ const donoProg = p => CIAS.programas[p] || "";
 // "há 25 min", "há 3 h"
 // Dia em que o preço foi encontrado (a fonte informa só o dia, não a hora)
 const idade = s => { const m = Math.max(0, Math.round((Date.now() - Date.parse(s)) / 6e4));
-  return m < 2 ? "visto agora" : m < 60 ? `visto há ${m} min` : `visto há ${Math.round(m / 60)} h`; };
+  return m < 2 ? "visto agora" : m < 60 ? `visto há ${m} min` : m < 1440 ? `visto há ${Math.round(m / 60)} h` : `visto há ${Math.round(m / 1440)} dia(s)`; };
 
 // ---------- Abas ----------
 const ABAS = ["ofertas", "buscar", "pedidos", "admin"];
