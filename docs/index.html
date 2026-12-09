@@ -187,12 +187,14 @@ function show() {
     <div class="quero">Quero esta passagem <span>→</span></div></article>`).join("") || '<p class="aviso">Sem oportunidades agora. Volte daqui a pouco.</p>';
   fotos();
 }
+// Fotos escolhidas pela Beci (têm prioridade sobre a Wikipédia): nome da cidade → arquivo em docs/fotos
+const FOTO_BECI = { "Cidade do Panamá": "fotos/cidade-do-panama.jpg" };
 // Fotos das cidades (Wikipédia), guardadas no navegador por 30 dias
 let FOTO = {}; try { FOTO = JSON.parse(localStorage.getItem("beci_fotos2") || "{}"); } catch (e) {}
 let fotosVez = 0;
 async function fotos() {
   const vez = ++fotosVez; await new Promise(r => setTimeout(r, 50)); if (vez != fotosVez) return;   // várias chamadas seguidas: faz só a última
-  const els = [...document.querySelectorAll(".foto[data-cid]")], falta = [...new Set(els.map(e => e.dataset.cid))].filter(c => !(c in FOTO));
+  const els = [...document.querySelectorAll(".foto[data-cid]")], falta = [...new Set(els.map(e => e.dataset.cid))].filter(c => !(c in FOTO) && !FOTO_BECI[c]);
   if (falta.length) {
     const u = "https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=640&titles=" + encodeURIComponent(falta.join("|"));
     const j = await fetch(u).then(r => r.json()).catch(() => null);
@@ -205,7 +207,7 @@ async function fotos() {
       try { localStorage.setItem("beci_fotos2", JSON.stringify(FOTO)); } catch (e) {}
     }
   }
-  for (const e of els) { const f = FOTO[e.dataset.cid]; if (f) { e.style.backgroundImage = `url("${f}"), linear-gradient(135deg,#7a1f2b,#ff3b4a 60%,#ff9a76)`; e.classList.add("ok"); } }
+  for (const e of els) { const f = FOTO_BECI[e.dataset.cid] || FOTO[e.dataset.cid]; if (f) { e.style.backgroundImage = `url("${f}"), linear-gradient(135deg,#7a1f2b,#ff3b4a 60%,#ff9a76)`; e.classList.add("ok"); } }
 }
 let LIM = 48;
 let VIS = [], VOOS = [], PAX = 1;
