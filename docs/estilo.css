@@ -422,3 +422,9 @@ html,body{overflow-x:clip}
 .globo .leg{display:none}
 @media(max-width:820px){.globo p.slogan{left:0;bottom:2%;font-size:19px}}
 .globo p.slogan{max-width:none}.globo-baixo p.slogan{font-size:19px!important}
+.globo p.slogan{left:50%!important;right:auto;font-size:clamp(18px,1.75vw,24px)}
+.globo p.slogan{max-width:calc(50% + 50px)!important}
+@media(min-width:821px){.hero .globo{transform:translateX(clamp(0px,calc((100vw - 1100px) / 4),60px))}}
+.globo p.slogan{white-space:nowrap;max-width:none!important;font-size:clamp(15px,1.45vw,21px)}.globo-baixo p.slogan{font-size:17px!important}
+.globo-baixo p.slogan{font-size:15px!important;left:46%!important}
+.globo-baixo p.slogan{font-size:min(15px,3.8vw)!important}
