@@ -393,3 +393,4 @@ input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.
 .pq-tipo label:has(input:checked){background:var(--vinho3)!important;color:#fff!important}
 .pass .cia{background:#fff;border-color:transparent;color:#6b4a4e}.pass .cia b{color:#2a0d12}
 .cal-d.on{background:#fff;border-color:#fff;color:#8a1c28}.cal-d.on small{color:#8a1c28}
+.hero .pesq-destaque .pq-form .btn[type=submit]{color:#fff;font-weight:700}
