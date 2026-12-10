@@ -391,7 +391,7 @@ $("pq-res").addEventListener("click", e => {
 // ---------- Globo: países em contorno neon + conexões pelo mundo ----------
 let rotas = [];
 (function globo() {
-  const cv = $("cv"), cx = cv.getContext("2d"), parado = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const cv = $("cv"), cx = cv.getContext("2d"), parado = false; // gira sempre, mesmo com "Reduzir movimento" ligado
   const vec = (la, lo) => { const a = la * Math.PI / 180, b = lo * Math.PI / 180; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; };
   // Pontos de fundo (bem discretos)
   const N = 450, pts = [], gold = Math.PI * (3 - Math.sqrt(5));
@@ -480,6 +480,16 @@ function carregarAero() {
   }).catch(() => {});
 }
 let AEROS = [];
+// Nomes em português de cidades que a base mundial só tem em inglês
+const PT_CID = { JFK: "Nova York", EWR: "Nova York", LGA: "Nova York", LHR: "Londres", LGW: "Londres", STN: "Londres", LTN: "Londres", FCO: "Roma", CIA: "Roma",
+  MXP: "Milão", LIN: "Milão", ORY: "Paris", CDG: "Paris", MUC: "Munique", VIE: "Viena", ZRH: "Zurique", GVA: "Genebra", BRU: "Bruxelas", CPH: "Copenhague",
+  ATH: "Atenas", IST: "Istambul", SAW: "Istambul", CAI: "Cairo", NRT: "Tóquio", HND: "Tóquio", PEK: "Pequim", PKX: "Pequim", ICN: "Seul", SIN: "Singapura",
+  CPT: "Cidade do Cabo", JNB: "Joanesburgo", PTY: "Cidade do Panamá", MEX: "Cidade do México", HAV: "Havana", EZE: "Buenos Aires", AEP: "Buenos Aires",
+  DXB: "Dubai", DOH: "Doha", WAS: "Washington", IAD: "Washington", DCA: "Washington", PHL: "Filadélfia", WAW: "Varsóvia", PRG: "Praga", BUD: "Budapeste",
+  DUB: "Dublin", EDI: "Edimburgo", SVQ: "Sevilha", AGP: "Málaga", OPO: "Porto", FNC: "Funchal (Madeira)", PDL: "Ponta Delgada (Açores)", BKK: "Bangcoc",
+  SYD: "Sydney", MEL: "Melbourne", AKL: "Auckland", YYZ: "Toronto", YUL: "Montreal", NCE: "Nice", MRS: "Marselha", LYS: "Lyon", FRA: "Frankfurt", BER: "Berlim",
+  HAM: "Hamburgo", AMS: "Amsterdã", OSL: "Oslo", ARN: "Estocolmo", HEL: "Helsinque", MAD: "Madri", BCN: "Barcelona", LIS: "Lisboa", SCL: "Santiago",
+  LIM: "Lima", BOG: "Bogotá", MVD: "Montevidéu", ASU: "Assunção", CUN: "Cancún", PUJ: "Punta Cana", AUA: "Aruba", CUZ: "Cusco", USH: "Ushuaia", BRC: "Bariloche" };
 const semAc = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // Sugestões de cidades/aeroportos enquanto digita (lista própria: funciona também no Safari/iPhone)
 const SUG = document.createElement("div"); SUG.id = "sug"; SUG.hidden = true; document.body.appendChild(SUG);
@@ -496,8 +506,8 @@ async function sugerir(el, vez) {
   await carregarAero(); if (vez !== sugVez) return;   // já digitou outra letra ou já escolheu
   const q = semAc(el.value.split(",").pop().trim()); if (q.length < 2 || document.activeElement !== el) return fecharSug();
   const r = [];
-  for (const a of AEROS) { const [c, cid, pais, n] = a;
-    const p = c.toLowerCase() == q ? 0 : semAc(cid).startsWith(q) ? 1 : c.toLowerCase().startsWith(q) ? 2 : (semAc(cid) + " " + semAc(n) + " " + semAc(pais)).includes(q) ? 3 : -1;
+  for (const a of AEROS) { const [c, cid, pais, n] = a, pt = semAc(AP[c]?.[2] || PT_CID[c] || "");   // nome em português (Lisboa, Nova York…)
+    const p = c.toLowerCase() == q ? 0 : semAc(cid).startsWith(q) || (pt && pt.startsWith(q)) ? 1 : c.toLowerCase().startsWith(q) ? 2 : (semAc(cid) + " " + semAc(n) + " " + semAc(pais) + " " + pt).includes(q) ? 3 : -1;
     if (p >= 0) r.push([p * 3 + (pais == "Brazil" ? 0 : /Chile|Argentina|Portugal|United States|Peru|Uruguay|Colombia|Spain|France|Italy/.test(pais) ? 1 : 2), a]); }
   r.sort((x, y) => x[0] - y[0]); sugL = r.slice(0, 8).map(x => x[1]);
   if (!sugL.length) return fecharSug();
