@@ -45,11 +45,15 @@ jobs:
         with:
           path: data
           key: dados-${{ github.run_id }}
+      - name: Baixa fotos dos destinos novos
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python fotos.py
       - name: Publica as ofertas novas
         run: |
           git config user.name "Robô Beci"
           git config user.email "bot@users.noreply.github.com"
-          git add docs/ofertas.json
+          git add docs/ofertas.json docs/fotos
           if git diff --cached --quiet; then echo "sem mudanças"; exit 0; fi
           git commit -qm "Atualiza ofertas"
           git pull -q --rebase

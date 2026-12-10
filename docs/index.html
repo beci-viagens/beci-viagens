@@ -178,7 +178,7 @@ function show() {
   $("cont").textContent = "as melhores ofertas de hoje · 1 por destino";
   VIS = L;
   $("g").innerHTML = L.map((x, i) => `<article class="pass oport ${x.promo ? "promo" : ""}" style="--i:${Math.min(i, 12)}" data-i="${i}" tabindex="0" role="button" aria-label="Quero ${cidade(x.destino)}">
-    <div class="foto" data-cid="${cidade(x.destino)}"><span class="foto-n">${cidade(x.destino)}</span>${x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
+    <div class="foto" data-cid="${cidade(x.destino)}" data-iata="${x.destino}"><span class="foto-n">${cidade(x.destino)}</span>${x.promo ? '<span class="tagp">PROMO</span>' : ""}</div>
     <div class="rota"><div><b>${x.origem}</b><small>${cidade(x.origem)}</small></div><div class="voo"></div><div><b>${x.destino}</b><small>${x.regiao_pt}</small></div></div>
     <div class="cia">${logoCia(x.cias) || "<span>✈</span>"}Voa <b>${nomeCia(x.cias)}</b></div>
     <div class="corte"></div>
@@ -187,27 +187,37 @@ function show() {
     <div class="quero">Quero esta passagem <span>→</span></div></article>`).join("") || '<p class="aviso">Sem oportunidades agora. Volte daqui a pouco.</p>';
   fotos();
 }
-// Fotos escolhidas pela Beci (têm prioridade sobre a Wikipédia): nome da cidade → arquivo em docs/fotos
+// Fotos dos destinos. Ordem: escolhidas pela Beci → guardadas no site (docs/fotos, o robô baixa) → Wikipédia → foto padrão.
+// Nenhuma passagem fica sem imagem: se tudo falhar, vale a foto padrão de viagem.
 const FOTO_BECI = { "Cidade do Panamá": "fotos/cidade-do-panama.jpg" };
-// Fotos das cidades (Wikipédia), guardadas no navegador por 30 dias
-let FOTO = {}; try { FOTO = JSON.parse(localStorage.getItem("beci_fotos2") || "{}"); } catch (e) {}
+const FOTO_PADRAO = "fotos/padrao.jpg";
+let FOTO_SITE = null;
+const fotoSite = () => FOTO_SITE ||= fetch("fotos/fotos.json?v=" + Math.floor(Date.now() / 36e5)).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+let FOTO = {}; try { FOTO = JSON.parse(localStorage.getItem("beci_fotos3") || "{}"); } catch (e) {}
 let fotosVez = 0;
 async function fotos() {
   const vez = ++fotosVez; await new Promise(r => setTimeout(r, 50)); if (vez != fotosVez) return;   // várias chamadas seguidas: faz só a última
-  const els = [...document.querySelectorAll(".foto[data-cid]")], falta = [...new Set(els.map(e => e.dataset.cid))].filter(c => !(c in FOTO) && !FOTO_BECI[c]);
+  const els = [...document.querySelectorAll(".foto[data-cid]")], site = await fotoSite();
+  const pronta = e => FOTO_BECI[e.dataset.cid] || site[e.dataset.iata];
+  const falta = [...new Set(els.filter(e => !pronta(e) && !/^[A-Z]{3}$/.test(e.dataset.cid)).map(e => e.dataset.cid))].filter(c => !(c in FOTO));
   if (falta.length) {
-    const u = "https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=640&titles=" + encodeURIComponent(falta.join("|"));
+    const u = "https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=960&titles=" + encodeURIComponent(falta.join("|"));
     const j = await fetch(u).then(r => r.json()).catch(() => null);
     if (j?.query) {
       const nome = {}; for (const t of falta) nome[t] = t;
       for (const n of j.query.normalized || []) nome[n.to] = n.from;
       for (const r of j.query.redirects || []) for (const k in nome) if (k == r.from) nome[r.to] = nome[k];
-      for (const pg of Object.values(j.query.pages || {})) { const orig = nome[pg.title] || pg.title; const f = pg.thumbnail?.source || ""; FOTO[orig] = /\.svg|municip|map|mapa|locator|location|bandeira|flag|bras%C3%A3o|brasao|coat_of_arms|logo/i.test(f) ? "" : f; }
+      for (const pg of Object.values(j.query.pages || {})) { const orig = nome[pg.title] || pg.title; const f = pg.thumbnail?.source || ""; FOTO[orig] = /\.svg|municip|map|mapa|locator|location|bandeira|flag|bras%C3%A3o|brasao|coat_of_arms|logo/i.test(f.split("?")[0]) ? "" : f; }
       for (const t of falta) if (!(t in FOTO)) FOTO[t] = "";
-      try { localStorage.setItem("beci_fotos2", JSON.stringify(FOTO)); } catch (e) {}
+      try { localStorage.setItem("beci_fotos3", JSON.stringify(FOTO)); } catch (e) {}
     }
   }
-  for (const e of els) { const f = FOTO_BECI[e.dataset.cid] || FOTO[e.dataset.cid]; if (f) { e.style.backgroundImage = `url("${f}"), linear-gradient(135deg,#7a1f2b,#ff3b4a 60%,#ff9a76)`; e.classList.add("ok"); } }
+  if (vez != fotosVez) return;
+  for (const e of els) {
+    const f = pronta(e) || FOTO[e.dataset.cid] || FOTO_PADRAO;
+    e.style.backgroundImage = `url("${f}"), url("${FOTO_PADRAO}"), linear-gradient(135deg,#7a1f2b,#ff3b4a 60%,#ff9a76)`; e.classList.add("ok");
+    if (f != FOTO_PADRAO) { const t = new Image(); t.onerror = () => { e.style.backgroundImage = `url("${FOTO_PADRAO}"), linear-gradient(135deg,#7a1f2b,#ff3b4a 60%,#ff9a76)`; }; t.src = f; }   // foto quebrada: troca pela padrão
+  }
 }
 let LIM = 48;
 let VIS = [], VOOS = [], PAX = 1;
