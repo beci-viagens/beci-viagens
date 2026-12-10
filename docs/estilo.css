@@ -452,3 +452,4 @@ html,body{overflow-x:clip}
 .cal-d:hover{background:#ffe3e5}
 .cal-d.min{border-color:#1f9d63}.cal-d.min small{color:#1f9d63}
 .cal-d.on,.cal-d.on:hover{background:#ff3b4a;border-color:#ff3b4a;color:#fff}.cal-d.on small{color:#fff}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)!important}}
