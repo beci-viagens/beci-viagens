@@ -428,3 +428,15 @@ html,body{overflow-x:clip}
 .globo p.slogan{white-space:nowrap;max-width:none!important;font-size:clamp(15px,1.45vw,21px)}.globo-baixo p.slogan{font-size:17px!important}
 .globo-baixo p.slogan{font-size:15px!important;left:46%!important}
 .globo-baixo p.slogan{font-size:min(15px,3.8vw)!important}
+/* Janelas (checkout, login, comprovante) em branco, como o calendário */
+.modal{--creme:#2a0d12;--mut:#6b4a4e;--fraco:#9a7a7e;--linha:rgba(90,20,24,.14);--vidro:#f6e9ea;--vidro2:#ffe3e5;--bg2:#fff;--cartao2:#fff4f4;--borda:rgba(90,20,24,.16);
+  background:#fff;color:#2a0d12;border:0;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.modal input:not([type=checkbox]):not([type=radio]),.modal select,.modal textarea{background-color:#fff;color:#2a0d12;border:1px solid rgba(90,20,24,.2);border-radius:12px}
+.modal input:focus,.modal select:focus,.modal textarea:focus{outline:none;border-color:#ff3b4a;box-shadow:0 0 0 3px rgba(255,59,74,.15)}
+.modal input::placeholder,.modal textarea::placeholder{color:#b39a9d}
+.modal input[type=date]::-webkit-calendar-picker-indicator{filter:none}
+.modal .pax{background:#fffafa}.modal .pax legend{color:#8a1c28}
+.modal .btn.pri,.modal .btn.wa{color:#fff}
+.modal .btn.sec{background:#f6e9ea;color:#8a1c28;border:0}.modal .btn.sec:hover{background:#ffd9dc}
+.modal .x{background:#f6e9ea;color:#8a1c28;border:0}
+.modal .rc-valor b{color:#e0283a}.modal .erro{color:#d61f30}
