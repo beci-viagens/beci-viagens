@@ -1,0 +1,9 @@
+Beci Viagens - vídeo 3D no After Effects
+
+1. Descompacte a pasta inteira (beci-3d.jsx + retangulos.json + pasta "imagens" juntos).
+2. No After Effects: Arquivo > Scripts > Executar arquivo de script... (File > Scripts > Run Script File...)
+   e escolha o beci-3d.jsx.
+3. Ele cria a composição "Beci 3D" (1920x1080, 30 qps, 35 s) e abre na tela.
+
+Dica: se aparecer aviso de permissão, ative em
+Editar > Preferências > Script e expressões > "Permitir que scripts gravem arquivos e acessem a rede".
