@@ -440,3 +440,15 @@ html,body{overflow-x:clip}
 .modal .btn.sec{background:#f6e9ea;color:#8a1c28;border:0}.modal .btn.sec:hover{background:#ffd9dc}
 .modal .x{background:#f6e9ea;color:#8a1c28;border:0}
 .modal .rc-valor b{color:#e0283a}.modal .erro{color:#d61f30}
+/* Quadros dos voos e faixa de preços por dia em branco */
+.v.pq,.cal{--creme:#2a0d12;--mut:#6b4a4e;--fraco:#9a7a7e;--linha:rgba(90,20,24,.12);--verm2:#e0283a;color:#2a0d12}
+.v.pq,.v.pq:first-child{background:#fff;border:1px solid transparent;box-shadow:0 10px 30px -14px rgba(0,0,0,.5)}
+.v.pq:hover{border-color:#ff3b4a}
+.v.pq.sel{background:#fff4f4;border:2px solid #ff3b4a}
+.v.pq .ic{box-shadow:0 0 0 1px rgba(90,20,24,.1);border-radius:8px}
+.cal{background:#fff;border:0;box-shadow:0 10px 30px -14px rgba(0,0,0,.5)}
+.cal-nav{border-color:rgba(90,20,24,.2);background:#f6e9ea;color:#8a1c28}
+.cal-d{background:#fff;border-color:rgba(90,20,24,.15);color:#2a0d12}
+.cal-d:hover{background:#ffe3e5}
+.cal-d.min{border-color:#1f9d63}.cal-d.min small{color:#1f9d63}
+.cal-d.on,.cal-d.on:hover{background:#ff3b4a;border-color:#ff3b4a;color:#fff}.cal-d.on small{color:#fff}
