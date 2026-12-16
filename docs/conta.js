@@ -157,10 +157,10 @@
   // ---------- Pedido de cotação a partir de uma oferta ----------
   function pedir(of) {
     if (!eu) { depoisDoLogin = () => pedir(of); return abrirLogin(); }
-    const rota = `${of.origem} → ${of.destino}`, compra = !!(of.valor && PAG.ativo && WK);
+    const rota = `${of.origem} → ${of.destino}`, compra = !!(of.valor && PAG.ativo && WK), reservaWa = !!(of.valor && !compra && C.whatsapp), fixo = compra || reservaWa;
     $("dlg").innerHTML = `<form class="modal" id="f-ped">
       <button type="button" class="x" aria-label="Fechar">×</button>
-      <div class="eyebrow">${compra ? "Reservar e pagar" : "Pedir cotação"}</div>
+      <div class="eyebrow">${compra ? "Reservar e pagar" : reservaWa ? "Reservar este voo" : "Pedir cotação"}</div>
       <div class="resumo"><b>${esc(rota)}</b><span>${esc(of.cidade || "")}</span>
         <small>${esc(of.resumo || "")}</small></div>
       <div class="lin"><label>Nome<input id="p-nome" required value="${esc(eu.nome)}"></label>
@@ -170,43 +170,56 @@
         <label>Bebês <small>0–1</small><input id="p-bb" type="number" min="0" max="9" value="0"></label></div>
       <div class="eyebrow">Dados dos passageiros <small>· usados na emissão</small></div>
       <div id="p-pax"></div>
-      <div class="lin"${compra ? " hidden" : ""}><label>Ida<input id="p-ida" type="date" value="${esc(of.data || "")}"></label>
+      <div class="lin"${fixo ? " hidden" : ""}><label>Ida<input id="p-ida" type="date" value="${esc(of.data || "")}"></label>
         <label>Volta <small>(opcional)</small><input id="p-volta" type="date" value="${esc(of.volta || "")}"></label></div>
-      <div class="lin"${compra ? " hidden" : ""}><label>Classe<select id="p-cl"><option>Econômica</option><option>Premium economy</option><option>Executiva</option><option>Primeira classe</option></select></label>
+      <div class="lin"${fixo ? " hidden" : ""}><label>Classe<select id="p-cl"><option>Econômica</option><option>Premium economy</option><option>Executiva</option><option>Primeira classe</option></select></label>
         <label>Bagagem<select id="p-bag"><option>Só bagagem de mão</option><option>1 mala despachada</option><option>2 malas despachadas</option></select></label></div>
-      <label class="chk"${compra ? " hidden" : ""}><input type="checkbox" id="p-flex"> Tenho flexibilidade de datas (±3 dias)</label>
-      <label>Observações<textarea id="p-obs" rows="${compra ? 2 : 3}" placeholder="${compra ? "Assento, necessidades especiais…" : "Horário preferido, assento, hotel, transfer…"}"></textarea></label>
-      ${compra ? `<div class="rc-bloco rc-valor"><span>Total a pagar</span><b id="p-total"></b><small>com taxas de embarque · tarifa econômica</small></div>` : ""}
+      <label class="chk"${fixo ? " hidden" : ""}><input type="checkbox" id="p-flex"> Tenho flexibilidade de datas (±3 dias)</label>
+      <label>Observações<textarea id="p-obs" rows="${fixo ? 2 : 3}" placeholder="${fixo ? "Assento, necessidades especiais…" : "Horário preferido, assento, hotel, transfer…"}"></textarea></label>
+      ${fixo ? `<div class="rc-bloco rc-valor"><span>${compra ? "Total a pagar" : "Valor total"}</span><b id="p-total"></b><small>com taxas de embarque · tarifa econômica</small></div>` : ""}
       <p class="erro" id="p-erro" hidden></p>
       ${compra ? `<div class="rc-bts"><button class="btn pri" type="submit" data-pagar="pix">Pagar com Pix</button>
         <button class="btn sec" type="submit" data-pagar="cartao">Pagar com cartão · até ${PAG.maxParcelas || 12}x</button></div>
         <small class="rc-rodape">Pagamento seguro pela InfinitePay. No cartão, a taxa da operadora é somada ao valor. Emissão em até ${PRAZO} após o pagamento.</small>`
+        : reservaWa ? `<button class="btn pri" type="submit">Finalizar compra pelo WhatsApp</button><small class="rc-rodape">Ao confirmar, você vai para o WhatsApp da Beci com a mensagem pronta: é só apertar enviar.</small>`
         : `<button class="btn pri" type="submit">Enviar pelo WhatsApp</button>`}
     </form>`;
     abrirDlg();
     const totalAgora = () => of.valor * Math.max(1, (+$("p-ad").value || 0) + (+$("p-cr").value || 0));
     desenharPax();
-    const at = () => { if (compra) $("p-total").textContent = reais(totalAgora()); desenharPax(); };
-    if (compra) $("p-total").textContent = reais(totalAgora());
+    const at = () => { if (fixo) $("p-total").textContent = reais(totalAgora()); desenharPax(); };
+    if (fixo) $("p-total").textContent = reais(totalAgora());
     ["p-ad", "p-cr", "p-bb"].forEach(i => $(i).oninput = $(i).onchange = at);
     $("f-ped").onsubmit = async e => {
       e.preventDefault(); const b = e.submitter;
       const passageiros = lerPax(), ruim = passageiros.findIndex(x => !cpfOk(x.cpf));
       if (ruim >= 0) { $("p-erro").textContent = `CPF do passageiro ${ruim + 1} está inválido.`; $("p-erro").hidden = false; return; }
       b.disabled = true;
+      const janela = reservaWa ? window.open("", "_blank") : null;   // abre já no clique (senão o navegador bloqueia)
       const p = { oferta: of, passageiros, nome: $("p-nome").value, telefone: $("p-tel").value, adultos: +$("p-ad").value, criancas: +$("p-cr").value,
         bebes: +$("p-bb").value, data_ida: $("p-ida").value || null, data_volta: $("p-volta").value || null, flexivel: $("p-flex").checked,
         classe: $("p-cl").value, bagagem: $("p-bag").value, obs: $("p-obs").value };
       try {
         const salvo = await API.salvarPedido(p);
         if (compra) { of.pessoas = p.adultos + p.criancas; return pagar({ ...p, ...salvo, oferta: of }, totalAgora(), b, "p-erro"); }
+        if (reservaWa) {   // reserva com código + mensagem pronta no WhatsApp para finalizar a compra
+          of.pessoas = p.adultos + p.criancas;
+          const cod = codigo(salvo.id), total = totalAgora(), ida = p.data_ida || of.data;
+          const voos = String(of.resumo || "").split(" | ").filter(Boolean).map(x => "✈️ " + x);
+          const msg = [`Olá, Beci Viagens! Meu nome é ${p.nome}.`, `Quero viajar de ${of.origem} para ${of.destino}${of.cidade ? " (" + of.cidade + ")" : ""}${voos.length ? ", no voo abaixo" : ida ? ", no dia " + dBR(ida) : ""}, no valor de *${reais(total)}*${of.pessoas > 1 ? " (" + of.pessoas + " pessoas)" : ""}, e quero finalizar a compra.`,
+            ...voos, ``, `Código da reserva: *${cod}*`].join("\n");
+          const link = `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}`;
+          mostrarComprovante({ ...p, ...salvo, oferta: of, viaWa: true }, link);
+          if (janela && !janela.closed) janela.location.href = link; else location.href = link;
+          return;
+        }
         const pax = [`${p.adultos} adulto(s)`, p.criancas && `${p.criancas} criança(s)`, p.bebes && `${p.bebes} bebê(s)`].filter(Boolean).join(", ");
         const msg = [`Olá, Beci Viagens! Quero cotar esta passagem ✈️`, ``, `*${rota}* ${of.cidade ? "(" + of.cidade + ")" : ""}`, of.resumo || null, ``,
           `👤 ${p.nome}`, `📱 ${p.telefone}`, `👨‍👩‍👧 ${pax}`, `📅 Ida: ${dBR(p.data_ida)}${p.data_volta ? " · Volta: " + dBR(p.data_volta) : " · Só ida"}${p.flexivel ? " (flexível ±3 dias)" : ""}`,
           `💺 ${p.classe} · 🧳 ${p.bagagem}`, p.obs ? `📝 ${p.obs}` : null, ``, `*Passageiros:*`, paxTexto(passageiros), ``, `Pedido nº ${salvo.id}`].filter(x => x != null).join("\n");
         const link = C.whatsapp ? `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}` : "";
         mostrarComprovante({ ...p, ...salvo, oferta: of }, link);
-      } catch (err) { $("p-erro").textContent = err.message; $("p-erro").hidden = false; b.disabled = false; }
+      } catch (err) { janela?.close(); $("p-erro").textContent = err.message; $("p-erro").hidden = false; b.disabled = false; }
     };
   }
 
@@ -229,14 +242,15 @@
         <small>${p.adultos} adulto(s)${p.criancas ? ", " + p.criancas + " criança(s)" : ""}${p.bebes ? ", " + p.bebes + " bebê(s)" : ""} · ${esc(p.classe || "Econômica")} · ${esc(p.bagagem || "")}</small></div>
       ${total ? `<div class="rc-bloco rc-valor"><span>Valor da reserva</span><b>${reais(total)}</b><small>${pessoas > 1 ? reais(of.valor) + " por pessoa · " : ""}com taxas de embarque</small></div>` : ""}
       <div class="rc-garantia"><b>Nossa garantia:</b> se o voo escolhido não estiver mais disponível no momento da emissão, oferecemos outra opção equivalente ou devolvemos <b>100% do valor</b>.</div>
-      <small class="rc-rodape">Este comprovante confirma o recebimento da sua reserva. O bilhete aéreo (com localizador) é emitido pela Beci Viagens no prazo acima.</small>
+      <small class="rc-rodape">Este comprovante confirma o recebimento da sua reserva. ${p.viaWa ? "A compra é finalizada pelo WhatsApp da Beci; depois do pagamento, o bilhete (com localizador) é emitido em até " + PRAZO + "." : "O bilhete aéreo (com localizador) é emitido pela Beci Viagens no prazo acima."}</small>
       <div class="rc-bts nao-imprime"><button type="button" class="btn pri" id="rc-print">Salvar em PDF / Imprimir</button>
-        ${link ? `<a class="btn sec wa" href="${link}" target="_blank" rel="noopener">Falar com a Beci no WhatsApp</a>` : ""}</div></div>`;
+        ${link ? `<a class="btn sec wa" href="${link}" target="_blank" rel="noopener">${p.viaWa ? "Enviar no WhatsApp e finalizar" : "Falar com a Beci no WhatsApp"}</a>` : ""}</div></div>`;
     abrirDlg();
     $("rc-print").onclick = () => window.print();
     const st = document.querySelector("#recibo .rc-status");
     if (p.pago) st.innerHTML = `✅ <b>Pagamento confirmado${p.pago.valor_pago ? " (" + reais(p.pago.valor_pago) + (p.pago.parcelas > 1 ? " em " + p.pago.parcelas + "x" : "") + ")" : ""}.</b> Sua passagem será emitida em até <b>${PRAZO}</b> e o <b>localizador</b> será enviado por WhatsApp e e-mail.`
       + (p.pago.recibo ? ` <a href="${esc(p.pago.recibo)}" target="_blank" rel="noopener">Ver recibo do pagamento</a>` : "");
+    else if (p.viaWa) st.innerHTML = `📲 <b>Reserva criada.</b> Envie a mensagem no WhatsApp da Beci com o código <b>${codigo(p.id)}</b> para finalizar a compra.`;
     else if (total && PAG.ativo && WK) {
       st.innerHTML = `⏳ <b>Reserva recebida.</b> Conclua o pagamento para garantir a emissão em até <b>${PRAZO}</b>.`;
       st.insertAdjacentHTML("afterend", `<div class="rc-pagar nao-imprime"><b>Pagar agora</b>
