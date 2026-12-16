@@ -92,7 +92,7 @@ def buscar(cfg, key):
     cache = {k: v for k, v in cache.items() if k in validos}       # meses que já passaram saem do cache
     os.makedirs("data", exist_ok=True)
     json.dump(cache, open(CACHE, "w"))
-    return [o for k, v in cache.items() if not v["erro"] and agora - em(k) < timedelta(hours=36) for o in v["ofertas"]]
+    return [o for k, v in cache.items() if not v["erro"] and agora - em(k) < timedelta(hours=24) for o in v["ofertas"]]
 
 
 # ---------- Preços reais em dinheiro (Travelpayouts / Aviasales, grátis) ----------
