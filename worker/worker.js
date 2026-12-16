@@ -34,7 +34,7 @@ async function milheiros() {
 }
 async function voosEmMilhas(ors, des, data, env, ate) {   // ate: último dia (para buscar um período de uma vez)
   if (!env.SEATS_AERO_KEY) return [];
-  const janela = +(env.FRESCOR_MIN || 43200) * 6e4;   // mostra o mesmo que o Seats.aero (padrão: vistos nos últimos 30 dias); cada voo leva a hora em que foi visto
+  const janela = +(env.FRESCOR_MIN || 1440) * 6e4;   // só vagas atualizadas: vistas pelo Seats.aero nas últimas 24 h (cada voo leva a hora em que foi visto)
   const u = new URL("https://seats.aero/partnerapi/search");
   u.search = new URLSearchParams({ origin_airport: ors.join(","), destination_airport: des.join(","), start_date: data, end_date: ate || data,
     cabins: "economy", include_trips: "true", take: "500" });
