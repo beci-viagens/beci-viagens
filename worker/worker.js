@@ -173,12 +173,12 @@ async function buscaPublica(q, env, cors, dono = false) {
   for (const v of daBeci) {
     const m = merc.get(chaveVoo(v));
     if (m) { const alvo = Math.floor(Math.min(m * (1 - desc / 100), m - 10) / 10) * 10, piso = Math.ceil(v.custo * (1 + mmin / 100) / 10) * 10;
-      v.preco = Math.max(piso, Math.min(v.preco, alvo)); v.mercado = m; }   // mercado mais barato: acompanha (sem passar do piso); mais caro: fica o preço das milhas
-    delete v.custo;   // o custo nunca vai para o cliente
-    if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo };
-    delete v._int;    // milhas e programa só para o dono
+      if (alvo < piso) { v.fora = true; continue; }   // abaixo do Skyscanner daria prejuízo: não mostra
+      v.preco = alvo; v.mercado = m; }   // sempre abaixo do mercado (Skyscanner): DESCONTO %, mín. R$ 10
   }
-  const todos = env.SO_MILHAS === "0" ? [...daBeci, ...vivo.filter(v => !ja.has(chaveVoo(v)))] : daBeci;   // padrão: só os voos do Seats.aero (os que a Beci emite)
+  const beci = daBeci.filter(v => !v.fora);
+  for (const v of beci) { delete v.custo; /* o custo nunca vai para o cliente; milhas só para o dono */ if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo }; delete v._int; }
+  const todos = env.SO_MILHAS === "0" ? [...beci, ...vivo.filter(v => !ja.has(chaveVoo(v)))] : beci;   // padrão: só os voos do Seats.aero (os que a Beci emite)
   todos.sort((a, b) => a.preco - b.preco);
   return json({ voos: todos.slice(0, 80) }, { ...cors, "Cache-Control": dono ? "no-store" : "public, max-age=120", Vary: "X-Dono" });
 }
