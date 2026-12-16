@@ -137,6 +137,15 @@ const EMITE_POR = {
   EK: ["emirates", "qantas"], EY: ["etihad", "american"], AR: ["delta", "flyingblue", "aeromexico"],
 };
 const ehDono = (req, env) => !!env.DONO_CHAVE && req.headers.get("X-Dono") === env.DONO_CHAVE;
+// Dono logado no site (Supabase, papel admin): vê milhas, programa, taxas, custo e lucro de cada voo
+async function ehAdmin(req, env) {
+  const tok = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+  if (!tok || !env.SUPABASE_URL) return false;
+  const sb = path => fetch(env.SUPABASE_URL + path, { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: "Bearer " + tok } });
+  const ru = await sb("/auth/v1/user").catch(() => null), user = ru?.ok ? await ru.json() : null;
+  const perfil = user ? (await (await sb(`/rest/v1/perfis?select=papel&id=eq.${user.id}`)).json().catch(() => []))[0] : null;
+  return perfil?.papel === "admin";
+}
 async function infoDono(req, env, cors) {
   if (!ehDono(req, env)) return json({ erro: "Chave do dono incorreta." }, cors, 401);
   return json({ ok: true, milheiros: await milheiros(), emite_por: EMITE_POR, margem_min: +(env.MARGEM_MIN || 5) }, { ...cors, "Cache-Control": "no-store" });
@@ -154,7 +163,7 @@ async function buscaPublica(q, env, cors, dono = false) {
     const r = await fetch(u, { headers: { "X-Access-Token": env.TRAVELPAYOUTS_TOKEN } });
     return r.ok ? (await r.json()).data || [] : [];
   }));
-  const vistos = new Set(), voos = [], mercadoVelho = [];
+  const vistos = new Set(), voos = [];
   for (const d of resp.flat()) {
     const k = `${d.airline}${d.flight_number}${d.departure_at}`;
     if (vistos.has(k) || !String(d.departure_at).startsWith(data)) continue;
@@ -162,7 +171,8 @@ async function buscaPublica(q, env, cors, dono = false) {
     const busca = /search_date=(\d{2})(\d{2})(\d{4})/.exec(d.link || "");
     const vistoTP = busca ? Date.UTC(+busca[3], +busca[2] - 1, +busca[1]) : 0;
     const atrasado = !vistoTP || Date.now() - vistoTP > (+(env.MERCADO_MAX_DIAS ?? 1) + 1) * 864e5;   // visto antes de ontem: não serve para comparar
-    (atrasado ? mercadoVelho : voos).push({ origem: d.origin_airport || d.origin, destino: d.destination_airport || d.destination, cias: d.airline, voo: d.flight_number,
+    if (atrasado) continue;
+    voos.push({ origem: d.origin_airport || d.origin, destino: d.destination_airport || d.destination, cias: d.airline, voo: d.flight_number,
       sai: String(d.departure_at).slice(11, 16), duracao: d.duration_to || d.duration || 0, paradas: d.transfers ?? 0,
       preco: Math.round(d.price), visto: busca ? `${busca[3]}-${busca[2]}-${busca[1]}` : null });
   }
@@ -185,12 +195,7 @@ async function buscaPublica(q, env, cors, dono = false) {
   }
   const beci = daBeci.filter(v => !v.fora);
   for (const v of beci) { delete v.custo; delete v.velho; /* o custo nunca vai para o cliente; milhas só para o dono */ if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo }; delete v._int; }
-  let todos = env.SO_MILHAS === "0" ? [...beci, ...vivo.filter(v => !ja.has(chaveVoo(v)))] : beci;   // padrão: só os voos do Seats.aero (os que a Beci emite)
-  if (!todos.length) {   // NUNCA vazio: sem voo por milhas, mostra os voos do mercado com o preço da Beci abaixo dele (a Beci confere no WhatsApp antes de cobrar)
-    const base = [...doMercado.values()].length ? [...doMercado.values()] : (() => { const m = new Map();
-      for (const v of mercadoVelho) { v.voo = `${v.cias}${v.voo}`; const k = chaveVoo(v); if (!m.has(k) || m.get(k).preco > v.preco) m.set(k, v); } return [...m.values()]; })();
-    todos = base.map(v => ({ ...v, preco: Math.floor(Math.min(v.preco * (1 - desc / 100), v.preco - 10) / 10) * 10, mercado: v.preco, dia: data, consulta: true }));
-  }
+  const todos = env.SO_MILHAS === "0" ? [...beci, ...vivo.filter(v => !ja.has(chaveVoo(v)))] : beci;   // padrão: só os voos do Seats.aero (os que a Beci emite)
   todos.sort((a, b) => a.preco - b.preco);
   return json({ voos: todos.slice(0, 80) }, { ...cors, "Cache-Control": dono ? "no-store" : "public, max-age=120", Vary: "X-Dono" });
 }
@@ -343,7 +348,7 @@ export default {
       if (modo === "email" && req.method === "POST") return await avisarEmail(req, env, cors);
       if (modo === "dono") return await infoDono(req, env, cors);
       if (modo === "verificar") return await verificarPagamento(q, env, cors);
-      return modo === "aovivo" ? await buscaAoVivo(q, env, cors) : modo === "publico" ? await buscaPublica(q, env, cors, ehDono(req, env)) : await buscaMilhas(req, q, env, cors);
+      return modo === "aovivo" ? await buscaAoVivo(q, env, cors) : modo === "publico" ? await buscaPublica(q, env, cors, ehDono(req, env) || await ehAdmin(req, env).catch(() => false)) : await buscaMilhas(req, q, env, cors);
     } catch (e) { return json({ erro: "Falha na busca. Tente de novo em instantes.", ...(env.DEBUG ? { detalhe: String(e.stack || e) } : {}) }, cors, 502); }
   },
 };

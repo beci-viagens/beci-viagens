@@ -291,10 +291,11 @@ const durTxt = m => m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")
 const recente = v => !!v.visto || !!v.consulta;   // o servidor já manda o mais recente que existe
 // Prioridade: preços de hoje/ontem; se não houver nenhum, mostra os de até 7 dias (marcados "a confirmar")
 const diasDe = v => v.visto ? Math.round((Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - Date.parse(String(v.visto).slice(0, 10))) / 864e5) : 99;
-const buscarTrecho = (or, de, data) => fetch(`${WORKER}?modo=publico&origem=${or}&destino=${de}&data=${data}`).then(r => r.json()).then(j => {
+const buscarTrecho = async (or, de, data) => { const tk = admin() ? await window.Conta.token().catch(() => null) : null;   // dona logada: vê a conta das milhas
+  return fetch(`${WORKER}?modo=publico&origem=${or}&destino=${de}&data=${data}${tk ? "&dona=1" : ""}`, tk ? { headers: { Authorization: "Bearer " + tk }, cache: "no-store" } : {}).then(r => r.json()).then(j => {
   if (j.erro) throw new Error(j.erro);
   return (j.voos || []).filter(recente);
-});
+}); };
 
 // Sem preço no dia escolhido: sugere outras datas com preço ATUAL (até 10 dias antes e depois)
 async function datasProximas(or, de, data, leg) {
@@ -328,7 +329,7 @@ async function blocoTrecho(leg, or, de, data, f) {
   if (!v.length) return cal + tit + await datasProximas(or, de, data, leg);
   return cal + tit + v.map((x, i) => `<div class="v pq${f.iv && SEL[leg] === i ? " sel" : ""}" data-leg="${leg}" data-i="${i}" tabindex="0" role="button">
     <div class="hr"><div class="hr-lg">${logoCia(x.cias)}</div>${x.sai}</div>
-    <div class="det">${x.origem} → ${x.destino} · ${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""}<br>${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + durTxt(x.duracao) + " DE VIAGEM" : ""}${x.visto ? " · " + idade(x.visto).toUpperCase() : ""}${x.confirmar ? '<br><span class="conf">⚠ preço a confirmar na cotação</span>' : ""}</div>
+    <div class="det">${x.origem} → ${x.destino} · ${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""}<br>${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + durTxt(x.duracao) + " DE VIAGEM" : ""}${x.visto ? " · " + idade(x.visto).toUpperCase() : ""}${x.confirmar ? '<br><span class="conf">⚠ preço a confirmar na cotação</span>' : ""}${x.interno ? `<br><span class="conf">🔒 ${nome(x.interno.programa)}: ${fmt(x.interno.milhas)} mi × ${brl2(x.interno.milheiro)}/mil + ${brl(x.interno.taxas)} taxas = custo ${brl(x.interno.custo)} · lucro ${brl(x.interno.lucro)}${x.mercado ? " · mercado " + brl(x.mercado) : ""}</span>` : ""}</div>
     <div class="rs"><b>${brl(x.preco * f.pax)}</b><small>${f.pax > 1 ? "total" : "por pessoa"} · a partir de</small><span class="quero-btn">${f.iv ? (SEL[leg] === i ? "✓ Escolhido" : "Escolher este voo") : "Quero este voo →"}</span></div></div>`).join("");
 }
 const resumoVoo = x => `${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""} · ${x.origem}→${x.destino} · sai ${x.sai} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + durTxt(x.duracao) : ""} · ${brl(x.preco)}`;
