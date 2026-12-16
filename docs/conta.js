@@ -205,9 +205,8 @@
         if (reservaWa) {   // reserva com código + mensagem pronta no WhatsApp para finalizar a compra
           of.pessoas = p.adultos + p.criancas;
           const cod = codigo(salvo.id), total = totalAgora(), ida = p.data_ida || of.data;
-          const voos = String(of.resumo || "").split(" | ").filter(Boolean).map(x => "✈️ " + x);
-          const msg = [`Olá, Beci Viagens! Meu nome é ${p.nome}.`, `Quero viajar de ${of.origem} para ${of.destino}${of.cidade ? " (" + of.cidade + ")" : ""}${voos.length ? ", no voo abaixo" : ida ? ", no dia " + dBR(ida) : ""}, no valor de *${reais(total)}*${of.pessoas > 1 ? " (" + of.pessoas + " pessoas)" : ""}, e quero finalizar a compra.`,
-            ...voos, ``, `Código da reserva: *${cod}*`].join("\n");
+          const datas = dBR(ida) + (of.volta || p.data_volta ? " a " + dBR(of.volta || p.data_volta) : "");
+          const msg = `Olá! Meu nome é ${p.nome} e quero finalizar a compra da reserva *${cod}*: ${of.origem} → ${of.cidade || of.destino}, ${datas}, ${reais(total)}${of.pessoas > 1 ? " (" + of.pessoas + " pessoas)" : ""}.`;
           const link = `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}`;
           mostrarComprovante({ ...p, ...salvo, oferta: of, viaWa: true }, link);
           if (janela && !janela.closed) janela.location.href = link; else location.href = link;
