@@ -156,6 +156,8 @@ async function buscaPublica(q, env, cors, dono = false) {
     if (vistos.has(k) || !String(d.departure_at).startsWith(data)) continue;
     vistos.add(k);
     const busca = /search_date=(\d{2})(\d{2})(\d{4})/.exec(d.link || "");
+    const vistoTP = busca ? Date.UTC(+busca[3], +busca[2] - 1, +busca[1]) : 0;
+    if (!vistoTP || Date.now() - vistoTP > (+(env.MERCADO_MAX_DIAS ?? 1) + 1) * 864e5) continue;   // preço atrasado (visto antes de ontem): não usa
     voos.push({ origem: d.origin_airport || d.origin, destino: d.destination_airport || d.destination, cias: d.airline, voo: d.flight_number,
       sai: String(d.departure_at).slice(11, 16), duracao: d.duration_to || d.duration || 0, paradas: d.transfers ?? 0,
       preco: Math.round(d.price), visto: busca ? `${busca[3]}-${busca[2]}-${busca[1]}` : null });
