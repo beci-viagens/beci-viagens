@@ -288,7 +288,7 @@ const tipoUI = () => { const iv = idaEVolta(); $("pq-volta-l").hidden = !iv; $("
 document.querySelectorAll('[name="pq-tipo"]').forEach(r => r.onchange = tipoUI); tipoUI();
 const durTxt = m => m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : "";
 // Só preços de HOJE ou ONTEM (mais antigos provavelmente já mudaram)
-const recente = v => !!v.visto;   // o servidor já manda só o que o Seats.aero viu agora
+const recente = v => !!v.visto || !!v.consulta;   // o servidor já manda o mais recente que existe
 // Prioridade: preços de hoje/ontem; se não houver nenhum, mostra os de até 7 dias (marcados "a confirmar")
 const diasDe = v => v.visto ? Math.round((Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - Date.parse(String(v.visto).slice(0, 10))) / 864e5) : 99;
 const buscarTrecho = (or, de, data) => fetch(`${WORKER}?modo=publico&origem=${or}&destino=${de}&data=${data}`).then(r => r.json()).then(j => {
