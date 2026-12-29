@@ -14,8 +14,14 @@ window.BECI = {
   // Pagamento pela InfinitePay (dinheiro na hora). A InfiniteTag fica no servidor (Cloudflare),
   // na variável INFINITEPAY_HANDLE. No cartão a taxa é repassada ao cliente (variável TAXA_CARTAO, %).
   // ativo: false → sem checkout no site: o cliente reserva e finaliza a compra pelo WhatsApp (o código do pagamento continua guardado).
-  // Bagagem despachada (23 kg): valor de 1 mala, por trecho e por pessoa, somado ao total na compra. Ajuste com o preço real.
-  bagagem: { nacional: 150, internacional: 450 },
+  // Bagagem despachada (23 kg): valor de 1 mala, por trecho e por pessoa, por companhia e região (fontes oficiais, dez/2026).
+  // A 2ª mala custa 20% a mais. Ajuste aqui quando as companhias mudarem os preços.
+  bagagem: {
+    LA: { nacional: 160, americaSul: 250, outros: 450 },   // LATAM
+    G3: { nacional: 165, americaSul: 300, outros: 450 },   // GOL
+    AD: { nacional: 150, americaSul: 170, outros: 330 },   // Azul
+    padrao: { nacional: 165, americaSul: 300, outros: 450 } // outras companhias
+  },
   pagamento: {
     ativo: true,
     maxParcelas: 12,

@@ -200,7 +200,10 @@
   // ---------- Pedido de cotação a partir de uma oferta ----------
   function pedir(of) {
     if (!eu) { depoisDoLogin = () => pedir(of); return abrirLogin(); }
-    const B = C.bagagem || {}, precoMala = of.nacional === false ? +(B.internacional || 450) : +(B.nacional || 150);   // valor de 1 mala despachada por trecho
+    // Bagagem: preço de 1 mala por trecho, pela companhia e região de cada trecho (config.js); a 2ª mala custa 20% a mais
+    const B = C.bagagem || {}, regs = of.trechos?.length ? of.trechos : [{ cias: of.cias, reg: of.nacional === false ? "outros" : "nacional" }, ...(of.volta ? [{ cias: of.cias, reg: of.nacional === false ? "outros" : "nacional" }] : [])];
+    const malaTrecho = t => { const tab = B[String(t.cias || "").split(",")[0]] || B.padrao || {}; return +(tab[t.reg || "nacional"] || (t.reg == "nacional" ? 165 : 450)); };
+    const mala1 = regs.reduce((a, t) => a + malaTrecho(t), 0), mala2 = Math.round(mala1 * 1.2);   // por pessoa, somando os trechos
     const rota = `${of.origem} → ${of.destino}`, compra = !!(of.valor && PAG.ativo && WK), reservaWa = !!(of.valor && !compra && C.whatsapp), fixo = compra || reservaWa;
     $("dlg").innerHTML = `<form class="modal" id="f-ped">
       <button type="button" class="x" aria-label="Fechar">×</button>
@@ -224,8 +227,8 @@
       <label class="chk"${fixo ? " hidden" : ""}><input type="checkbox" id="p-flex"> Tenho flexibilidade de datas (±3 dias)</label>
       ${fixo ? `<label class="bag-campo">Adicionar bagagem despachada <small>(23 kg por mala)</small><select id="p-bag">
         <option value="Só bagagem de mão" data-n="0">Só bagagem de mão (incluída)</option>
-        <option value="1 mala despachada" data-n="1">1 mala por pessoa · + ${reais(precoMala)} por trecho</option>
-        <option value="2 malas despachadas" data-n="2">2 malas por pessoa · + ${reais(precoMala * 2)} por trecho</option></select></label>` : ""}
+        <option value="1 mala despachada" data-n="1">1 mala por pessoa · + ${reais(mala1)}${regs.length > 1 ? " (ida e volta)" : ""}</option>
+        <option value="2 malas despachadas" data-n="2">2 malas por pessoa · + ${reais(mala1 + mala2)}${regs.length > 1 ? " (ida e volta)" : ""}</option></select></label>` : ""}
       <label>Observações<textarea id="p-obs" rows="${fixo ? 2 : 3}" placeholder="${fixo ? "Assento, necessidades especiais…" : "Horário preferido, assento, hotel, transfer…"}"></textarea></label>
       ${fixo ? `<div class="rc-bloco rc-valor"><span>${compra ? "Total a pagar no Pix" : "Valor total no Pix"}</span><b id="p-total"></b><small>com taxas de embarque · tarifa econômica<span id="p-bag-tot"></span></small>
         <details class="parc"><summary>Ver detalhes do parcelamento</summary><div id="p-parc"></div><small>Valores aproximados, com os juros do parcelamento. O valor exato de cada parcela aparece na tela de pagamento.</small></details></div>` : ""}
@@ -237,14 +240,14 @@
         : `<button class="btn wa btn-compra" type="submit">${ICO_WA} Enviar pelo WhatsApp</button>`}
     </form>`;
     abrirDlg();
-    const pessoasPag = () => Math.max(1, (+$("p-ad").value || 0) + (+$("p-cr").value || 0)), trechosN = of.trechos?.length || (of.volta ? 2 : 1);
-    const malas = () => fixo ? +($("p-bag").selectedOptions[0]?.dataset.n || 0) : 0;
-    const totalAgora = () => of.valor * pessoasPag() + malas() * precoMala * trechosN * pessoasPag();   // bagagem: por mala, por trecho, por pessoa
+    const pessoasPag = () => Math.max(1, (+$("p-ad").value || 0) + (+$("p-cr").value || 0));
+    const malas = () => fixo ? +($("p-bag").selectedOptions[0]?.dataset.n || 0) : 0, valorMalas = () => [0, mala1, mala1 + mala2][malas()] * pessoasPag();
+    const totalAgora = () => of.valor * pessoasPag() + valorMalas();   // bagagem: por pessoa, somando os trechos
     desenharPax();
     const TX = C.taxasCartao || [4.2, 6.09, 7.01, 7.91, 8.8, 9.67, 12.59, 13.42, 14.25, 15.06, 15.87, 16.66];
     const parc = pix => TX.map((t, i) => { const tot = Math.ceil(pix / (1 - t / 100) * 100) / 100; return `<div><span>${i + 1}x de <b>${reais2(tot / (i + 1))}</b></span><small>total ${reais2(tot)}</small></div>`; }).join("");
     const mostra = () => { if (!fixo) return; const t = totalAgora(); $("p-total").textContent = reais(t); $("p-parc").innerHTML = parc(t);
-      const m = malas(); $("p-bag-tot").textContent = m ? ` · inclui ${m} mala(s) por pessoa em ${trechosN} trecho(s): ${reais(m * precoMala * trechosN * pessoasPag())}` : ""; };
+      const m = malas(); $("p-bag-tot").textContent = m ? ` · inclui bagagem (${m} mala${m > 1 ? "s" : ""} por pessoa${regs.length > 1 ? ", ida e volta" : ""}): ${reais(valorMalas())}` : ""; };
     const at = () => { mostra(); desenharPax(); };
     mostra();
     ["p-ad", "p-cr", "p-bb"].forEach(i => $(i).oninput = $(i).onchange = at);

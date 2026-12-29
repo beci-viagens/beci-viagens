@@ -105,10 +105,10 @@
 
 <footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · PREÇOS POR PESSOA, SUJEITOS A DISPONIBILIDADE</div></footer>
 
-<script src="config.js?v=1798570587"></script>
+<script src="config.js?v=1798570980"></script>
 <script src="supabase.js?v=1796606450"></script>
 <script src="parser.js?v=1796606450"></script>
-<script src="conta.js?v=1798570587"></script>
+<script src="conta.js?v=1798570980"></script>
 <script src="datas.js?v=1796829281"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
@@ -367,7 +367,10 @@ function detalhesVoo(x, data) {
 const ehNac = x => [x.origem, x.destino].every(c => (typeof aeroInfo == "function" && aeroInfo(c)?.[1]) == "Brazil");
 window.lugar = c => lugar(c);
 // Trecho guardado no carrinho (para mostrar igual ao quadro do voo)
-const trechoCar = (x, dia) => ({ origem: x.origem, destino: x.destino, cias: x.cias, voo: x.voo, sai: x.sai, chega: x.chega, chegaDias: x.chegaDias, duracao: x.duracao, paradas: x.paradas, dia });
+const AMSUL = ["Argentina", "Chile", "Uruguay", "Paraguay", "Bolivia", "Peru", "Colombia", "Ecuador", "Venezuela", "Guyana", "Suriname", "French Guiana"];
+const regiaoTrecho = x => { const p = [x.origem, x.destino].map(c => (typeof aeroInfo == "function" && aeroInfo(c)?.[1]) || "");
+  return p.every(c => c == "Brazil") ? "nacional" : p.every(c => c == "Brazil" || AMSUL.includes(c)) ? "americaSul" : "outros"; };
+const trechoCar = (x, dia) => ({ origem: x.origem, destino: x.destino, cias: x.cias, voo: x.voo, sai: x.sai, chega: x.chega, chegaDias: x.chegaDias, duracao: x.duracao, paradas: x.paradas, dia, reg: regiaoTrecho(x) });
 // Horário de chegada (hora local do destino, quando a Economilha informa; senão, saída + duração). "+1" = chega no dia seguinte.
 function chegada(x) {
   let h = x.chega, d = x.chegaDias || 0;
