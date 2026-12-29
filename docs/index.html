@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798565515">
+<link rel="stylesheet" href="estilo.css?v=1798566089">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -330,10 +330,19 @@ async function blocoTrecho(leg, or, de, data, f) {
   const tit = f.iv ? `<h3 class="leg-t">${leg == "ida" ? "Ida" : "Volta"} · ${dataBR(data)}</h3>` : `<small>${v.length} voo(s) em ${dataBR(data)}, do mais barato ao mais caro${f.pax > 1 ? " · total para " + f.pax + " pessoas" : ""}:</small>`;
   const topo = f.iv ? tit + cal : cal + tit;   // ida e volta em colunas: o título vem primeiro
   if (!v.length) return topo + await datasProximas(or, de, data, leg);
-  return topo + v.map((x, i) => `<div class="v pq${f.iv && SEL[leg] === i ? " sel" : ""}" data-leg="${leg}" data-i="${i}" tabindex="0" role="button">
+  const card = (x, i) => `<div class="v pq${f.iv && SEL[leg] === i ? " sel" : ""}" data-leg="${leg}" data-i="${i}" tabindex="0" role="button">
     <div class="hr"><div class="hr-lg">${logoCia(x.cias)}</div>${x.sai}</div>
     <div class="det"><b class="rota-v">${x.origem} → ${x.destino}</b>${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""}<br>${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + durTxt(x.duracao) + " DE VIAGEM" : ""}${x.visto ? " · " + idade(x.visto).toUpperCase() : ""}${x.confirmar ? '<br><span class="conf">⚠ preço a confirmar na cotação</span>' : ""}${x.interno ? `<br><span class="conf">🔒 ${nome(x.interno.programa)}: ${fmt(x.interno.milhas)} mi × ${brl2(x.interno.milheiro)}/mil + ${brl(x.interno.taxas)} taxas = custo ${brl(x.interno.custo)} · lucro ${brl(x.interno.lucro)}${x.mercado ? " · companhia " + brl(x.mercado) + (x.parcComp ? ` (em ${x.parcComp}x aqui: ${brl(x.parcelas[x.parcComp - 1])})` : "") : " · sem preço da companhia"}</span>` : ""}</div>
-    <div class="rs"><b>${brl(x.preco * f.pax)}</b><small>no Pix${f.pax > 1 ? " · total" : " · por pessoa"}</small><span class="quero-btn">${f.iv ? (SEL[leg] === i ? "✓ Escolhido" : "Escolher este voo") : "Quero este voo →"}</span></div></div>`).join("");
+    <div class="rs"><b>${brl(x.preco * f.pax)}</b><small>no Pix${f.pax > 1 ? " · total" : " · por pessoa"}</small><span class="quero-btn">${f.iv ? (SEL[leg] === i ? "✓ Escolhido" : "Escolher este voo") : "Quero este voo →"}</span></div></div>`;
+  // Recomendados: preço abaixo da companhia, direto ou com conexão de tempo aceitável; nota = preço + R$ 1 por minuto a mais de viagem + R$ 60 por parada
+  const ok = v.map((x, i) => ({ x, i })).filter(o => !o.x.acima), menor = Math.min(...v.map(x => x.duracao || 1e9));
+  const aceitavel = x => !x.paradas || (x.paradas == 1 && (!x.duracao || x.duracao <= Math.max(menor * 1.8, menor + 180)));
+  const nota = x => x.preco + Math.max(0, (x.duracao || menor) - menor) + 60 * (x.paradas || 0);
+  const rec = ok.filter(o => aceitavel(o.x)).sort((a, b) => nota(a.x) - nota(b.x)).slice(0, 4), noRec = new Set(rec.map(o => o.i));
+  const resto = v.map((x, i) => ({ x, i })).filter(o => !noRec.has(o.i));   // já vem do mais barato; igual/acima da companhia no fim
+  if (!rec.length || !resto.length) return topo + v.map(card).join("");
+  return topo + `<div class="rec-grid"><div class="rec-col"><h4 class="rec-t">⭐ Recomendados<small>bom preço e menos tempo de viagem</small></h4>${rec.map(o => card(o.x, o.i)).join("")}</div>
+    <div class="rec-col"><h4 class="rec-t">Mais baratos<small>do menor para o maior preço</small></h4>${resto.map(o => card(o.x, o.i)).join("")}</div></div>`;
 }
 const resumoVoo = x => `${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""} · ${x.origem}→${x.destino} · sai ${x.sai} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + durTxt(x.duracao) : ""} · ${brl(x.preco)}`;
 function barraTotal() {
@@ -444,10 +453,11 @@ $("pq-res").addEventListener("click", e => {
   const leg = c.dataset.leg, i = +c.dataset.i, f = PQF, x = PQ[leg][i];
   if (!f.iv) return window.Conta.pedir({ origem: x.origem, destino: x.destino, cidade: nomeAero(x.destino), data: f.data, pessoas: f.pax, cias: x.cias, valor: x.preco, resumo: `Só ida: ${resumoVoo(x)}` });
   SEL[leg] = i;
-  c.parentElement.querySelectorAll(`.v.pq[data-leg="${leg}"]`).forEach(el => { const s = +el.dataset.i === i; el.classList.toggle("sel", s); el.querySelector(".quero-btn").textContent = s ? "✓ Escolhido" : "Escolher este voo"; });
+  (c.closest(".leg-box") || c.parentElement).querySelectorAll(`.v.pq[data-leg="${leg}"]`).forEach(el => { const s = +el.dataset.i === i; el.classList.toggle("sel", s); el.querySelector(".quero-btn").textContent = s ? "✓ Escolhido" : "Escolher este voo"; });
   $("pq-tot").innerHTML = barraTotal();
   c.closest(".leg-box")?.classList.add("escolhido");   // fica só o voo escolhido
-  if (SEL.ida != null && SEL.volta != null) setTimeout(() => $("pq-tot").scrollIntoView({ behavior: "smooth", block: "center" }), 50);   // as duas escolhidas: desce até o total
+  if (SEL.ida != null && SEL.volta != null) setTimeout(() => $("pq-tot").scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  else if (leg == "ida" && SEL.volta == null) setTimeout(() => document.querySelector('[data-legbox="volta"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);   // ida escolhida: passa para a volta   // as duas escolhidas: desce até o total
 });
 
 // ---------- Globo: países em contorno neon + conexões pelo mundo ----------

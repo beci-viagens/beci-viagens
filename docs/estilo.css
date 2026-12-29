@@ -532,3 +532,29 @@ html,body{overflow-x:clip}
 .rc-valor .parc span{font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;color:inherit;display:inline}
 .rc-valor .parc b{font-size:15px!important;font-weight:700;display:inline;color:#e0283a}
 .rc-valor .parc>div{grid-template-columns:1fr;gap:4px}
+
+/* Recomendados x Mais baratos (duas colunas em cada trecho); ida e volta uma embaixo da outra */
+.iv-grid{grid-template-columns:minmax(0,1fr)!important}
+.rec-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.rec-col{min-width:0;display:flex;flex-direction:column;gap:10px}
+.rec-t{margin:4px 0 0;font:800 16px/1.2 var(--f-disp);color:#fff;display:flex;flex-direction:column;gap:2px}
+.rec-t small{font:500 12px/1.3 var(--f-corpo, inherit);opacity:.8}
+.rec-col:first-child .v.pq{box-shadow:0 0 0 2px #ffcf4a inset}
+.leg-box.escolhido .rec-t{display:none}
+.leg-box.escolhido .rec-grid{grid-template-columns:minmax(0,1fr)}
+.leg-box.escolhido .rec-col:not(:has(.sel)){display:none}
+.rec-grid .v.pq{grid-template-columns:auto minmax(0,1fr);gap:8px 12px}
+.rec-grid .v.pq .rs{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;text-align:left;border-top:1px solid var(--linha);padding-top:8px}
+.rec-grid .v.pq .rs .quero-btn{margin-left:auto}
+@media (max-width:700px){
+.rec-grid{gap:8px}
+  .rec-grid .v.pq{grid-template-columns:1fr;padding:10px;gap:6px}
+  .rec-grid .v.pq .hr{flex-direction:row;justify-content:flex-start;gap:8px;font-size:18px}
+  .rec-grid .v.pq .hr-lg img,.rec-grid .v.pq .hr-lg .ic{width:24px;height:24px}
+  .rec-grid .v.pq .det{font-size:9.5px;line-height:1.45;letter-spacing:0}
+  .rec-grid .v.pq .rs{gap:2px 6px}
+  .rec-grid .v.pq .rs b{font-size:16px}
+  .rec-grid .v.pq .rs small{display:block;order:3;flex:0 0 100%;width:100%;min-width:0;font-size:10px;line-height:1.35;white-space:normal}
+  .rec-grid .v.pq .rs .quero-btn{margin-left:0;font-size:11px;white-space:normal}
+  .rec-grid .cal{padding:6px}.rec-grid .cal-d{min-width:52px}
+}

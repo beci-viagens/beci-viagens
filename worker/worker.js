@@ -192,7 +192,8 @@ function precoVenda(custo, mercado, env, nParc = 1) {
   if (!mercado) return fim(teto10(custo * (1 + +(env.MARGEM || 15) / 100)));
   const f = nParc ? fat(nParc) : 1, pisoPix = teto10(custo * (1 + +(env.MARGEM_MIN ?? 10) / 100));
   let pix = piso10((mercado - +(env.ABAIXO_GOOGLE || 30)) * f);   // em nParc vezes: ≥ R$ 30 abaixo da companhia
-  if (pix < pisoPix) return null;
+  // Não dá para ficar abaixo da companhia com lucro: o voo NÃO some; vai com a margem mínima e fica mais para baixo na lista
+  if (pix < pisoPix) return fim(pisoPix, { mercado, parcComp: nParc, acima: pisoPix >= mercado });
   if ((pix - custo) / custo > +(env.SURPRESA_SE || 40) / 100) {
     const surpresa = piso10(mercado * (1 - +(env.SURPRESA || 10) / 100) * f);
     pix = Math.min(pix, Math.max(surpresa, teto10(custo * (1 + +(env.MARGEM_SURPRESA || 30) / 100))));
@@ -219,7 +220,7 @@ async function buscaPublica(q, env, cors, dono = false, req = null) {
     const p = precoVenda(v.custo, merc.get(chaveVoo(v)), env, n); if (!p) continue; Object.assign(v, p); beci.push(v);
   }
   for (const v of beci) { delete v.custo; delete v.aoVivo; /* o custo nunca vai para o cliente; milhas só para o dono */ if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo }; delete v._int; }
-  beci.sort((a, b) => a.preco - b.preco);
+  beci.sort((a, b) => (a.acima ? 1 : 0) - (b.acima ? 1 : 0) || a.preco - b.preco);   // igual ou mais caro que a companhia: no fim
   return json({ voos: beci.slice(0, 80) }, { ...cors, "Cache-Control": "no-store" });
 }
 
