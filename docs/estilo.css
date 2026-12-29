@@ -501,3 +501,8 @@ html,body{overflow-x:clip}
 .cal-vazio{opacity:1;color:#3a1a1f}
 .v.pq .det{color:#2a0d12;font-weight:600}
 .v.pq .rs small{color:#3a1a1f}
+
+/* Origem e destino em destaque nos quadros dos voos */
+.v .det .rota-v{display:block;font:800 17px/1.2 var(--f-disp);letter-spacing:.01em;margin-bottom:3px}
+.v.pq .det .rota-v{color:#1a0508}
+@media(max-width:700px){.v .det .rota-v{font-size:15px}}
