@@ -8,7 +8,7 @@ const json = (obj, cors, status = 200) => new Response(JSON.stringify(obj), { st
 const codigos = s => String(s || "").toUpperCase().split(",").map(c => c.trim()).filter(c => /^[A-Z]{3}$/.test(c)).slice(0, 4);
 
 // ---------- Preço de venda a partir das MILHAS (Seats.aero), sem revelar milhas ao cliente ----------
-// Milheiro: preços fixos da Beci + cotação do Balcão de Milhas (com folga de R$ 1) + reservas.
+// Milheiro: cotação do Balcão de Milhas (sem folga) + reservas.
 const MIL_FIXO = { smiles: 16, azul: 14.5, latampass: 25 };   // só se o Balcão de Milhas não responder
 const MIL_RESERVA = { azul_mundo: 13.27, tap: 48, iberia: 53, american: 91, united: 76, aeroplan: 85, lifemiles: 75, flyingblue: 75, delta: 70,
   qatar: 60, emirates: 100, etihad: 80, turkish: 95, alaska: 96, virginatlantic: 75, aeromexico: 84, jetblue: 41, velocity: 51, ethiopian: 90,
@@ -26,7 +26,7 @@ async function milheiros() {
       ["finnair", "finnair"], ["alaska", "mileage plan"], ["virginatlantic", "flying club"], ["connectmiles", "connectmiles"], ["british", "executive club"]];
     for (const pr of m ? JSON.parse(m[1]).programas || [] : []) {
       const n = (pr.nome || "").toLowerCase(), k = nomes.find(([, x]) => n.includes(x));
-      if (k && pr.milheiro && !v["_" + k[0]]) { v[k[0]] = +pr.milheiro + 1; v["_" + k[0]] = 1; }
+      if (k && pr.milheiro && !v["_" + k[0]]) { v[k[0]] = +pr.milheiro + +(globalThis.FOLGA_MILHEIRO || 0); v["_" + k[0]] = 1; }
     }
   } catch (e) {}
   for (const k in MIL_FIXO) if (!v["_" + k]) v[k] = MIL_FIXO[k];   // o custo segue o Balcão de Milhas; o fixo é só reserva
