@@ -406,7 +406,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.
 .vivo[hidden]{display:none!important}
 /* Sem botão "Passagens" no topo (o menu só aparece se houver outra aba, ex.: dono) */
 #t-ofertas{display:none!important}
-nav:not(:has(a:not([hidden]):not(#t-ofertas))){display:none}
+nav:not(:has(a:not([hidden]):not(#t-ofertas):not(#t-pedidos))){display:none}
 /* Quadro da busca mais claro */
 .hero .pesq-destaque .pq-form{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.07)),#5a1a24;border-color:rgba(255,140,120,.55)}
 #conta{margin-left:auto}
@@ -506,3 +506,18 @@ html,body{overflow-x:clip}
 .v .det .rota-v{display:block;font:800 17px/1.2 var(--f-disp);letter-spacing:.01em;margin-bottom:3px}
 .v.pq .det .rota-v{color:#1a0508}
 @media(max-width:700px){.v .det .rota-v{font-size:15px}}
+
+/* Carrinho (Meus pedidos) ao lado do perfil */
+#t-pedidos{display:none!important}
+#conta{align-items:center;gap:8px}
+.carrinho{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;color:var(--creme);background:var(--vidro);border:1px solid var(--linha);transition:.2s}
+.carrinho:hover{border-color:var(--verm2);color:#fff}
+/* Limite de pesquisas */
+.hero p.pq-rest,.pq-rest{display:block;margin:10px 2px 0;font-size:13px;line-height:1.45;color:var(--mut);max-width:none}.pq-rest b{color:var(--creme)}
+.limite-box{background:#fff;color:#2a0d12;border-radius:18px;padding:22px;box-shadow:0 10px 30px -14px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:12px;max-width:640px}
+.limite-box h3{font:800 20px var(--f-disp);margin:0}.limite-box p{margin:0;color:#3a1a1f}
+.limite-dados{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.limite-dados div{background:#fff4f4;border:1px solid rgba(255,59,74,.25);border-radius:12px;padding:10px}
+.limite-dados small{display:block;font-size:11px;color:#6b4a4e;text-transform:uppercase;letter-spacing:.05em}.limite-dados b{font-size:15px}
+.wa-btn{align-self:flex-start;background:#25d366!important;border-color:#25d366!important;color:#fff!important}
+.limite-nota{color:#6b4a4e}

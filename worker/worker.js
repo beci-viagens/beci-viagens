@@ -227,11 +227,26 @@ async function infoDono(req, env, cors) {
   return json({ ok: true, milheiros: await milheiros(), emite_por: EMITE_POR, margem_min: +(env.MARGEM_MIN || 5) }, { ...cors, "Cache-Control": "no-store" });
 }
 
-async function buscaPublica(q, env, cors, dono = false) {
+// Limite de pesquisas AO VIVO por cliente (cada uma gasta créditos da Economilha): BUSCAS_POR_DIA (padrão 3) por IP, a cada 24 h.
+// Ida e volta da mesma pesquisa contam como UMA (o site manda o mesmo "busca" nas duas); repetir a mesma pesquisa não conta de novo.
+async function podeBuscar(req, q, env) {
+  const id = String(q.get("busca") || "").slice(0, 80), lim = +(env.BUSCAS_POR_DIA || 3);
+  const ip = req.headers.get("CF-Connecting-IP") || "x", dia = new Date().toISOString().slice(0, 10);
+  const cache = caches.default, chave = new Request(`https://cache.beci.local/limite/${encodeURIComponent(ip)}/${dia}`);
+  const ids = await cache.match(chave).then(r => r ? r.json() : []).catch(() => []);
+  if (ids.includes(id)) return true;
+  if (ids.length >= lim) return false;
+  await cache.put(chave, new Response(JSON.stringify([...ids, id]), { headers: { "Cache-Control": "public, max-age=86400" } }));
+  return true;
+}
+async function buscaPublica(q, env, cors, dono = false, req = null) {
   const ors = codigos(q.get("origem")), des = codigos(q.get("destino")), data = q.get("data") || "";
   if (!ors.length || !des.length || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return json({ erro: "Informe origem, destino e data." }, cors, 400);
+  // Economilha (ao vivo) só na pesquisa do cliente (com "busca"); calendário e datas próximas não gastam créditos
+  const aoVivo = !!(env.ECONOMILHA_KEY && q.get("busca"));
+  if (aoVivo && !dono && req && !(await podeBuscar(req, q, env))) return json({ limite: true, voos: [], max: +(env.BUSCAS_POR_DIA || 3) }, { ...cors, "Cache-Control": "no-store" });
   const pares = ors.flatMap(o => des.map(d => [o, d])).slice(0, 8);
-  const milhas = (env.ECONOMILHA_KEY ? voosEconomilha : voosEmMilhas)(ors, des, data, env).catch(() => []), google = mercadoGoogle(ors, des, data, env).catch(() => []);
+  const milhas = (aoVivo ? voosEconomilha : voosEmMilhas)(ors, des, data, env).catch(() => []), google = mercadoGoogle(ors, des, data, env).catch(() => []);
   const resp = await Promise.all(pares.map(async ([o, d]) => {
     const u = new URL("https://api.travelpayouts.com/aviasales/v3/prices_for_dates");
     u.search = new URLSearchParams({ origin: o, destination: d, departure_at: data, one_way: "true", unique: "false",
@@ -275,7 +290,7 @@ async function buscaPublica(q, env, cors, dono = false) {
   for (const v of beci) delete v.aoVivo;
   const todos = env.SO_MILHAS === "0" ? [...beci, ...vivo.filter(v => !ja.has(chaveVoo(v)))] : beci;   // padrão: só os voos em milhas (os que a Beci emite)
   todos.sort((a, b) => a.preco - b.preco);
-  return json({ voos: todos.slice(0, 80) }, { ...cors, "Cache-Control": dono ? "no-store" : "public, max-age=120", Vary: "X-Dono" });
+  return json({ voos: todos.slice(0, 80) }, { ...cors, "Cache-Control": dono || aoVivo ? "no-store" : "public, max-age=120", Vary: "X-Dono" });
 }
 
 // Preços AO VIVO direto das companhias (Duffel). Só usa token Live, para o cliente nunca ver voos de teste.
@@ -426,7 +441,7 @@ export default {
       if (modo === "email" && req.method === "POST") return await avisarEmail(req, env, cors);
       if (modo === "dono") return await infoDono(req, env, cors);
       if (modo === "verificar") return await verificarPagamento(q, env, cors);
-      return modo === "aovivo" ? await buscaAoVivo(q, env, cors) : modo === "publico" ? await buscaPublica(q, env, cors, ehDono(req, env) || await ehAdmin(req, env).catch(() => false)) : await buscaMilhas(req, q, env, cors);
+      return modo === "aovivo" ? await buscaAoVivo(q, env, cors) : modo === "publico" ? await buscaPublica(q, env, cors, ehDono(req, env) || await ehAdmin(req, env).catch(() => false), req) : await buscaMilhas(req, q, env, cors);
     } catch (e) { return json({ erro: "Falha na busca. Tente de novo em instantes.", ...(env.DEBUG ? { detalhe: String(e.stack || e) } : {}) }, cors, 502); }
   },
 };

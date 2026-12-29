@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798551647">
+<link rel="stylesheet" href="estilo.css?v=1798562673">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -102,7 +102,7 @@
 <script src="config.js?v=1797385743"></script>
 <script src="supabase.js?v=1796606450"></script>
 <script src="parser.js?v=1796606450"></script>
-<script src="conta.js?v=1797386866"></script>
+<script src="conta.js?v=1798562617"></script>
 <script src="datas.js?v=1796829281"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
@@ -291,8 +291,9 @@ const durTxt = m => m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")
 const recente = v => !!v.visto || !!v.consulta;   // o servidor já manda o mais recente que existe
 // Prioridade: preços de hoje/ontem; se não houver nenhum, mostra os de até 7 dias (marcados "a confirmar")
 const diasDe = v => v.visto ? Math.round((Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - Date.parse(String(v.visto).slice(0, 10))) / 864e5) : 99;
-const buscarTrecho = async (or, de, data) => { const tk = admin() ? await window.Conta.token().catch(() => null) : null;   // dona logada: vê a conta das milhas
-  return fetch(`${WORKER}?modo=publico&origem=${or}&destino=${de}&data=${data}${tk ? "&dona=1" : ""}`, tk ? { headers: { Authorization: "Bearer " + tk }, cache: "no-store" } : {}).then(r => r.json()).then(j => {
+const buscarTrecho = async (or, de, data, busca = "") => { const tk = admin() ? await window.Conta.token().catch(() => null) : null;   // dona logada: vê a conta das milhas
+  return fetch(`${WORKER}?modo=publico&origem=${or}&destino=${de}&data=${data}${tk ? "&dona=1" : ""}${busca ? "&busca=" + encodeURIComponent(busca) : ""}`, tk || busca ? { headers: tk ? { Authorization: "Bearer " + tk } : {}, cache: "no-store" } : {}).then(r => r.json()).then(j => {
+  if (j.limite) { const e = new Error("limite"); e.limite = true; throw e; }
   if (j.erro) throw new Error(j.erro);
   return (j.voos || []).filter(recente);
 }); };
@@ -322,7 +323,7 @@ async function calendario(leg, or, de, data, mes) {
     <div class="cal-dias">${L.length ? L.map(x => `<button type="button" class="cal-d${x.dia == data ? " on" : ""}${x.preco == min ? " min" : ""}" data-dia="${x.dia}" data-leg="${leg}"><span>${+x.dia.slice(8)}</span><small>${brl(x.preco).replace(/,\d\d$/, "")}</small></button>`).join("") : `<small class="cal-vazio">Sem preço atualizado neste mês ainda.</small>`}</div></div>`;
 }
 async function blocoTrecho(leg, or, de, data, f) {
-  const [v0, cal] = await Promise.all([buscarTrecho(or, de, data).catch(() => null), calendario(leg, or, de, data)]);
+  const [v0, cal] = await Promise.all([buscarTrecho(or, de, data, f.busca).catch(e => { if (e.limite) f.limite = true; return null; }), calendario(leg, or, de, data)]);
   const v = PQ[leg] = v0;
   if (v == null) return cal + `<p class="aviso">A busca está indisponível agora.</p>`;
   const tit = f.iv ? `<h3 class="leg-t">${leg == "ida" ? "Ida" : "Volta"} · ${dataBR(data)}</h3>` : `<small>${v.length} voo(s) em ${dataBR(data)}, do mais barato ao mais caro${f.pax > 1 ? " · total para " + f.pax + " pessoas" : ""}:</small>`;
@@ -351,12 +352,51 @@ function blocoAoVivo(L, f) {
       <small class="av-bag">${o.bagagem ? "🧳 com bagagem despachada" : "🎒 só bagagem de mão"}</small></div>
       <div class="rs"><b>${brl(o.total)}</b><small>${f.pax > 1 ? brl(o.por_pessoa) + " por pessoa" : "por pessoa"} · com taxas</small><span class="quero-btn">${f.iv ? "Quero esta viagem →" : "Quero este voo →"}</span></div></div>`).join("");
 }
+// ---------- Limite de pesquisas por cliente ----------
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const MAX_BUSCAS = 3, hojeChave = () => new Date().toISOString().slice(0, 10);
+function buscasHoje() { try { const b = JSON.parse(localStorage.getItem("beci_buscas") || "{}"); return b.dia == hojeChave() ? b.ids || [] : []; } catch (e) { return []; } }
+function salvaBuscas(ids) { localStorage.setItem("beci_buscas", JSON.stringify({ dia: hojeChave(), ids })); mostraRestantes(); }
+function contaBusca(id) { const ids = buscasHoje(); if (ids.includes(id)) return true; if (ids.length >= MAX_BUSCAS) return false; salvaBuscas([...ids, id]); return true; }
+function desfazBusca(id) { salvaBuscas(buscasHoje().filter(x => x != id)); }
+function mostraRestantes() {
+  let el = $("pq-rest"); if (!el) { el = document.createElement("p"); el.id = "pq-rest"; el.className = "pq-rest"; $("pq-form").after(el); }
+  if (admin()) return el.hidden = true;
+  const n = Math.max(0, MAX_BUSCAS - buscasHoje().length); el.hidden = false;
+  el.innerHTML = n ? `🔎 Você tem <b>${n} de ${MAX_BUSCAS}</b> pesquisas ao vivo hoje (ida e volta contam como uma). Depois, cotamos para você pelo WhatsApp.`
+    : `Você já usou as ${MAX_BUSCAS} pesquisas de hoje. Novas cotações pelo WhatsApp, com os dados já preenchidos.`;
+}
+function limiteBuscas(f, servidor) {
+  const C = window.BECI || {}, or = $("pq-or").value.trim() || f.or, de = $("pq-de").value.trim() || f.de;
+  const dd = d => d.split("-").reverse().join("/");
+  const msg = `Olá! Quero uma cotação de passagem:\n✈️ ${f.iv ? "Ida e volta" : "Só ida"}\n📍 De: ${or}\n📍 Para: ${de}\n📅 Ida: ${dd(f.data)}${f.iv && f.volta ? "\n📅 Volta: " + dd(f.volta) : ""}\n👤 ${f.pax} ${f.pax > 1 ? "pessoas" : "pessoa"}`;
+  const link = C.whatsapp ? `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}` : "";
+  $("pq-res").innerHTML = `<div class="limite-box">
+    <h3>Você usou suas ${MAX_BUSCAS} pesquisas de hoje</h3>
+    <p>Sem problema: a Beci cota essa viagem para você pelo WhatsApp. A mensagem já vai com todos os dados, é só enviar.</p>
+    <div class="limite-dados">
+      <div><small>Tipo</small><b>${f.iv ? "Ida e volta" : "Só ida"}</b></div>
+      <div><small>Saindo de</small><b>${esc(or)}</b></div>
+      <div><small>Indo para</small><b>${esc(de)}</b></div>
+      <div><small>Ida</small><b>${dataBR(f.data)}</b></div>
+      ${f.iv && f.volta ? `<div><small>Volta</small><b>${dataBR(f.volta)}</b></div>` : ""}
+      <div><small>Pessoas</small><b>${f.pax}</b></div>
+    </div>
+    ${link ? `<a class="btn pri wa-btn" href="${link}" target="_blank" rel="noopener">Enviar no WhatsApp →</a>` : ""}
+    <small class="limite-nota">Amanhã você ganha novas pesquisas ao vivo.</small></div>`;
+  if (servidor) { const ids = buscasHoje(); while (ids.length < MAX_BUSCAS) ids.push("_" + ids.length); salvaBuscas(ids); }   // o servidor também conta: alinha o aviso
+}
+addEventListener("conta", mostraRestantes); setTimeout(mostraRestantes, 0);
+
 async function pesquisar() {
   await carregarAero();
   const f = PQF = { iv: idaEVolta(), or: codigos($("pq-or").value), de: codigos($("pq-de").value), data: $("pq-data").value, volta: $("pq-volta").value, pax: Math.max(1, +$("pq-pax").value || 1) };
   SEL = { ida: null, volta: null };
   if (!f.or || !f.de) return $("pq-res").innerHTML = '<p class="aviso">Não encontrei a cidade. Digite o nome (ex.: São Paulo) ou o código do aeroporto (ex.: GRU).</p>';
   if (f.iv && f.volta && f.volta < f.data) return $("pq-res").innerHTML = '<p class="aviso">A data da volta precisa ser depois da ida.</p>';
+  // Até 3 pesquisas por dia (ida e volta = 1; repetir a mesma não conta). Depois, a cotação segue pelo WhatsApp, já preenchida.
+  f.busca = [f.or, f.de, f.data, f.iv ? f.volta : "", f.pax].join("_");
+  if (!admin() && !contaBusca(f.busca)) return limiteBuscas(f);
   const cot = `<button type="button" class="btn sec" id="pq-cot">Pedir cotação para ${dataBR(f.data)}${f.iv ? " – " + dataBR(f.volta) : ""}</button>`;
   if (!WORKER) {
     const mesmas = D.filter(x => f.or.split(",").includes(x.origem) && f.de.split(",").includes(x.destino));
@@ -369,6 +409,7 @@ async function pesquisar() {
     const [ida, volta] = await Promise.all([blocoTrecho("ida", f.or, f.de, f.data, f), f.iv ? blocoTrecho("volta", f.de, f.or, f.volta, f) : ""]);
     // ida e volta lado a lado: ida na coluna da esquerda, volta na da direita
     const caixa = (leg, h) => !h ? "" : `<div class="leg-box" data-legbox="${leg}">${h}<button type="button" class="btn sec mini trocar" data-trocar="${leg}">↺ Trocar voo de ${leg}</button></div>`;
+    if (f.limite) { desfazBusca(f.busca); return limiteBuscas(f, true); }
     $("pq-res").innerHTML = (f.iv ? `<div class="iv-grid">${caixa("ida", ida) + caixa("volta", volta)}</div>` : ida) + `<div id="pq-tot">${barraTotal()}</div><p class="aviso">Preços sujeitos a confirmação. Não achou o horário que queria? ${cot}</p>`;
   }
   ligaCot(f);

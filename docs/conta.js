@@ -72,9 +72,10 @@
   // ---------- Barra: entrar / conta ----------
   async function atualizar() {
     eu = await API.usuario().catch(() => null);
-    $("conta").innerHTML = eu
+    const carrinho = eu && eu.papel != "admin" ? `<a href="#pedidos" class="carrinho" title="Meus pedidos" aria-label="Meus pedidos"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 11.4a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6"/></svg></a>` : "";
+    $("conta").innerHTML = carrinho + (eu
       ? `<button class="conta-btn" id="sair" title="Sair"><span>${esc((eu.nome || eu.email)[0]).toUpperCase()}</span>${esc((eu.nome || "").split(" ")[0] || "Conta")}${eu.papel == "admin" ? " · Dono" : ""} <small>Sair</small></button>`
-      : `<button class="btn pri mini" id="entrar">Entrar</button>`;
+      : `<button class="btn pri mini" id="entrar">Entrar</button>`);
     $("t-pedidos").hidden = !eu || eu.papel == "admin";
     $("t-admin").hidden = $("t-buscar").hidden = eu?.papel != "admin";
     window.INT = eu?.papel == "admin" ? await API.interno().catch(() => null) : null;
