@@ -2,7 +2,7 @@
 //  • ?modo=publico&origem=GRU,CGH&destino=BEL&data=2027-02-12&busca=...  → voos e preços de venda, para os CLIENTES (3 pesquisas/dia).
 //  • ?origem=...&destino=...&data=...                                     → milhas e taxas de cada voo, SÓ para o DONO logado.
 // Variáveis no Cloudflare: ECONOMILHA_KEY (secreta: os voos em milhas e o preço em dinheiro das companhias), SERPAPI_KEY (opcional: Google Voos), MARGEM (opcional, padrão 15), BUSCAS_POR_DIA (padrão 3),
-// INFINITEPAY_HANDLE (InfiniteTag, sem $) e TAXA_CARTAO (opcional, padrão 4.2) para o pagamento,
+// INFINITEPAY_HANDLE (InfiniteTag, sem $), TAXA_CARTAO (opcional, padrão 4.2) e TAXAS_CARTAO (opcional: 12 taxas, 1x…12x, separadas por vírgula),
 // SUPABASE_URL, SUPABASE_ANON_KEY e SITE (ex.: https://beci-viagens.github.io).
 const json = (obj, cors, status = 200) => new Response(JSON.stringify(obj), { status, headers: cors });
 const codigos = s => String(s || "").toUpperCase().split(",").map(c => c.trim()).filter(c => /^[A-Z]{3}$/.test(c)).slice(0, 4);
@@ -35,7 +35,7 @@ async function milheiros() {
 
 // ---------- Voos em MILHAS AO VIVO (Economilha): busca na hora, direto nos programas ----------
 // Variáveis no Cloudflare: ECONOMILHA_KEY (secreta: com ela, o site mostra SÓ voos ao vivo da Economilha no lugar do Seats.aero),
-// ECONOMILHA_PROGRAMAS (padrão: TODOS os 21 programas da Economilha; programa que não voa no trecho responde sem gastar crédito), ECONOMILHA_CACHE_MIN (padrão 15: guarda cada busca 15 min para economizar créditos),
+// ECONOMILHA_PROGRAMAS_NAC (voos nacionais, padrão SMILES,LATAM,AZUL), ECONOMILHA_PROGRAMAS (internacionais, padrão: TODOS os 21 programas), ECONOMILHA_CACHE_MIN (padrão 15: guarda cada busca 15 min para economizar créditos),
 // ECONOMILHA_MAX_PARES (padrão 3: no máximo 3 pares de aeroportos por busca), ECONOMILHA_CLUBE=1 (usa as tarifas do Clube Smiles).
 // Custo: 1 crédito por programa em cada trecho (ex.: Smiles + LATAM + Azul = 3 créditos por trecho).
 const ECO_PROG = { SMILES: "smiles", SMILES_CONCIERGE: "smiles", LATAM: "latampass", AZUL: "azul", AZUL_INTERLINE: "azul_mundo", TAP: "tap",
@@ -57,9 +57,13 @@ async function buscaEconomilha(o, d, data, prog, env, tipo = "MILES") {
   await cache.put(chave, new Response(JSON.stringify(out), { headers: { "Cache-Control": "public, max-age=" + 60 * +(env.ECONOMILHA_CACHE_MIN || 15) } }));
   return out;
 }
+// Aeroportos do Brasil: trecho nacional pesquisa só Smiles, LATAM Pass e Azul (rápido); internacional, todos os programas
+const AERO_BR = new Set("AAXAFLAIRAJUAPQAQAARUATMAUXBATBAUBAZBELBFHBGXBJPBNUBPGBPSBRABSBBVBBVHBVSBYOBZCCACCAFCAUCAWCCICCMCCXCDJCFBCFCCFOCGBCGHCGRCIZCKSCLNCLVCMGCMPCNFCPQCPVCQACQSCRQCWBCXJCZSDIQDMTDOUDTIERMERNFBAFBEFENFLBFLNFORFRCGELGIGGJMGNMGPBGRPGRUGUJGUZGVRGYNHUWIGUIMPIOSIPNIRZITAITBITPITRIZAJCBJCRJDFJDOJIAJJGJOIJPAJPRJRNJTCJUALAJLAZLBRLDBLECLIPMABMAOMBZMCPMCZMEAMEUMGFMIIMNXMOCMQHMTGMVFMVSNATNPRNVPNVTOALOIAOLCOPSORXOYKPAVPBQPCSPETPFBPGZPHBPINPLLPLUPMGPMWPNBPNZPOAPOJPOOPPBPPYPVHQCJQHPQIGQNVQPSQSCRAORBBRBRRDCRECREZRIAROORVDSDUSFKSJKSJLSJPSLZSMTSNZSODSQXSRASSASSZSTMSTZSXOSXXTBTTECTFFTFLTGQTHETJLTMTTOWTRQTURTXFUBAUBTUDIUMUUNAURGVAGVALVCPVDCVIXVLPXAP".match(/.../g));
+const nacional = (ors, des) => [...ors, ...des].every(c => AERO_BR.has(c));
 function ecoTodos(ors, des, data, env) {   // uma busca por programa e par de aeroportos, em paralelo
   if (!env.ECONOMILHA_KEY) return Promise.resolve([]);
-  const progs = String(env.ECONOMILHA_PROGRAMAS || Object.keys(ECO_PROG).join(",")).split(",").map(x => x.trim().toUpperCase()).filter(x => ECO_PROG[x]);
+  const lista = nacional(ors, des) ? env.ECONOMILHA_PROGRAMAS_NAC || "SMILES,LATAM,AZUL" : env.ECONOMILHA_PROGRAMAS || Object.keys(ECO_PROG).join(",");
+  const progs = String(lista).split(",").map(x => x.trim().toUpperCase()).filter(x => ECO_PROG[x]);
   const pares = ors.flatMap(o => des.map(d => [o, d])).filter(([o, d]) => o !== d).slice(0, +(env.ECONOMILHA_MAX_PARES || 3));
   return Promise.all(pares.flatMap(([o, d]) => progs.map(async p => [p, await buscaEconomilha(o, d, data, p, env).catch(() => null)])));
 }
@@ -172,23 +176,28 @@ async function mercadoGoogle(ors, des, data, env) {
   return out;
 }
 
-// ---------- Preço de venda: custo (milhas × milheiro do Balcão + taxas) + margem, SEMPRE abaixo do Google Voos ----------
-// Pix sem taxa; no cartão (até 12x) o cliente paga a taxa da InfinitePay (TAXA_CARTAO %), então o lucro é o mesmo nos dois.
-// Com o preço da companhia (ou do Google): o valor no CARTÃO fica pelo menos R$ 30 abaixo dele (ABAIXO_GOOGLE), com o maior lucro possível.
-// Se a margem for muito alta (> SURPRESA_SE %, padrão 40), dá um desconto que surpreende (cartão SURPRESA % abaixo do Google, padrão 10),
-// sem descer de MARGEM_SURPRESA % de lucro (padrão 30). Se nem com MARGEM_MIN % (padrão 10) dá para ficar abaixo do Google, o voo não aparece.
+// ---------- Preço de venda: custo (milhas × milheiro do Balcão + taxas) + margem, SEMPRE abaixo do preço da companhia ----------
+// Taxas da InfinitePay por nº de parcelas (Pix grátis). No cartão, o cliente paga a taxa da parcela escolhida, então o lucro é o mesmo.
+// Regra: parcelando no MESMO nº de vezes que a companhia parcela sem juros (Azul 6x nac./10x intern., LATAM 4x, Gol 3x),
+// o cliente paga pelo menos R$ 30 (ABAIXO_GOOGLE) a menos que na companhia. O Pix fica ainda mais barato.
+// Margem muito alta (> SURPRESA_SE %, padrão 40): desconto que surpreende (SURPRESA %, padrão 10, abaixo da companhia), sem descer de
+// MARGEM_SURPRESA % de lucro (padrão 30). Se nem com MARGEM_MIN % (padrão 10) dá para ficar abaixo, o voo não aparece.
+const TAXAS_IP = [4.20, 6.09, 7.01, 7.91, 8.80, 9.67, 12.59, 13.42, 14.25, 15.06, 15.87, 16.66];   // 1x (à vista) … 12x
+const PARC_CIA = { AD: [6, 10], LA: [4, 4], JJ: [4, 4], G3: [3, 3] };                             // [nacional, internacional] sem juros
 const teto10 = x => Math.ceil(x / 10) * 10, piso10 = x => Math.floor(x / 10) * 10;
-function precoVenda(custo, google, env) {
-  const taxa = +(env.TAXA_CARTAO || 4.2) / 100, cartao = pix => Math.ceil(pix / (1 - taxa));
-  if (!google) { const pix = teto10(custo * (1 + +(env.MARGEM || 15) / 100)); return { preco: pix, cartao: cartao(pix) }; }
-  const pisoPix = teto10(custo * (1 + +(env.MARGEM_MIN ?? 10) / 100));
-  let pix = piso10((google - +(env.ABAIXO_GOOGLE || 30)) * (1 - taxa));   // cartão ≥ R$ 30 abaixo do Google
-  if (pix < pisoPix) return null;                                           // daria prejuízo ou lucro pequeno demais: não mostra
-  if ((pix - custo) / custo > +(env.SURPRESA_SE || 40) / 100) {               // margem enorme: preço que surpreende, ainda muito lucrativo
-    const surpresa = piso10(google * (1 - +(env.SURPRESA || 10) / 100) * (1 - taxa));
+function precoVenda(custo, mercado, env, nParc = 1) {
+  const tx = String(env.TAXAS_CARTAO || "").split(",").map(Number).filter(x => x > 0).length == 12 ? String(env.TAXAS_CARTAO).split(",").map(Number) : TAXAS_IP;
+  const fat = n => 1 - tx[n - 1] / 100, parcelas = pix => tx.map((_, i) => Math.ceil(pix / fat(i + 1) * 100) / 100);   // total em 1x…12x
+  const fim = (pix, extra = {}) => { const p = parcelas(pix); return { preco: pix, parcelas: p, cartao: p[11], ...extra }; };
+  if (!mercado) return fim(teto10(custo * (1 + +(env.MARGEM || 15) / 100)));
+  const f = nParc ? fat(nParc) : 1, pisoPix = teto10(custo * (1 + +(env.MARGEM_MIN ?? 10) / 100));
+  let pix = piso10((mercado - +(env.ABAIXO_GOOGLE || 30)) * f);   // em nParc vezes: ≥ R$ 30 abaixo da companhia
+  if (pix < pisoPix) return null;
+  if ((pix - custo) / custo > +(env.SURPRESA_SE || 40) / 100) {
+    const surpresa = piso10(mercado * (1 - +(env.SURPRESA || 10) / 100) * f);
     pix = Math.min(pix, Math.max(surpresa, teto10(custo * (1 + +(env.MARGEM_SURPRESA || 30) / 100))));
   }
-  return { preco: pix, cartao: cartao(pix), mercado: google };
+  return fim(pix, { mercado, parcComp: nParc });
 }
 const chaveVoo = v => String(v.voo).split(" + ").map(x => x.replace(/\s/g, "").replace(/^([A-Z0-9]{2})0*(\d+)$/, "$1$2")).join("+");
 
@@ -204,7 +213,11 @@ async function buscaPublica(q, env, cors, dono = false, req = null) {
   poe(cia); const doGoogle = new Map(); for (const v of goo) { const k = chaveVoo(v); if (!merc.has(k) && (!doGoogle.has(k) || doGoogle.get(k) > v.preco)) doGoogle.set(k, v.preco); }
   for (const [k, p] of doGoogle) merc.set(k, p);
   const beci = [];
-  for (const v of eco) { const p = precoVenda(v.custo, merc.get(chaveVoo(v)), env); if (!p) continue; Object.assign(v, p); beci.push(v); }
+  const nac = nacional(ors, des);
+  for (const v of eco) {
+    const cia = String(v.cias).split(",")[0], n = env.COMPARAR_PARCELADO === "0" ? 0 : (PARC_CIA[cia] || [1, 1])[nac ? 0 : 1];   // parcelas sem juros da companhia (outras: à vista); COMPARAR_PARCELADO=0 compara só o Pix
+    const p = precoVenda(v.custo, merc.get(chaveVoo(v)), env, n); if (!p) continue; Object.assign(v, p); beci.push(v);
+  }
   for (const v of beci) { delete v.custo; delete v.aoVivo; /* o custo nunca vai para o cliente; milhas só para o dono */ if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo }; delete v._int; }
   beci.sort((a, b) => a.preco - b.preco);
   return json({ voos: beci.slice(0, 80) }, { ...cors, "Cache-Control": "no-store" });

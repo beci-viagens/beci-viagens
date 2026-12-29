@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798563910">
+<link rel="stylesheet" href="estilo.css?v=1798565206">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -332,8 +332,8 @@ async function blocoTrecho(leg, or, de, data, f) {
   if (!v.length) return topo + await datasProximas(or, de, data, leg);
   return topo + v.map((x, i) => `<div class="v pq${f.iv && SEL[leg] === i ? " sel" : ""}" data-leg="${leg}" data-i="${i}" tabindex="0" role="button">
     <div class="hr"><div class="hr-lg">${logoCia(x.cias)}</div>${x.sai}</div>
-    <div class="det"><b class="rota-v">${x.origem} → ${x.destino}</b>${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""}<br>${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + durTxt(x.duracao) + " DE VIAGEM" : ""}${x.visto ? " · " + idade(x.visto).toUpperCase() : ""}${x.confirmar ? '<br><span class="conf">⚠ preço a confirmar na cotação</span>' : ""}${x.interno ? `<br><span class="conf">🔒 ${nome(x.interno.programa)}: ${fmt(x.interno.milhas)} mi × ${brl2(x.interno.milheiro)}/mil + ${brl(x.interno.taxas)} taxas = custo ${brl(x.interno.custo)} · lucro ${brl(x.interno.lucro)}${x.mercado ? " · Google " + brl(x.mercado) + " (cartão " + brl(x.mercado - x.cartao) + " abaixo)" : " · sem preço no Google"}</span>` : ""}</div>
-    <div class="rs"><b>${brl(x.preco * f.pax)}</b><small>no Pix${f.pax > 1 ? " · total" : " · por pessoa"}${x.cartao ? `<br>ou ${brl(x.cartao * f.pax)} em até 12x` : ""}</small><span class="quero-btn">${f.iv ? (SEL[leg] === i ? "✓ Escolhido" : "Escolher este voo") : "Quero este voo →"}</span></div></div>`).join("");
+    <div class="det"><b class="rota-v">${x.origem} → ${x.destino}</b>${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""}<br>${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + durTxt(x.duracao) + " DE VIAGEM" : ""}${x.visto ? " · " + idade(x.visto).toUpperCase() : ""}${x.confirmar ? '<br><span class="conf">⚠ preço a confirmar na cotação</span>' : ""}${x.interno ? `<br><span class="conf">🔒 ${nome(x.interno.programa)}: ${fmt(x.interno.milhas)} mi × ${brl2(x.interno.milheiro)}/mil + ${brl(x.interno.taxas)} taxas = custo ${brl(x.interno.custo)} · lucro ${brl(x.interno.lucro)}${x.mercado ? " · companhia " + brl(x.mercado) + (x.parcComp ? ` (em ${x.parcComp}x aqui: ${brl(x.parcelas[x.parcComp - 1])})` : "") : " · sem preço da companhia"}</span>` : ""}</div>
+    <div class="rs"><b>${brl(x.preco * f.pax)}</b><small>no Pix${f.pax > 1 ? " · total" : " · por pessoa"}${x.cartao ? `<br>ou 12x de ${brl2(x.cartao * f.pax / 12)}` : ""}</small><span class="quero-btn">${f.iv ? (SEL[leg] === i ? "✓ Escolhido" : "Escolher este voo") : "Quero este voo →"}</span></div></div>`).join("");
 }
 const resumoVoo = x => `${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""} · ${x.origem}→${x.destino} · sai ${x.sai} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + durTxt(x.duracao) : ""} · ${brl(x.preco)}`;
 function barraTotal() {
@@ -341,7 +341,7 @@ function barraTotal() {
   const a = PQ.ida?.[SEL.ida], b = PQ.volta?.[SEL.volta];
   if (!a && !b) return `<div class="total-v"><span>Escolha um voo de ida e um de volta para ver o total.</span></div>`;
   const tot = ((a?.preco || 0) + (b?.preco || 0)) * f.pax, totC = ((a?.cartao || a?.preco || 0) + (b?.cartao || b?.preco || 0)) * f.pax;
-  return `<div class="total-v"><div><span>${a ? "✓ Ida " + a.sai : "Falta a ida"} · ${b ? "✓ Volta " + b.sai : "Falta a volta"}</span><b>${brl(tot)}</b><small>no Pix · ${f.pax > 1 ? "total para " + f.pax + " pessoas" : "por pessoa"} · ou ${brl(totC)} em até 12x no cartão</small></div>
+  return `<div class="total-v"><div><span>${a ? "✓ Ida " + a.sai : "Falta a ida"} · ${b ? "✓ Volta " + b.sai : "Falta a volta"}</span><b>${brl(tot)}</b><small>no Pix · ${f.pax > 1 ? "total para " + f.pax + " pessoas" : "por pessoa"} · ou 12x de ${brl2(totC / 12)} no cartão</small></div>
     <button type="button" class="btn pri" id="pq-quero"${a && b ? "" : " disabled"}>Quero esta viagem →</button></div>`;
 }
 // Resultado AO VIVO: cada oferta já é a viagem completa (ida e volta juntas), com preço total real
