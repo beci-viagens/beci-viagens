@@ -98,7 +98,8 @@ async function voosEconomilha(ors, des, data, env) {
     const preco = Math.ceil(custo * (1 + margem / 100) / 10) * 10, k = voo + f.departureDate;
     if (melhor.has(k) && melhor.get(k).custo <= custo) continue;
     melhor.set(k, { origem: f.origin, destino: f.destination, cias: [...new Set(legs.map(l => l.airlineCode))].join(",") || p.slice(0, 2),
-      voo, dia: data, sai: String(f.departureDate).slice(11, 16), duracao: f.durationMinutes || 0, paradas: f.stops || 0, preco, custo, visto: r.visto, beci: true, aoVivo: true,
+      voo, dia: data, sai: String(f.departureDate).slice(11, 16), chega: String(f.arrivalDate || "").slice(11, 16),
+      chegaDias: f.arrivalDate ? Math.round((Date.parse(String(f.arrivalDate).slice(0, 10)) - Date.parse(data)) / 864e5) : 0, duracao: f.durationMinutes || 0, paradas: f.stops || 0, preco, custo, visto: r.visto, beci: true, aoVivo: true,
       ...(fare.totalMoney ? {} : { confirmar: true }),   // sem taxa na resposta (ex.: Smiles internacional): taxa a confirmar
       _int: { programa: prog, milhas: fare.miles, taxas: Math.round(fare.totalMoney || 0), milheiro: milh, custo } });
   }
