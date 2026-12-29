@@ -676,3 +676,32 @@ html,body{overflow-x:clip}
 .det-voo-c small{font:700 10px var(--f-txt);text-transform:uppercase;letter-spacing:.08em;color:#9a7a7e}
 .det-voo-c b{font:800 15px var(--f-disp);color:#2a0d12}
 .det-voo-c span{font:600 12.5px/1.35 var(--f-txt);color:#2a0d12}
+/* Menu do perfil (Meus pedidos fica só aqui) */
+.perfil{position:relative}
+.perfil-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:180px;background:#fff;border-radius:14px;padding:6px;box-shadow:0 18px 40px -12px rgba(0,0,0,.6);z-index:60;display:flex;flex-direction:column}
+.perfil-menu[hidden]{display:none}
+.perfil-menu a,.perfil-menu button{display:block;text-align:left;padding:10px 12px;border-radius:10px;font:600 14px var(--f-txt);color:#2a0d12;background:none;border:0;cursor:pointer;text-decoration:none}
+.perfil-menu a:hover,.perfil-menu button:hover{background:#fff0f0;color:#e0283a}
+/* Botão verde "Fazer cotação" (WhatsApp) */
+.btn.wa-cot{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#25d366;color:#fff!important;font-weight:800;padding:12px 22px;border-radius:999px;text-decoration:none;box-shadow:0 10px 26px -10px rgba(37,211,102,.8)}
+.btn.wa-cot:hover{background:#1fbe5a;transform:translateY(-2px)}
+.btn.wa-cot .ico-wa{flex:none;box-shadow:0 0 0 1.5px rgba(255,255,255,.6);border-radius:8px}
+.ico-wa{border-radius:8px}
+/* Carrinho com quadros iguais aos dos voos */
+.car-modal .eyebrow{font-size:14px}
+.car-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;margin-top:12px;padding:14px;border-radius:16px;background:#fff;box-shadow:0 10px 30px -14px rgba(0,0,0,.35);border:1px solid rgba(90,20,24,.1)}
+.car-trs{display:flex;flex-direction:column;gap:10px;min-width:0}
+.car-tr{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:center}
+.car-tr+.car-tr{padding-top:10px;border-top:1px dashed rgba(90,20,24,.15)}
+.car-tr .hr-lg img,.car-tr .hr-lg .ic{width:28px;height:28px;border-radius:8px;box-shadow:0 0 0 1px rgba(90,20,24,.1)}
+.car-tr-h{display:flex;flex-direction:column}
+.car-tr-h small{font:700 10px var(--f-txt);text-transform:uppercase;letter-spacing:.06em;color:#9a7a7e}
+.car-tr-h b{font:800 17px var(--f-disp);color:#2a0d12;white-space:nowrap}.car-tr-h i{font-style:normal;color:#e0283a}
+.car-tr-h sup{font-size:10px;color:#e0283a}
+.car-tr-d{display:flex;flex-direction:column;min-width:0}
+.car-tr-d b{font:800 15px var(--f-disp);color:#2a0d12}.car-tr-d small{font-size:11.5px;color:#6b4a4e}
+.car-card .car-dir{border-left:1px dashed rgba(90,20,24,.18);padding-left:14px;justify-content:center}
+.car-card .car-dir small{font-size:11px;color:#6b4a4e;line-height:1.35}
+@media(max-width:520px){.car-card{grid-template-columns:1fr}.car-card .car-dir{border-left:0;border-top:1px dashed rgba(90,20,24,.18);padding:10px 0 0;align-items:stretch;text-align:left}
+  .car-tr{grid-template-columns:auto auto minmax(0,1fr);gap:8px}.car-tr-h b{font-size:15px}}
+.aviso .btn.wa-cot{display:flex;width:max-content;margin:12px 0 0}

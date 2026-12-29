@@ -75,13 +75,18 @@
     const qtd = carLer().length;
     const carrinho = eu?.papel != "admin" ? `<button type="button" class="carrinho" id="car-btn" title="Carrinho" aria-label="Carrinho${qtd ? ", " + qtd + " item(ns)" : ""}">${qtd ? `<span class="car-n">${qtd}</span>` : ""}<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 11.4a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6"/></svg></button>` : "";
     $("conta").innerHTML = carrinho + (eu
-      ? `<button class="conta-btn" id="sair" title="Sair"><span>${esc((eu.nome || eu.email)[0]).toUpperCase()}</span>${esc((eu.nome || "").split(" ")[0] || "Conta")}${eu.papel == "admin" ? " · Dono" : ""} <small>Sair</small></button>`
+      ? `<div class="perfil"><button class="conta-btn" id="perfil-btn" aria-haspopup="menu" aria-expanded="false"><span>${esc((eu.nome || eu.email)[0]).toUpperCase()}</span>${esc((eu.nome || "").split(" ")[0] || "Conta")}${eu.papel == "admin" ? " · Dono" : ""} <small>▾</small></button>
+        <div class="perfil-menu" id="perfil-menu" role="menu" hidden>${eu.papel != "admin" ? `<a href="#pedidos" role="menuitem">Meus pedidos</a>` : ""}<button type="button" id="sair" role="menuitem">Sair</button></div></div>`
       : `<button class="btn pri mini" id="entrar">Entrar</button>`);
     $("t-pedidos").hidden = !eu || eu.papel == "admin";
     $("t-admin").hidden = $("t-buscar").hidden = eu?.papel != "admin";
     window.INT = eu?.papel == "admin" ? await API.interno().catch(() => null) : null;
     window.dispatchEvent(new Event("conta"));
     $("car-btn") && ($("car-btn").onclick = abrirCarrinho);
+    if (eu) { const m = $("perfil-menu"), b = $("perfil-btn");
+      b.onclick = e => { e.stopPropagation(); m.hidden = !m.hidden; b.setAttribute("aria-expanded", !m.hidden); };
+      m.onclick = () => { m.hidden = true; };
+      document.addEventListener("click", e => { if (!e.target.closest(".perfil")) m.hidden = true; }); }
     if (eu) $("sair").onclick = async () => { await API.sair(); location.hash = "#ofertas"; atualizar(); };
     else $("entrar").onclick = () => abrirLogin();
     window.dispatchEvent(new Event("hashchange"));
@@ -101,22 +106,24 @@
     carSalvar([...L, { id, of, em: Date.now() }]);
   }
   const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 11.4a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6"/></svg>`;
-  const ICO_WA = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 1 1 12 21.8zm8.4-18.2A11.8 11.8 0 0 0 1.9 17.8L.2 24l6.4-1.7A11.8 11.8 0 0 0 24 12c0-3.2-1.2-6.1-3.5-8.4z"/></svg>`;
+  const ICO_WA = `<svg class="ico-wa" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#128c4a"/><g transform="translate(4 4)" fill="#fff"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 1 1 12 21.8zm8.4-18.2A11.8 11.8 0 0 0 1.9 17.8L.2 24l6.4-1.7A11.8 11.8 0 0 0 24 12c0-3.2-1.2-6.1-3.5-8.4z"/></g></svg>`;
   window.BeciIcones = { carrinho: ICO_CAR, whatsapp: ICO_WA };
   function abrirCarrinho() {
-    const L = carLer().reverse();
+    const L = carLer().reverse(), logo = c => (window.logoCia ? window.logoCia(c) : ""), cheg = t => (window.chegada ? window.chegada(t) : t.chega || "");
+    const cia = c => (window.nomeCia ? window.nomeCia(c) : c), dur = m => m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : "";
+    const trecho = (t, rot) => `<div class="car-tr"><div class="hr-lg">${logo(t.cias)}</div>
+      <div class="car-tr-h"><small>${rot} · ${dBR(t.dia)}</small><b>${esc(t.sai)} <i>→</i> ${cheg(t)}</b></div>
+      <div class="car-tr-d"><b>${esc(t.origem)} → ${esc(t.destino)}</b><small>${esc(cia(t.cias))} ${esc(t.voo || "")}</small><small>${t.paradas ? t.paradas + " parada(s)" : "Direto"}${t.duracao ? " · " + dur(t.duracao) + " de viagem" : ""}</small></div></div>`;
     $("dlg").innerHTML = `<div class="modal car-modal"><button type="button" class="x" aria-label="Fechar">×</button>
-      <div class="eyebrow">Seu carrinho</div>
-      ${L.length ? L.map((x, i) => `<div class="car-item"><div><b>${esc(x.of.origem)} → ${esc(x.of.destino)}</b><small>${x.of.volta ? "Ida " + dBR(x.of.data) + " · Volta " + dBR(x.of.volta) : "Só ida · " + dBR(x.of.data)}${x.of.pessoas > 1 ? " · " + x.of.pessoas + " pessoas" : ""}</small>
-        <small>${esc(String(x.of.resumo || "").split(" | ").map(t => t.replace(/ · R\$.*$/, "")).join(" / "))}</small></div>
-        <div class="car-dir"><b>${reais(x.of.valor * (x.of.pessoas || 1))}</b><small>no Pix</small>
+      <div class="eyebrow">Carrinho</div>
+      ${L.length ? L.map((x, i) => `<div class="car-card"><div class="car-trs">${(x.of.trechos || []).map((t, k) => trecho(t, x.of.trechos.length > 1 ? (k ? "Volta" : "Ida") : "Só ida")).join("")
+          || `<div class="car-tr-d"><b>${esc(x.of.origem)} → ${esc(x.of.destino)}</b><small>${esc(x.of.resumo || "")}</small></div>`}</div>
+        <div class="car-dir"><b>${reais(x.of.valor * (x.of.pessoas || 1))}</b><small>no Pix · com taxas<br>${x.of.pessoas > 1 ? "total para " + x.of.pessoas + " pessoas" : "por pessoa"}</small>
         <button type="button" class="btn pri mini" data-car-comprar="${i}">${ICO_CAR} Finalizar compra</button><button type="button" class="car-rm" data-car-rm="${i}">Remover</button></div></div>`).join("")
-        : `<p class="car-vazio">Seu carrinho está vazio. Pesquise um voo e escolha a ida (e a volta) para adicionar aqui.</p>`}
-      ${eu ? `<a class="car-ped" href="#pedidos">Ver meus pedidos →</a>` : ""}</div>`;
+        : `<p class="car-vazio">Seu carrinho está vazio. Pesquise um voo e escolha a ida (e a volta) para adicionar aqui.</p>`}</div>`;
     abrirDlg();
     $("dlg").querySelectorAll("[data-car-comprar]").forEach(b => b.onclick = () => pedir(L[+b.dataset.carComprar].of));
     $("dlg").querySelectorAll("[data-car-rm]").forEach(b => b.onclick = () => { const id = L[+b.dataset.carRm].id; carSalvar(carLer().filter(x => x.id != id)); abrirCarrinho(); });
-    $("dlg").querySelector(".car-ped")?.addEventListener("click", fecharDlg);
   }
 
   // ---------- Login / cadastro ----------
