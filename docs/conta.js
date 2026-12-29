@@ -76,7 +76,7 @@
     const carrinho = eu?.papel != "admin" ? `<button type="button" class="carrinho" id="car-btn" title="Carrinho" aria-label="Carrinho${qtd ? ", " + qtd + " item(ns)" : ""}">${qtd ? `<span class="car-n">${qtd}</span>` : ""}<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 11.4a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6"/></svg></button>` : "";
     $("conta").innerHTML = carrinho + (eu
       ? `<div class="perfil"><button class="conta-btn" id="perfil-btn" aria-haspopup="menu" aria-expanded="false"><span>${esc((eu.nome || eu.email)[0]).toUpperCase()}</span>${esc((eu.nome || "").split(" ")[0] || "Conta")}${eu.papel == "admin" ? " · Dono" : ""} <small>▾</small></button>
-        <div class="perfil-menu" id="perfil-menu" role="menu" hidden>${eu.papel != "admin" ? `<a href="#pedidos" role="menuitem">Meus pedidos</a>` : ""}<button type="button" id="sair" role="menuitem">Sair</button></div></div>`
+        <div class="perfil-menu" id="perfil-menu" role="menu" hidden>${eu.papel != "admin" ? `<button type="button" id="meus-ped" role="menuitem">Meus pedidos</button>` : ""}<button type="button" id="sair" role="menuitem">Sair</button></div></div>`
       : `<button class="btn pri mini" id="entrar">Entrar</button>`);
     $("t-pedidos").hidden = !eu || eu.papel == "admin";
     $("t-admin").hidden = $("t-buscar").hidden = eu?.papel != "admin";
@@ -87,6 +87,7 @@
       b.onclick = e => { e.stopPropagation(); m.hidden = !m.hidden; b.setAttribute("aria-expanded", !m.hidden); };
       m.onclick = () => { m.hidden = true; };
       document.addEventListener("click", e => { if (!e.target.closest(".perfil")) m.hidden = true; }); }
+    $("meus-ped") && ($("meus-ped").onclick = abrirPedidos);
     if (eu) $("sair").onclick = async () => { await API.sair(); location.hash = "#ofertas"; atualizar(); };
     else $("entrar").onclick = () => abrirLogin();
     window.dispatchEvent(new Event("hashchange"));
@@ -357,14 +358,21 @@
   setTimeout(retornoPagamento, 300);
 
   // ---------- Meus pedidos (cliente) ----------
-  async function meus() {
-    if (!eu) return $("l-pedidos").innerHTML = '<p class="aviso">Entre na sua conta para ver seus pedidos.</p>';
+  // Meus pedidos: só pelo menu do perfil, numa janela (não existe mais a página/aba)
+  async function abrirPedidos() {
+    if (!eu) { depoisDoLogin = abrirPedidos; return abrirLogin(); }
+    $("dlg").innerHTML = `<div class="modal ped-modal"><button type="button" class="x" aria-label="Fechar">×</button><div class="eyebrow">Meus pedidos</div><div id="l-pedidos-m"><p>Carregando…</p></div></div>`;
+    abrirDlg(); await meus("l-pedidos-m");
+  }
+  async function meus(alvo = "l-pedidos") {
+    if (!eu) return $(alvo).innerHTML = '<p class="aviso">Entre na sua conta para ver seus pedidos.</p>';
     const L = await API.meusPedidos();
-    $("l-pedidos").innerHTML = L.length ? L.map(p => `<div class="ped"><div><b>${esc(p.oferta?.origem)} → ${esc(p.oferta?.destino)}</b>
+    if (!$(alvo)) return;
+    $(alvo).innerHTML = L.length ? L.map(p => `<div class="ped"><div><b>${esc(p.oferta?.origem)} → ${esc(p.oferta?.destino)}</b>
       <small>${codigo(p.id)} · ${dBR(p.criado_em)} · ida ${dBR(p.data_ida)}</small></div><div class="pc-ac"><span class="st st-${p.status}">${STATUS[p.status] || p.status}</span>
       <button type="button" class="btn sec mini" data-recibo="${p.id}">Comprovante</button></div></div>`).join("")
       : '<p class="aviso">Você ainda não pediu nenhuma cotação. Clique em uma oferta para começar.</p>';
-    $("l-pedidos").querySelectorAll("[data-recibo]").forEach(b => b.onclick = () => { const p = L.find(p => p.id == b.dataset.recibo);
+    $(alvo).querySelectorAll("[data-recibo]").forEach(b => b.onclick = () => { const p = L.find(p => p.id == b.dataset.recibo);
       let s = null; try { s = JSON.parse(localStorage.getItem("beci_pag_" + codigo(p.id))); } catch {}
       mostrarComprovante(s?.pago ? { ...p, pago: s.pago } : p); });
   }
@@ -469,6 +477,6 @@
     const cias = [...new Set(String(op.cias || "").split(",").filter(Boolean).map(c => C.cias[c.trim()] || c.trim()))].join(" + ");
     return `<small class="int">🔒 Emitir: ${Number(op.milhas).toLocaleString("pt-BR")} mi ${esc(prog)}${C.programas[prog] ? " (programa " + esc(C.programas[prog]) + ")" : ""} + ${Math.round(op.taxas)} ${esc(op.moeda_taxas || op.moeda || "")}${cias ? " · voo " + esc(cias) : ""} · custo R$ ${Number(op.reais).toLocaleString("pt-BR")}</small>`;
   }
-  window.Conta = { eu: () => eu, token: () => API.token(), pedir, carAdd, render: a => a == "pedidos" ? meus() : a == "admin" ? painel() : null };
+  window.Conta = { eu: () => eu, token: () => API.token(), pedir, carAdd, abrirPedidos, render: a => a == "pedidos" ? (location.hash = "#ofertas", abrirPedidos()) : a == "admin" ? painel() : null };
   atualizar();
 })();

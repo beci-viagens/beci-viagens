@@ -705,3 +705,8 @@ html,body{overflow-x:clip}
 @media(max-width:520px){.car-card{grid-template-columns:1fr}.car-card .car-dir{border-left:0;border-top:1px dashed rgba(90,20,24,.18);padding:10px 0 0;align-items:stretch;text-align:left}
   .car-tr{grid-template-columns:auto auto minmax(0,1fr);gap:8px}.car-tr-h b{font-size:15px}}
 .aviso .btn.wa-cot{display:flex;width:max-content;margin:12px 0 0}
+/* Meus pedidos numa janela (pelo perfil) */
+.ped-modal .ped{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;margin-top:10px;border-radius:14px;background:#fff;border:1px solid rgba(90,20,24,.12);color:#2a0d12}
+.ped-modal .ped small{color:#6b4a4e}.ped-modal .pc-ac{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.ped-modal .btn.sec{color:#e0283a;border-color:rgba(224,40,58,.4);background:#fff}
+.ped-modal .aviso{color:#6b4a4e}
