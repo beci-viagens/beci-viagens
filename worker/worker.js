@@ -1,10 +1,8 @@
-// Cloudflare Worker (grátis) da Beci Viagens. Guarda as chaves escondidas e faz duas buscas:
-//  • ?modo=publico&origem=GRU,CGH&destino=BEL&data=2027-02-12  → voos e preços do dia (Travelpayouts), para os CLIENTES.
-//  • ?origem=...&destino=...&data=...                           → milhas (Seats.aero), SÓ para o DONO logado.
-//  • ?modo=aovivo&origem=GRU&destino=BEL&data=...&volta=...&pax=2 → preços AO VIVO (Duffel), só com token Live.
-// Variáveis no Cloudflare: TRAVELPAYOUTS_TOKEN (secreta), SEATS_AERO_KEY (secreta: liga os voos por milhas na pesquisa do cliente),
+// Cloudflare Worker (grátis) da Beci Viagens. Guarda as chaves escondidas. TODOS os voos vêm da Economilha (ao vivo):
+//  • ?modo=publico&origem=GRU,CGH&destino=BEL&data=2027-02-12&busca=...  → voos e preços de venda, para os CLIENTES (3 pesquisas/dia).
+//  • ?origem=...&destino=...&data=...                                     → milhas e taxas de cada voo, SÓ para o DONO logado.
+// Variáveis no Cloudflare: ECONOMILHA_KEY (secreta: os voos), MARGEM (opcional, padrão 15), BUSCAS_POR_DIA (padrão 3),
 // INFINITEPAY_HANDLE (InfiniteTag, sem $) e TAXA_CARTAO (opcional, padrão 4.2) para o pagamento,
-// SERPAPI_KEY (secreta: preço de mercado do Google Voos), DUFFEL_TOKEN (secreta, Live), MARGEM (opcional, padrão 15), DESCONTO (% abaixo do mercado, padrão 3), MARGEM_MIN (padrão 5),
 // SUPABASE_URL, SUPABASE_ANON_KEY e SITE (ex.: https://beci-viagens.github.io).
 const json = (obj, cors, status = 200) => new Response(JSON.stringify(obj), { status, headers: cors });
 const codigos = s => String(s || "").toUpperCase().split(",").map(c => c.trim()).filter(c => /^[A-Z]{3}$/.test(c)).slice(0, 4);
@@ -32,53 +30,6 @@ async function milheiros() {
   } catch (e) {}
   Object.assign(v, MIL_FIXO); MIL = { em: Date.now(), v }; return v;
 }
-async function voosEmMilhas(ors, des, data, env, ate) {   // ate: último dia (para buscar um período de uma vez)
-  if (!env.SEATS_AERO_KEY) return [];
-  const janela = +(env.FRESCOR_MIN || 1440) * 6e4;   // só vagas vistas pelo Seats.aero nas últimas 24 h (cada voo leva a hora em que foi visto)
-  const reserva = Math.max(janela, +(env.FRESCOR_RESERVA_MIN || 0) * 6e4);   // nunca mostra voo visto há mais de 24 h
-  const u = new URL("https://seats.aero/partnerapi/search");
-  u.search = new URLSearchParams({ origin_airport: ors.join(","), destination_airport: des.join(","), start_date: data, end_date: ate || data,
-    cabins: "economy", include_trips: "true", take: "500" });
-  const cache = caches.default, chave = new Request(u.toString().replace("seats.aero", "cache.beci.local"));
-  let r = await cache.match(chave);
-  if (!r) {   // todas as páginas (o Seats.aero devolve no máximo 500 por vez)
-    const dados = [];
-    for (let pag = 0, cursor = null; pag < 4; pag++) {
-      if (cursor) u.searchParams.set("cursor", cursor);
-      const res = await fetch(u, { headers: { "Partner-Authorization": env.SEATS_AERO_KEY, accept: "application/json" } });
-      if (!res.ok) { if (!pag) return []; break; }
-      const jj = await res.json(); dados.push(...(jj.data || []));
-      if (!jj.hasMore || !jj.cursor) break; cursor = jj.cursor;
-    }
-    r = new Response(JSON.stringify({ data: dados }), { headers: { "Cache-Control": "public, max-age=300" } });   // 5 min: sempre o mais novo do Seats.aero
-    await cache.put(chave, r.clone());
-  }
-  const j = await r.json(), mil = await milheiros(), margem = +(env.MARGEM || 15), melhor = new Map();
-  for (const a of j.data || []) for (const t of a.AvailabilityTrips || []) {
-    const dia = String(t.DepartsAt || "").slice(0, 10);
-    if ((t.Cabin || "economy") !== "economy" || dia < data || dia > (ate || data)) continue;
-    let prog = t.Source || a.Source; prog = { latam: "latampass", copa: "connectmiles" }[prog] || prog;   // todos os programas do Seats.aero
-    if (prog === "azul" && String(t.Carriers || "").split(",").some(c => c.trim() && c.trim() !== "AD")) prog = "azul_mundo";
-    if (!t.MileageCost) continue;
-    const milh = mil[prog] || +(env.MILHEIRO_PADRAO || 100);   // programa sem cotação: milheiro alto, para nunca vender abaixo do custo
-    const visto = t.UpdatedAt || a.UpdatedAt;
-    const idade = visto ? Date.now() - Date.parse(visto) : Infinity;
-    if (idade > reserva) continue;   // muito antiga: nunca mostra
-    const velho = idade > janela;     // mais de 24 h: só entra se não houver nada fresco
-    const moeda = t.TaxesCurrency || a.TaxesCurrency || (/^(smiles|azul|azul_mundo|livelo)$/.test(prog) ? "BRL" : "USD");
-    const taxa = await emReais((t.TotalTaxes || 0) / 100, moeda);
-    if (taxa == null) continue;
-    const custo = Math.round(t.MileageCost / 1000 * milh + taxa), preco = Math.ceil(custo * (1 + margem / 100) / 10) * 10;
-    const voo = String(t.FlightNumbers || "").replace(/\s/g, "").replace(/,/g, " + ");
-    const k = voo + t.DepartsAt;
-    const ant = melhor.get(k);
-    if (!ant || (ant.velho && !velho) || (!!ant.velho === velho && ant.preco > preco)) melhor.set(k, { ...(velho ? { velho: true } : {}), origem: t.OriginAirport, destino: t.DestinationAirport,
-      cias: [...new Set(String(t.Carriers || "").split(",").map(c => c.trim()).filter(Boolean))].join(","),
-      voo, dia, sai: String(t.DepartsAt).slice(11, 16), duracao: t.TotalDuration || 0, paradas: t.Stops || 0, preco, custo, visto, beci: true,
-      _int: { programa: prog, milhas: t.MileageCost, taxas: Math.round(taxa), milheiro: milh, custo } });
-  }
-  return [...melhor.values()];
-}
 
 // ---------- Voos em MILHAS AO VIVO (Economilha): busca na hora, direto nos programas ----------
 // Variáveis no Cloudflare: ECONOMILHA_KEY (secreta: com ela, o site mostra SÓ voos ao vivo da Economilha no lugar do Seats.aero),
@@ -103,17 +54,21 @@ async function buscaEconomilha(o, d, data, prog, env) {
   await cache.put(chave, new Response(JSON.stringify(out), { headers: { "Cache-Control": "public, max-age=" + 60 * +(env.ECONOMILHA_CACHE_MIN || 15) } }));
   return out;
 }
-async function voosEconomilha(ors, des, data, env) {
+function ecoTodos(ors, des, data, env) {   // uma busca por programa e par de aeroportos, em paralelo
+  if (!env.ECONOMILHA_KEY) return Promise.resolve([]);
   const progs = String(env.ECONOMILHA_PROGRAMAS || "SMILES,LATAM,AZUL").split(",").map(x => x.trim().toUpperCase()).filter(x => ECO_PROG[x]);
   const pares = ors.flatMap(o => des.map(d => [o, d])).filter(([o, d]) => o !== d).slice(0, +(env.ECONOMILHA_MAX_PARES || 3));
+  return Promise.all(pares.flatMap(([o, d]) => progs.map(async p => [p, await buscaEconomilha(o, d, data, p, env).catch(() => null)])));
+}
+const tarifaOk = (t, env) => t.miles > 0 && (!t.cabin || t.cabin === "ECONOMY") && !(t.money > 0) && (!/CLUB/.test(t.fareType || "") || env.ECONOMILHA_CLUBE === "1");
+async function voosEconomilha(ors, des, data, env) {
   const mil = await milheiros(), margem = +(env.MARGEM || 15), melhor = new Map();
-  const res = await Promise.all(pares.flatMap(([o, d]) => progs.map(async p => [p, await buscaEconomilha(o, d, data, p, env).catch(() => null)])));
+  const res = await ecoTodos(ors, des, data, env);
   for (const [p, r] of res) for (const f of r?.flights || []) {
     const prog = ECO_PROG[p], milh = mil[prog] || +(env.MILHEIRO_PADRAO || 100);
     let fare = null, custo = Infinity;
     for (const t of f.fares || []) {
-      if (!(t.miles > 0) || (t.cabin && t.cabin !== "ECONOMY") || t.money > 0) continue;   // só tarifa paga toda em milhas (+ taxas), cabine econômica
-      if (/CLUB/.test(t.fareType || "") && env.ECONOMILHA_CLUBE !== "1") continue;      // tarifa do Clube Smiles: só se a Beci for assinante (ECONOMILHA_CLUBE=1)
+      if (!tarifaOk(t, env)) continue;   // só tarifa paga toda em milhas (+ taxas), econômica; Clube Smiles só com ECONOMILHA_CLUBE=1
       const c = Math.round(t.miles / 1000 * milh + (t.totalMoney || 0));
       if (c < custo) { custo = c; fare = t; }
     }
@@ -129,74 +84,8 @@ async function voosEconomilha(ors, des, data, env) {
   return [...melhor.values()];
 }
 
-// Preço de MERCADO ao vivo, voo a voo (Duffel: direto das companhias, os mesmos voos do Skyscanner).
-// Só usa token Live (ou teste=1 para testes internos), para o cliente nunca ver voos fictícios.
-async function mercadoAoVivo(ors, des, data, env, teste) {
-  const tok = env.DUFFEL_TOKEN || "";
-  if (!tok.startsWith("duffel_live_") && !teste) return [];
-  const pares = ors.slice(0, 3).flatMap(o => des.slice(0, 2).map(d => [o, d])).slice(0, 4), out = new Map();
-  await Promise.all(pares.map(async ([o, d]) => {
-    const r = await fetch("https://api.duffel.com/air/offer_requests?return_offers=true&supplier_timeout=12000", { method: "POST",
-      headers: { Authorization: "Bearer " + tok, "Duffel-Version": "v2", Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({ data: { slices: [{ origin: o, destination: d, departure_date: data }], passengers: [{ type: "adult" }], cabin_class: "economy" } }) }).catch(() => null);
-    if (!r?.ok) return;
-    for (const of of (await r.json()).data?.offers || []) {
-      const g = of.slices[0].segments, a = g[0], z = g[g.length - 1];
-      const voo = g.map(x => (x.marketing_carrier?.iata_code || "") + x.marketing_carrier_flight_number).join(" + ");
-      const preco = await emReais(+of.total_amount, of.total_currency); if (preco == null) continue;
-      const k = voo + a.departing_at.slice(0, 16);
-      if (!out.has(k) || out.get(k).preco > preco) out.set(k, { origem: a.origin.iata_code, destino: z.destination.iata_code,
-        cias: [...new Set(g.map(x => x.operating_carrier?.iata_code || x.marketing_carrier?.iata_code))].join(","), voo,
-        sai: a.departing_at.slice(11, 16), duracao: minutos(of.slices[0].duration), paradas: g.length - 1, preco: Math.round(preco), visto: new Date().toISOString().slice(0, 10), aoVivo: true });
-    }
-  }));
-  return [...out.values()];
-}
 
-// Preço de MERCADO pelo Google Voos (SerpApi): preço do momento, companhias + agências (o mais parecido com o Skyscanner).
-// Variável no Cloudflare: SERPAPI_KEY (secreta). Guarda cada rota/dia por GOOGLE_CACHE_MIN (padrão 180 min) para economizar buscas.
-async function mercadoGoogle(ors, des, data, env) {
-  if (!env.SERPAPI_KEY) return [];
-  const u = new URL("https://serpapi.com/search.json");
-  u.search = new URLSearchParams({ engine: "google_flights", departure_id: ors.join(","), arrival_id: des.join(","), outbound_date: data,
-    type: "2", currency: "BRL", hl: "pt-BR", gl: "br", adults: "1", travel_class: "1" });
-  const cache = caches.default, chave = new Request("https://cache.beci.local/google?" + u.searchParams.toString());
-  let r = await cache.match(chave);
-  if (!r) {
-    u.searchParams.set("api_key", env.SERPAPI_KEY);
-    const res = await fetch(u).catch(() => null);
-    if (!res?.ok) return [];
-    r = new Response(await res.text(), { headers: { "Cache-Control": "public, max-age=" + 60 * +(env.GOOGLE_CACHE_MIN || 180) } });
-    await cache.put(chave, r.clone());
-  }
-  const j = await r.json().catch(() => ({})), out = [], hoje = new Date().toISOString();
-  for (const of of [...(j.best_flights || []), ...(j.other_flights || [])]) {
-    const g = of.flights || []; if (!g.length || !(of.price > 0)) continue;
-    const a = g[0], z = g[g.length - 1], cia = s => String(s.flight_number || "").replace(/\s/g, "");
-    out.push({ origem: a.departure_airport?.id, destino: z.arrival_airport?.id, cias: [...new Set(g.map(x => cia(x).slice(0, 2)))].join(","),
-      voo: g.map(cia).join(" + "), sai: String(a.departure_airport?.time || "").slice(11, 16), duracao: of.total_duration || 0,
-      paradas: g.length - 1, preco: Math.round(of.price), visto: hoje, google: true });
-  }
-  return out;
-}
 
-// Datas próximas com preço ATUAL (visto hoje ou ontem): uma consulta ao Seats.aero para o período inteiro
-// + Travelpayouts do(s) mês(es). Devolve o menor preço de cada dia.
-async function datasComPreco(q, env, cors) {
-  const ors = codigos(q.get("origem")), des = codigos(q.get("destino")), data = q.get("data") || "", jan = Math.min(15, +q.get("janela") || 10);
-  if (!ors.length || !des.length || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return json({ erro: "Informe origem, destino e data." }, cors, 400);
-  const d0 = Date.parse(data + "T12:00:00Z"), hoje = new Date().toISOString().slice(0, 10), iso = ms => new Date(ms).toISOString().slice(0, 10);
-  const mes = /^\d{4}-\d{2}$/.test(q.get("mes") || "") ? q.get("mes") : "";   // calendário: o mês inteiro
-  const ini = mes ? [mes + "-01", hoje].sort()[1] : [iso(d0 - jan * 864e5), hoje].sort()[1];
-  const fim = mes ? iso(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7), 0)) : iso(d0 + jan * 864e5);
-  if (mes && fim < hoje) return json({ datas: [] }, cors);
-  const porDia = new Map(), anota = (dia, preco) => { if (dia >= ini && dia <= fim && (mes || dia !== data) && (!porDia.has(dia) || porDia.get(dia) > preco)) porDia.set(dia, preco); };
-  const todosM = await voosEmMilhas(ors, des, ini, env, fim).catch(() => []), diaFresco = new Set(todosM.filter(v => !v.velho).map(v => v.dia));
-  for (const v of todosM) if (!v.velho || !diaFresco.has(v.dia)) anota(v.dia, v.preco);   // no dia com vaga fresca, só ela conta
-  if (mes) return json({ mes, datas: [...porDia].map(([dia, preco]) => ({ dia, preco })).sort((a, b) => a.dia.localeCompare(b.dia)) }, { ...cors, "Cache-Control": "public, max-age=300" });
-  const datas = [...porDia].map(([dia, preco]) => ({ dia, preco })).sort((a, b) => Math.abs(Date.parse(a.dia) - d0) - Math.abs(Date.parse(b.dia) - d0));
-  return json({ datas: datas.slice(0, 8) }, { ...cors, "Cache-Control": "public, max-age=300" });
-}
 
 // Quais programas emitem cada companhia (para o dono saber por onde emitir quando o preço veio do mercado)
 const STAR = ["aeroplan", "united", "lifemiles", "turkish"];
@@ -242,55 +131,13 @@ async function podeBuscar(req, q, env) {
 async function buscaPublica(q, env, cors, dono = false, req = null) {
   const ors = codigos(q.get("origem")), des = codigos(q.get("destino")), data = q.get("data") || "";
   if (!ors.length || !des.length || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return json({ erro: "Informe origem, destino e data." }, cors, 400);
-  // Economilha (ao vivo) só na pesquisa do cliente (com "busca"); calendário e datas próximas não gastam créditos
-  const aoVivo = !!(env.ECONOMILHA_KEY && q.get("busca"));
-  if (aoVivo && !dono && req && !(await podeBuscar(req, q, env))) return json({ limite: true, voos: [], max: +(env.BUSCAS_POR_DIA || 3) }, { ...cors, "Cache-Control": "no-store" });
-  const pares = ors.flatMap(o => des.map(d => [o, d])).slice(0, 8);
-  const milhas = (aoVivo ? voosEconomilha : voosEmMilhas)(ors, des, data, env).catch(() => []), google = mercadoGoogle(ors, des, data, env).catch(() => []);
-  const resp = await Promise.all(pares.map(async ([o, d]) => {
-    const u = new URL("https://api.travelpayouts.com/aviasales/v3/prices_for_dates");
-    u.search = new URLSearchParams({ origin: o, destination: d, departure_at: data, one_way: "true", unique: "false",
-      sorting: "price", direct: "false", currency: "brl", market: "br", limit: "30", page: "1" });
-    const r = await fetch(u, { headers: { "X-Access-Token": env.TRAVELPAYOUTS_TOKEN } });
-    return r.ok ? (await r.json()).data || [] : [];
-  }));
-  const vistos = new Set(), voos = [];
-  for (const d of resp.flat()) {
-    const k = `${d.airline}${d.flight_number}${d.departure_at}`;
-    if (vistos.has(k) || !String(d.departure_at).startsWith(data)) continue;
-    vistos.add(k);
-    const busca = /search_date=(\d{2})(\d{2})(\d{4})/.exec(d.link || "");
-    const vistoTP = busca ? Date.UTC(+busca[3], +busca[2] - 1, +busca[1]) : 0;
-    const atrasado = !vistoTP || Date.now() - vistoTP > (+(env.MERCADO_MAX_DIAS ?? 1) + 1) * 864e5;   // visto antes de ontem: não serve para comparar
-    if (atrasado) continue;
-    voos.push({ origem: d.origin_airport || d.origin, destino: d.destination_airport || d.destination, cias: d.airline, voo: d.flight_number,
-      sai: String(d.departure_at).slice(11, 16), duracao: d.duration_to || d.duration || 0, paradas: d.transfers ?? 0,
-      preco: Math.round(d.price), visto: busca ? `${busca[3]}-${busca[2]}-${busca[1]}` : null });
-  }
-  // Voo que a Beci emite por milhas tem prioridade (preço garantido sem prejuízo); os demais ficam com o preço de mercado
-  const vivo = await mercadoAoVivo(ors, des, data, env, q.get("teste") === "1").catch(() => []);
-  const chaveVoo = v => String(v.voo).split(" + ")[0].replace(/^([A-Z0-9]{2})(\d+)$/, (m, c, n) => c + (+n));
-  for (const v of voos) v.voo = `${v.cias}${v.voo}`;                       // Travelpayouts: "AD" + "4840" → "AD4840"
-  const doMercado = new Map();
-  const goo = await google;   // Google Voos (do momento) tem prioridade; sem ele, usa o Travelpayouts
-  for (const v of [...(goo.length ? goo : voos), ...vivo]) { const k = chaveVoo(v); if (!doMercado.has(k) || v.aoVivo || doMercado.get(k).preco > v.preco) doMercado.set(k, v); }
-  const todasM = await milhas, temFresco = todasM.some(v => !v.velho);
-  const daBeci = temFresco ? todasM.filter(v => !v.velho) : todasM, ja = new Set(daBeci.map(chaveVoo));   // sem vaga fresca: usa a mais recente (até 14 dias)
-  // Compete com o mercado: mesmo voo um pouco mais barato (DESCONTO %, mín. R$ 10), nunca abaixo de custo + MARGEM_MIN %
-  const merc = new Map([...doMercado].map(([k, v]) => [k, v.preco]));
-  const desc = +(env.DESCONTO || 3), mmin = +(env.MARGEM_MIN || 5);
-  for (const v of daBeci) {
-    const m = merc.get(chaveVoo(v));
-    if (m) { const alvo = Math.floor(Math.min(m * (1 - desc / 100), m - 10) / 10) * 10, piso = Math.ceil(v.custo * (1 + mmin / 100) / 10) * 10;
-      if (alvo < piso) { v.fora = true; continue; }   // abaixo do Skyscanner daria prejuízo: não mostra
-      v.preco = alvo; v.mercado = m; }   // sempre abaixo do mercado (Skyscanner): DESCONTO %, mín. R$ 10
-  }
-  const beci = daBeci.filter(v => !v.fora);
-  for (const v of beci) { if (v.velho) v.confirmar = true; /* visto há mais de 24 h: preço a confirmar */ delete v.custo; delete v.velho; /* o custo nunca vai para o cliente; milhas só para o dono */ if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo }; delete v._int; }
-  for (const v of beci) delete v.aoVivo;
-  const todos = env.SO_MILHAS === "0" ? [...beci, ...vivo.filter(v => !ja.has(chaveVoo(v)))] : beci;   // padrão: só os voos em milhas (os que a Beci emite)
-  todos.sort((a, b) => a.preco - b.preco);
-  return json({ voos: todos.slice(0, 80) }, { ...cors, "Cache-Control": dono || aoVivo ? "no-store" : "public, max-age=120", Vary: "X-Dono" });
+  // Só Economilha (ao vivo). Sem "busca" (chamadas que não são a pesquisa do cliente) não gasta créditos.
+  if (!q.get("busca")) return json({ voos: [] }, cors);
+  if (!dono && req && !(await podeBuscar(req, q, env))) return json({ limite: true, voos: [], max: +(env.BUSCAS_POR_DIA || 3) }, { ...cors, "Cache-Control": "no-store" });
+  const beci = await voosEconomilha(ors, des, data, env).catch(() => []);
+  for (const v of beci) { delete v.custo; delete v.aoVivo; /* o custo nunca vai para o cliente; milhas só para o dono */ if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo }; delete v._int; }
+  beci.sort((a, b) => a.preco - b.preco);
+  return json({ voos: beci.slice(0, 80) }, { ...cors, "Cache-Control": "no-store" });
 }
 
 // Preços AO VIVO direto das companhias (Duffel). Só usa token Live, para o cliente nunca ver voos de teste.
@@ -305,6 +152,7 @@ async function emReais(valor, moeda) {
 }
 const minutos = iso => { const m = /PT(?:(\d+)H)?(?:(\d+)M)?/.exec(iso || ""); return m ? (+m[1] || 0) * 60 + (+m[2] || 0) : 0; };
 async function buscaAoVivo(q, env, cors) {
+  if (env.SO_ECONOMILHA !== "0") return json({ erro: "ao vivo desligado" }, cors, 404);   // só Economilha
   const tok = env.DUFFEL_TOKEN || "";
   if (!tok.startsWith("duffel_live_") && q.get("teste") !== "1") return json({ erro: "ao vivo desligado" }, cors, 404);
   const or = codigos(q.get("origem"))[0], de = codigos(q.get("destino"))[0], data = q.get("data"), volta = q.get("volta"), pax = Math.min(9, Math.max(1, +q.get("pax") || 1));
@@ -339,21 +187,16 @@ async function buscaMilhas(req, q, env, cors) {
   const perfil = user ? (await (await sb(`/rest/v1/perfis?select=papel&id=eq.${user.id}`)).json())[0] : null;
   if (perfil?.papel !== "admin") return json({ erro: "Acesso restrito ao dono." }, cors, 403);
   if (!q.get("origem") || !q.get("destino") || !q.get("data")) return json({ erro: "faltam origem, destino ou data" }, cors, 400);
-  const api = new URL("https://seats.aero/partnerapi/search");
-  api.search = new URLSearchParams({
-    origin_airport: q.get("origem"), destination_airport: q.get("destino"),
-    start_date: q.get("data"), end_date: q.get("data"), cabins: q.get("cabine") || "economy",
-    include_trips: "true", only_direct_flights: q.get("direto") === "1" ? "true" : "false", take: "500",
-  });
-  const r = await fetch(api, { headers: { "Partner-Authorization": env.SEATS_AERO_KEY, accept: "application/json" } });
-  if (!r.ok) return json({ erro: `Seats.aero respondeu ${r.status}` }, cors, 502);
-  const j = await r.json(), voos = [];
-  for (const a of j.data || []) for (const t of a.AvailabilityTrips || []) voos.push({
-    programa: t.Source || a.Source, voos: t.FlightNumbers, cias: t.Carriers, sai: t.DepartsAt, chega: t.ArrivesAt,
-    origem: t.OriginAirport || a.Route?.OriginAirport, destino: t.DestinationAirport || a.Route?.DestinationAirport,
-    paradas: t.Stops, duracao: t.TotalDuration, milhas: t.MileageCost, taxas: (t.TotalTaxes || 0) / 100,
-    moeda: t.TaxesCurrency || a.TaxesCurrency, assentos: t.RemainingSeats, cabine: t.Cabin,
-  });
+  // Busca do dono: Economilha ao vivo (Smiles, LATAM, Azul...), com milhas e taxas de cada voo
+  const ors = codigos(q.get("origem")), des = codigos(q.get("destino")), voos = [];
+  for (const [p, r] of await ecoTodos(ors, des, q.get("data"), env)) for (const f of r?.flights || []) {
+    const t = (f.fares || []).filter(t => tarifaOk(t, env)).sort((a, b) => a.miles - b.miles)[0]; if (!t) continue;
+    const legs = f.legs || [];
+    voos.push({ programa: ECO_PROG[p], voos: legs.map(l => l.airlineCode + l.flightNumber).join(", ") || f.flightCode, cias: [...new Set(legs.map(l => l.airlineCode))].join(","),
+      sai: f.departureDate, chega: f.arrivalDate, origem: f.origin, destino: f.destination, paradas: f.stops || 0, duracao: f.durationMinutes || 0,
+      milhas: t.miles, taxas: t.totalMoney || 0, moeda: "BRL", assentos: f.availableSeats ?? 0, cabine: "economy" });
+  }
+  if (q.get("direto") === "1") voos.splice(0, voos.length, ...voos.filter(v => !v.paradas));
   return json({ voos }, cors);
 }
 
@@ -436,7 +279,7 @@ export default {
     const q = new URL(req.url).searchParams;
     try {
       const modo = q.get("modo");
-      if (modo === "datas") return await datasComPreco(q, env, cors);
+      if (modo === "datas") return json({ datas: [] }, cors);   // só Economilha: calendário de preços desligado (gastaria créditos demais)
       if (modo === "pagar" && req.method === "POST") return await criarPagamento(req, env, cors);
       if (modo === "email" && req.method === "POST") return await avisarEmail(req, env, cors);
       if (modo === "dono") return await infoDono(req, env, cors);

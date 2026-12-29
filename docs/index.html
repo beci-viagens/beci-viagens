@@ -300,7 +300,7 @@ const buscarTrecho = async (or, de, data, busca = "") => { const tk = admin() ? 
 
 // Sem preço no dia escolhido: sugere outras datas com preço ATUAL (até 10 dias antes e depois)
 async function datasProximas(or, de, data, leg) {
-  let ok = await fetch(`${WORKER}?modo=datas&origem=${or}&destino=${de}&data=${data}&janela=10`).then(r => r.ok ? r.json() : null).then(j => j?.datas || null).catch(() => null);
+  let ok = [];   // só Economilha: não sugere outras datas (cada uma gastaria créditos)
   if (!ok) {   // servidor antigo: procura 3 dias antes e 3 depois
     const base = new Date(data + "T12:00:00"), dias = [-3, -2, -1, 1, 2, 3].map(n => new Date(+base + n * 864e5).toISOString().slice(0, 10)).filter(d => d >= hojeISO());
     ok = (await Promise.all(dias.map(d => buscarTrecho(or, de, d).then(v => ({ dia: d, preco: v.length ? Math.min(...v.map(x => x.preco)) : 0 })).catch(() => ({ dia: d, preco: 0 }))))).filter(x => x.preco);
@@ -315,6 +315,7 @@ async function datasProximas(or, de, data, leg) {
 const MES_CAL = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const somaMes = (m, n) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 async function calendario(leg, or, de, data, mes) {
+  return "";   // só Economilha (ao vivo): sem calendário de preços, que gastaria créditos demais
   mes = mes || data.slice(0, 7);
   const L = await fetch(`${WORKER}?modo=datas&origem=${or}&destino=${de}&data=${data}&mes=${mes}`).then(r => r.ok ? r.json() : null).then(j => j?.datas || []).catch(() => []);
   const min = L.length ? Math.min(...L.map(x => x.preco)) : 0, ant = somaMes(mes, -1), prox = somaMes(mes, 1);
