@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798570619">
+<link rel="stylesheet" href="estilo.css?v=1798574539">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -108,7 +108,7 @@
 <script src="config.js?v=1798570980"></script>
 <script src="supabase.js?v=1796606450"></script>
 <script src="parser.js?v=1796606450"></script>
-<script src="conta.js?v=1798570980"></script>
+<script src="conta.js?v=1798574539"></script>
 <script src="datas.js?v=1796829281"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
@@ -413,7 +413,7 @@ function mostraRestantes() {
 function linkCotacao(f) {
   const C = window.BECI || {}, or = $("pq-or").value.trim() || f.or, de = $("pq-de").value.trim() || f.de;
   const dd = d => d.split("-").reverse().join("/");
-  const msg = `Olá! Quero uma cotação de passagem:\n✈️ ${f.iv ? "Ida e volta" : "Só ida"}\n📍 De: ${or}\n📍 Para: ${de}\n📅 Ida: ${dd(f.data)}${f.iv && f.volta ? "\n📅 Volta: " + dd(f.volta) : ""}\n👤 ${f.pax} ${f.pax > 1 ? "pessoas" : "pessoa"}`;
+  const msg = `Olá! Quero uma cotação de passagem:\n\n${f.iv ? "Ida e volta" : "Só ida"}\nDe: ${or}\nPara: ${de}\nIda: ${dd(f.data)}${f.iv && f.volta ? "\nVolta: " + dd(f.volta) : ""}\nPassageiros: ${f.pax} ${f.pax > 1 ? "pessoas" : "pessoa"}`;
   return C.whatsapp ? `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}` : "";
 }
 function limiteBuscas(f, servidor) {

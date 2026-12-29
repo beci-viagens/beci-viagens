@@ -734,3 +734,5 @@ body{padding-bottom:92px}                                  /* o fim da página n
 .total-v{bottom:calc(env(safe-area-inset-bottom,0px) + 88px)!important}   /* a barra do total fica acima do botão */
 .resumo .rs-lg>*:not(:first-child){display:none}
 #p-bag-tot{text-transform:none;letter-spacing:0;font-weight:600}
+#f-ped input.falta{border-color:#e0283a!important;background:#fff1f2;box-shadow:0 0 0 3px rgba(224,40,58,.15)}
+#f-ped .erro:not([hidden]){position:sticky;bottom:0;background:#fff1f2;border:1px solid #f3b5bc;border-radius:10px;padding:10px 12px;font-weight:700;z-index:2}

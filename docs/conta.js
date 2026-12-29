@@ -176,7 +176,7 @@
       <label>Nome completo <small>(igual ao documento)</small><input class="x-nome" required value="${esc(v.nome)}" autocomplete="${i ? "off" : "name"}"></label>
       <div class="lin"><label>Data de nascimento<input class="x-nasc" type="date" required value="${esc(v.nascimento)}"></label>
         <label>CPF<input class="x-cpf" required inputmode="numeric" placeholder="000.000.000-00" value="${esc(v.cpf)}"></label></div>
-      <div class="lin"><label>RG${tipo == "ad" ? "" : " <small>(se tiver)</small>"}<input class="x-rg"${tipo == "ad" ? " required" : ""} value="${esc(v.rg)}"></label>
+      <div class="lin"><label>RG${tipo == "ad" ? "" : " <small>(ou certidão de nascimento)</small>"}<input class="x-rg" required value="${esc(v.rg)}"></label>
         <label>Telefone<input class="x-tel" required inputmode="tel" value="${esc(v.telefone)}"></label></div>
       <label>E-mail<input class="x-email" type="email" required value="${esc(v.email)}"></label></fieldset>`;
   }
@@ -205,7 +205,7 @@
     const malaTrecho = t => { const tab = B[String(t.cias || "").split(",")[0]] || B.padrao || {}; return +(tab[t.reg || "nacional"] || (t.reg == "nacional" ? 165 : 450)); };
     const mala1 = regs.reduce((a, t) => a + malaTrecho(t), 0), mala2 = Math.round(mala1 * 1.2);   // por pessoa, somando os trechos
     const rota = `${of.origem} → ${of.destino}`, compra = !!(of.valor && PAG.ativo && WK), reservaWa = !!(of.valor && !compra && C.whatsapp), fixo = compra || reservaWa;
-    $("dlg").innerHTML = `<form class="modal" id="f-ped">
+    $("dlg").innerHTML = `<form class="modal" id="f-ped" novalidate>
       <button type="button" class="x" aria-label="Fechar">×</button>
       <div class="eyebrow">${compra ? "Reservar e pagar" : reservaWa ? "Reservar este voo" : "Pedir cotação"}</div>
       <div class="resumo"><b>${esc(rota)}</b><span>${esc(of.cidade || "")}</span>
@@ -215,9 +215,9 @@
           : `<small>${esc(of.resumo || "")}</small>`}</div>
       <div class="lin"><label>Nome<input id="p-nome" required value="${esc(eu.nome)}"></label>
         <label>WhatsApp<input id="p-tel" required inputmode="tel" value="${esc(eu.telefone)}"></label></div>
-      <div class="lin3"><label>Adultos<input id="p-ad" type="number" min="1" max="20" value="${of.pessoas || 1}"></label>
-        <label>Crianças <small>2–11</small><input id="p-cr" type="number" min="0" max="19" value="0"></label>
-        <label>Bebês <small>0–1</small><input id="p-bb" type="number" min="0" max="9" value="0"></label></div>
+      <div class="lin3"><label>Adultos<input id="p-ad" type="number" required min="1" max="20" value="${of.pessoas || 1}"></label>
+        <label>Crianças <small>2–11</small><input id="p-cr" type="number" required min="0" max="19" value="0"></label>
+        <label>Bebês <small>0–1</small><input id="p-bb" type="number" required min="0" max="9" value="0"></label></div>
       <div class="eyebrow">Dados dos passageiros <small>· usados na emissão</small></div>
       <div id="p-pax"></div>
       <div class="lin"${fixo ? " hidden" : ""}><label>Ida<input id="p-ida" type="date" value="${esc(of.data || "")}"></label>
@@ -254,8 +254,20 @@
     if (fixo) $("p-bag").onchange = mostra;
     $("f-ped").onsubmit = async e => {
       e.preventDefault(); const b = e.submitter;
-      const passageiros = lerPax(), ruim = passageiros.findIndex(x => !cpfOk(x.cpf));
-      if (ruim >= 0) { $("p-erro").textContent = `CPF do passageiro ${ruim + 1} está inválido.`; $("p-erro").hidden = false; return; }
+      // Tudo obrigatório, menos observações e bagagem despachada: marca em vermelho e leva até o primeiro campo faltando
+      const f = $("f-ped"), dig = v => String(v || "").replace(/\D/g, "");
+      f.querySelectorAll(".falta").forEach(x => x.classList.remove("falta"));
+      const ruins = [...f.querySelectorAll("input[required]")].filter(i => !i.closest("[hidden]") && (!i.value.trim() || !i.checkValidity()
+        || (/tel/.test(i.id + i.className) && dig(i.value).length < 10) || (i.classList.contains("x-cpf") && !cpfOk(i.value))
+        || (i.type == "date" && (new Date(i.value) > new Date() || i.value < "1900-01-01"))));
+      if (ruins.length) { ruins.forEach(i => i.classList.add("falta")); const i0 = ruins[0];
+        const nome = (i0.closest("label")?.childNodes[0]?.textContent || "").trim();
+        $("p-erro").textContent = ruins.length > 1 ? `Preencha todos os campos marcados em vermelho (${ruins.length}) para continuar.` : `Confira o campo "${nome}" para continuar.`;
+        $("p-erro").hidden = false; i0.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => i0.focus({ preventScroll: true }), 350);
+        f.oninput = ev => { if (ev.target.classList.contains("falta") && ev.target.value.trim()) ev.target.classList.remove("falta"); };
+        return; }
+      $("p-erro").hidden = true;
+      const passageiros = lerPax();
       b.disabled = true;
       const janela = reservaWa ? window.open("", "_blank") : null;   // abre já no clique (senão o navegador bloqueia)
       const p = { oferta: of, passageiros, nome: $("p-nome").value, telefone: $("p-tel").value, adultos: +$("p-ad").value, criancas: +$("p-cr").value,
@@ -275,9 +287,9 @@
           return;
         }
         const pax = [`${p.adultos} adulto(s)`, p.criancas && `${p.criancas} criança(s)`, p.bebes && `${p.bebes} bebê(s)`].filter(Boolean).join(", ");
-        const msg = [`Olá, Beci Viagens! Quero cotar esta passagem ✈️`, ``, `*${rota}* ${of.cidade ? "(" + of.cidade + ")" : ""}`, of.resumo || null, ``,
-          `👤 ${p.nome}`, `📱 ${p.telefone}`, `👨‍👩‍👧 ${pax}`, `📅 Ida: ${dBR(p.data_ida)}${p.data_volta ? " · Volta: " + dBR(p.data_volta) : " · Só ida"}${p.flexivel ? " (flexível ±3 dias)" : ""}`,
-          `💺 ${p.classe} · 🧳 ${p.bagagem}`, p.obs ? `📝 ${p.obs}` : null, ``, `*Passageiros:*`, paxTexto(passageiros), ``, `Pedido nº ${salvo.id}`].filter(x => x != null).join("\n");
+        const msg = [`Olá, Beci Viagens! Quero cotar esta passagem:`, ``, `*${rota}* ${of.cidade ? "(" + of.cidade + ")" : ""}`, of.resumo || null, ``,
+          `Nome: ${p.nome}`, `WhatsApp: ${p.telefone}`, `Passageiros: ${pax}`, `Ida: ${dBR(p.data_ida)}${p.data_volta ? " - Volta: " + dBR(p.data_volta) : " - Só ida"}${p.flexivel ? " (flexível 3 dias)" : ""}`,
+          `Classe: ${p.classe} - Bagagem: ${p.bagagem}`, p.obs ? `Observações: ${p.obs}` : null, ``, `*Passageiros:*`, paxTexto(passageiros), ``, `Pedido nº ${salvo.id}`].filter(x => x != null).join("\n");
         const link = C.whatsapp ? `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}` : "";
         mostrarComprovante({ ...p, ...salvo, oferta: of }, link);
       } catch (err) { janela?.close(); $("p-erro").textContent = err.message; $("p-erro").hidden = false; b.disabled = false; }
@@ -470,7 +482,7 @@
       q(".c-sv").textContent = c ? `${brl(Math.ceil(c * (1 + sug) / 10) * 10)} (${pct(sug)})` : pct(sug);
       q(".c-res").innerHTML = c && pr ? `Margem <b>${pct(pr / c - 1)}</b> · lucro <b>${brl(pr - c)}</b> · ${brl(pr / pax)} por pessoa` : "Preencha custo e preço";
       q(".c-res").classList.toggle("neg", !!(c && pr && pr < c));
-      const msg = `Olá, ${el.dataset.nome}! Aqui é da Beci Viagens ✈️\n\nSua cotação nº ${id}:\n*${el.dataset.rota}* · ${el.dataset.datas}\n\n💰 *${brl(pr)}* no total (${brl(pr / pax)} por pessoa)\n\nValores sujeitos à disponibilidade. Para garantir, é só responder aqui!`;
+      const msg = `Olá, ${el.dataset.nome}! Aqui é da Beci Viagens.\n\nSua cotação nº ${id}:\n*${el.dataset.rota}* - ${el.dataset.datas}\n\nValor: *${brl(pr)}* no total (${brl(pr / pax)} por pessoa)\n\nValores sujeitos à disponibilidade. Para garantir, é só responder aqui!`;
       q(".c-enviar").href = pr ? `https://wa.me/${el.dataset.tel}?text=${encodeURIComponent(msg)}` : "#"; };
     const trava = () => q(".c-enviar").classList.toggle("off", !q(".c-chk").checked);
     q(".c-chk").onchange = trava; trava();
