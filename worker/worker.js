@@ -22,7 +22,8 @@ async function milheiros() {
     const html = await (await fetch("https://balcaodemilhas.com/", { headers: { "User-Agent": "Mozilla/5.0" } })).text();
     const m = /<script[^>]*id="cotacoes-milhas"[^>]*>([\s\S]*?)<\/script>/.exec(html);
     const nomes = [["azul_mundo", "azul pelo mundo"], ["latampass", "latam"], ["smiles", "smiles"], ["azul", "azul"], ["iberia", "iberia"], ["tap", "tap"],
-      ["american", "aadvantage"], ["flyingblue", "flying blue"], ["delta", "delta"], ["united", "united"], ["aeroplan", "aeroplan"], ["lifemiles", "lifemiles"], ["qatar", "qatar"]];
+      ["american", "aadvantage"], ["flyingblue", "flying blue"], ["delta", "skymiles"], ["united", "mileageplus"], ["aeroplan", "aeroplan"], ["lifemiles", "lifemiles"], ["qatar", "privilege club"],
+      ["finnair", "finnair"], ["alaska", "mileage plan"], ["virginatlantic", "flying club"], ["connectmiles", "connectmiles"], ["british", "executive club"]];
     for (const pr of m ? JSON.parse(m[1]).programas || [] : []) {
       const n = (pr.nome || "").toLowerCase(), k = nomes.find(([, x]) => n.includes(x));
       if (k && pr.milheiro && !v["_" + k[0]]) { v[k[0]] = +pr.milheiro + 1; v["_" + k[0]] = 1; }
@@ -34,7 +35,7 @@ async function milheiros() {
 
 // ---------- Voos em MILHAS AO VIVO (Economilha): busca na hora, direto nos programas ----------
 // Variáveis no Cloudflare: ECONOMILHA_KEY (secreta: com ela, o site mostra SÓ voos ao vivo da Economilha no lugar do Seats.aero),
-// ECONOMILHA_PROGRAMAS (padrão SMILES,LATAM,AZUL), ECONOMILHA_CACHE_MIN (padrão 15: guarda cada busca 15 min para economizar créditos),
+// ECONOMILHA_PROGRAMAS (padrão: TODOS os 21 programas da Economilha; programa que não voa no trecho responde sem gastar crédito), ECONOMILHA_CACHE_MIN (padrão 15: guarda cada busca 15 min para economizar créditos),
 // ECONOMILHA_MAX_PARES (padrão 3: no máximo 3 pares de aeroportos por busca), ECONOMILHA_CLUBE=1 (usa as tarifas do Clube Smiles).
 // Custo: 1 crédito por programa em cada trecho (ex.: Smiles + LATAM + Azul = 3 créditos por trecho).
 const ECO_PROG = { SMILES: "smiles", SMILES_CONCIERGE: "smiles", LATAM: "latampass", AZUL: "azul", AZUL_INTERLINE: "azul_mundo", TAP: "tap",
@@ -47,7 +48,8 @@ async function buscaEconomilha(o, d, data, prog, env, tipo = "MILES") {
   const r0 = await cache.match(chave);
   if (r0) return r0.json();
   const res = await fetch("https://api.economilha.com/flights/search", { method: "POST", body: JSON.stringify(corpo),
-    headers: { "x-api-key": env.ECONOMILHA_KEY, Accept: "application/vnd.economilha.v1+json", "Content-Type": "application/json" } }).catch(() => null);
+    headers: { "x-api-key": env.ECONOMILHA_KEY, Accept: "application/vnd.economilha.v1+json", "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(+(env.ECONOMILHA_TIMEOUT || 25) * 1000) }).catch(() => null);   // programa lento (ex.: AAdvantage ~20 s) não segura a busca
   if (!res?.ok) return null;
   const j = await res.json(), it = j.results?.[0];
   if (!it?.success) return null;   // falha do programa (não gasta crédito): não guarda, tenta de novo na próxima busca
@@ -57,7 +59,7 @@ async function buscaEconomilha(o, d, data, prog, env, tipo = "MILES") {
 }
 function ecoTodos(ors, des, data, env) {   // uma busca por programa e par de aeroportos, em paralelo
   if (!env.ECONOMILHA_KEY) return Promise.resolve([]);
-  const progs = String(env.ECONOMILHA_PROGRAMAS || "SMILES,LATAM,AZUL").split(",").map(x => x.trim().toUpperCase()).filter(x => ECO_PROG[x]);
+  const progs = String(env.ECONOMILHA_PROGRAMAS || Object.keys(ECO_PROG).join(",")).split(",").map(x => x.trim().toUpperCase()).filter(x => ECO_PROG[x]);
   const pares = ors.flatMap(o => des.map(d => [o, d])).filter(([o, d]) => o !== d).slice(0, +(env.ECONOMILHA_MAX_PARES || 3));
   return Promise.all(pares.flatMap(([o, d]) => progs.map(async p => [p, await buscaEconomilha(o, d, data, p, env).catch(() => null)])));
 }
