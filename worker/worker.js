@@ -83,7 +83,7 @@ async function voosEmMilhas(ors, des, data, env, ate) {   // ate: último dia (p
 // ---------- Voos em MILHAS AO VIVO (Economilha): busca na hora, direto nos programas ----------
 // Variáveis no Cloudflare: ECONOMILHA_KEY (secreta: com ela, o site mostra SÓ voos ao vivo da Economilha no lugar do Seats.aero),
 // ECONOMILHA_PROGRAMAS (padrão SMILES,LATAM,AZUL), ECONOMILHA_CACHE_MIN (padrão 15: guarda cada busca 15 min para economizar créditos),
-// ECONOMILHA_MAX_PARES (padrão 3: no máximo 3 pares de aeroportos por busca).
+// ECONOMILHA_MAX_PARES (padrão 3: no máximo 3 pares de aeroportos por busca), ECONOMILHA_CLUBE=1 (usa as tarifas do Clube Smiles).
 // Custo: 1 crédito por programa em cada trecho (ex.: Smiles + LATAM + Azul = 3 créditos por trecho).
 const ECO_PROG = { SMILES: "smiles", SMILES_CONCIERGE: "smiles", LATAM: "latampass", AZUL: "azul", AZUL_INTERLINE: "azul_mundo", TAP: "tap",
   TAP_STAR_ALLIANCE: "tap", AADVANTAGE: "american", AIRCANADA: "aeroplan", COPA: "connectmiles", DELTA: "delta", TURKISH: "turkish", QANTAS: "qantas",
@@ -112,7 +112,8 @@ async function voosEconomilha(ors, des, data, env) {
     const prog = ECO_PROG[p], milh = mil[prog] || +(env.MILHEIRO_PADRAO || 100);
     let fare = null, custo = Infinity;
     for (const t of f.fares || []) {
-      if (!(t.miles > 0) || (t.cabin && t.cabin !== "ECONOMY")) continue;
+      if (!(t.miles > 0) || (t.cabin && t.cabin !== "ECONOMY") || t.money > 0) continue;   // só tarifa paga toda em milhas (+ taxas), cabine econômica
+      if (/CLUB/.test(t.fareType || "") && env.ECONOMILHA_CLUBE !== "1") continue;      // tarifa do Clube Smiles: só se a Beci for assinante (ECONOMILHA_CLUBE=1)
       const c = Math.round(t.miles / 1000 * milh + (t.totalMoney || 0));
       if (c < custo) { custo = c; fare = t; }
     }
