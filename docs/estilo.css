@@ -475,7 +475,7 @@ html,body{overflow-x:clip}
   .iv-grid .v.pq .det{font-size:9.5px;line-height:1.45;letter-spacing:0}
   .iv-grid .v.pq .rs{gap:2px 6px}
   .iv-grid .v.pq .rs b{font-size:16px}
-  .iv-grid .v.pq .rs small{display:none}
+  .iv-grid .v.pq .rs small{display:block;order:3;flex:0 0 100%;width:100%;min-width:0;font-size:10px;line-height:1.35;white-space:normal}
   .iv-grid .v.pq .rs .quero-btn{margin-left:0;font-size:11px;white-space:normal}
   .iv-grid .cal{padding:6px}.iv-grid .cal-d{min-width:52px}
   .iv-grid .trocar{font-size:11px;padding:6px 8px}

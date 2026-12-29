@@ -9,7 +9,7 @@ const codigos = s => String(s || "").toUpperCase().split(",").map(c => c.trim())
 
 // ---------- Preço de venda a partir das MILHAS (Seats.aero), sem revelar milhas ao cliente ----------
 // Milheiro: preços fixos da Beci + cotação do Balcão de Milhas (com folga de R$ 1) + reservas.
-const MIL_FIXO = { smiles: 16, azul: 14, latampass: 25 };
+const MIL_FIXO = { smiles: 16, azul: 14.5, latampass: 25 };   // só se o Balcão de Milhas não responder
 const MIL_RESERVA = { azul_mundo: 13.27, tap: 48, iberia: 53, american: 91, united: 76, aeroplan: 85, lifemiles: 75, flyingblue: 75, delta: 70,
   qatar: 60, emirates: 100, etihad: 80, turkish: 95, alaska: 96, virginatlantic: 75, aeromexico: 84, jetblue: 41, velocity: 51, ethiopian: 90,
   connectmiles: 58, british: 60, qantas: 80, lufthansa: 100, finnair: 60, singapore: 92, eurobonus: 50, saudia: 40, jal: 88, asiamiles: 93, eva: 85,
@@ -28,7 +28,8 @@ async function milheiros() {
       if (k && pr.milheiro && !v["_" + k[0]]) { v[k[0]] = +pr.milheiro + 1; v["_" + k[0]] = 1; }
     }
   } catch (e) {}
-  Object.assign(v, MIL_FIXO); MIL = { em: Date.now(), v }; return v;
+  for (const k in MIL_FIXO) if (!v["_" + k]) v[k] = MIL_FIXO[k];   // o custo segue o Balcão de Milhas; o fixo é só reserva
+  MIL = { em: Date.now(), v }; return v;
 }
 
 // ---------- Voos em MILHAS AO VIVO (Economilha): busca na hora, direto nos programas ----------
@@ -128,13 +129,63 @@ async function podeBuscar(req, q, env) {
   await cache.put(chave, new Response(JSON.stringify([...ids, id]), { headers: { "Cache-Control": "public, max-age=86400" } }));
   return true;
 }
+// Preço de MERCADO pelo Google Voos (SerpApi): preço do momento, companhias + agências (o mais parecido com o Skyscanner).
+// Variável no Cloudflare: SERPAPI_KEY (secreta). Guarda cada rota/dia por GOOGLE_CACHE_MIN (padrão 180 min) para economizar buscas.
+async function mercadoGoogle(ors, des, data, env) {
+  if (!env.SERPAPI_KEY) return [];
+  const u = new URL("https://serpapi.com/search.json");
+  u.search = new URLSearchParams({ engine: "google_flights", departure_id: ors.join(","), arrival_id: des.join(","), outbound_date: data,
+    type: "2", currency: "BRL", hl: "pt-BR", gl: "br", adults: "1", travel_class: "1" });
+  const cache = caches.default, chave = new Request("https://cache.beci.local/google?" + u.searchParams.toString());
+  let r = await cache.match(chave);
+  if (!r) {
+    u.searchParams.set("api_key", env.SERPAPI_KEY);
+    const res = await fetch(u).catch(() => null);
+    if (!res?.ok) return [];
+    r = new Response(await res.text(), { headers: { "Cache-Control": "public, max-age=" + 60 * +(env.GOOGLE_CACHE_MIN || 180) } });
+    await cache.put(chave, r.clone());
+  }
+  const j = await r.json().catch(() => ({})), out = [], hoje = new Date().toISOString();
+  for (const of of [...(j.best_flights || []), ...(j.other_flights || [])]) {
+    const g = of.flights || []; if (!g.length || !(of.price > 0)) continue;
+    const a = g[0], z = g[g.length - 1], cia = s => String(s.flight_number || "").replace(/\s/g, "");
+    out.push({ origem: a.departure_airport?.id, destino: z.arrival_airport?.id, cias: [...new Set(g.map(x => cia(x).slice(0, 2)))].join(","),
+      voo: g.map(cia).join(" + "), sai: String(a.departure_airport?.time || "").slice(11, 16), duracao: of.total_duration || 0,
+      paradas: g.length - 1, preco: Math.round(of.price), visto: hoje, google: true });
+  }
+  return out;
+}
+
+// ---------- Preço de venda: custo (milhas × milheiro do Balcão + taxas) + margem, SEMPRE abaixo do Google Voos ----------
+// Pix sem taxa; no cartão (até 12x) o cliente paga a taxa da InfinitePay (TAXA_CARTAO %), então o lucro é o mesmo nos dois.
+// Com preço do Google: o valor no CARTÃO fica pelo menos R$ 30 abaixo dele (ABAIXO_GOOGLE), com o maior lucro possível.
+// Se a margem for muito alta (> SURPRESA_SE %, padrão 40), dá um desconto que surpreende (cartão SURPRESA % abaixo do Google, padrão 10),
+// sem descer de MARGEM_SURPRESA % de lucro (padrão 30). Se nem com MARGEM_MIN % (padrão 10) dá para ficar abaixo do Google, o voo não aparece.
+const teto10 = x => Math.ceil(x / 10) * 10, piso10 = x => Math.floor(x / 10) * 10;
+function precoVenda(custo, google, env) {
+  const taxa = +(env.TAXA_CARTAO || 4.2) / 100, cartao = pix => Math.ceil(pix / (1 - taxa));
+  if (!google) { const pix = teto10(custo * (1 + +(env.MARGEM || 15) / 100)); return { preco: pix, cartao: cartao(pix) }; }
+  const pisoPix = teto10(custo * (1 + +(env.MARGEM_MIN ?? 10) / 100));
+  let pix = piso10((google - +(env.ABAIXO_GOOGLE || 30)) * (1 - taxa));   // cartão ≥ R$ 30 abaixo do Google
+  if (pix < pisoPix) return null;                                           // daria prejuízo ou lucro pequeno demais: não mostra
+  if ((pix - custo) / custo > +(env.SURPRESA_SE || 40) / 100) {               // margem enorme: preço que surpreende, ainda muito lucrativo
+    const surpresa = piso10(google * (1 - +(env.SURPRESA || 10) / 100) * (1 - taxa));
+    pix = Math.min(pix, Math.max(surpresa, teto10(custo * (1 + +(env.MARGEM_SURPRESA || 30) / 100))));
+  }
+  return { preco: pix, cartao: cartao(pix), mercado: google };
+}
+const chaveVoo = v => String(v.voo).split(" + ").map(x => x.replace(/\s/g, "").replace(/^([A-Z0-9]{2})0*(\d+)$/, "$1$2")).join("+");
+
 async function buscaPublica(q, env, cors, dono = false, req = null) {
   const ors = codigos(q.get("origem")), des = codigos(q.get("destino")), data = q.get("data") || "";
   if (!ors.length || !des.length || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return json({ erro: "Informe origem, destino e data." }, cors, 400);
   // Só Economilha (ao vivo). Sem "busca" (chamadas que não são a pesquisa do cliente) não gasta créditos.
   if (!q.get("busca")) return json({ voos: [] }, cors);
   if (!dono && req && !(await podeBuscar(req, q, env))) return json({ limite: true, voos: [], max: +(env.BUSCAS_POR_DIA || 3) }, { ...cors, "Cache-Control": "no-store" });
-  const beci = await voosEconomilha(ors, des, data, env).catch(() => []);
+  const [eco, goo] = await Promise.all([voosEconomilha(ors, des, data, env).catch(() => []), mercadoGoogle(ors, des, data, env).catch(() => [])]);
+  const merc = new Map(); for (const v of goo) { const k = chaveVoo(v); if (!merc.has(k) || merc.get(k) > v.preco) merc.set(k, v.preco); }
+  const beci = [];
+  for (const v of eco) { const p = precoVenda(v.custo, merc.get(chaveVoo(v)), env); if (!p) continue; Object.assign(v, p); beci.push(v); }
   for (const v of beci) { delete v.custo; delete v.aoVivo; /* o custo nunca vai para o cliente; milhas só para o dono */ if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo }; delete v._int; }
   beci.sort((a, b) => a.preco - b.preco);
   return json({ voos: beci.slice(0, 80) }, { ...cors, "Cache-Control": "no-store" });
