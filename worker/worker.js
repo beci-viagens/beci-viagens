@@ -49,7 +49,7 @@ async function buscaEconomilha(o, d, data, prog, env, tipo = "MILES") {
   if (r0) return r0.json();
   const res = await fetch("https://api.economilha.com/flights/search", { method: "POST", body: JSON.stringify(corpo),
     headers: { "x-api-key": env.ECONOMILHA_KEY, Accept: "application/vnd.economilha.v1+json", "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(+(env.ECONOMILHA_TIMEOUT || 25) * 1000) }).catch(() => null);   // programa lento (ex.: AAdvantage ~20 s) não segura a busca
+    signal: AbortSignal.timeout(+(tipo == "CASH" ? env.ECONOMILHA_TIMEOUT_MERCADO || 9 : env.ECONOMILHA_TIMEOUT || 20) * 1000) })   // preço da companhia: no máx. 9 s (não segura a busca).catch(() => null);   // programa lento (ex.: AAdvantage ~20 s) não segura a busca
   if (!res?.ok) return null;
   const j = await res.json(), it = j.results?.[0];
   if (!it?.success) return null;   // falha do programa (não gasta crédito): não guarda, tenta de novo na próxima busca

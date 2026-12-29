@@ -72,7 +72,8 @@
   // ---------- Barra: entrar / conta ----------
   async function atualizar() {
     eu = await API.usuario().catch(() => null);
-    const carrinho = eu && eu.papel != "admin" ? `<a href="#pedidos" class="carrinho" title="Meus pedidos" aria-label="Meus pedidos"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 11.4a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6"/></svg></a>` : "";
+    const qtd = carLer().length;
+    const carrinho = eu?.papel != "admin" ? `<button type="button" class="carrinho" id="car-btn" title="Carrinho" aria-label="Carrinho${qtd ? ", " + qtd + " item(ns)" : ""}">${qtd ? `<span class="car-n">${qtd}</span>` : ""}<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 11.4a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6"/></svg></button>` : "";
     $("conta").innerHTML = carrinho + (eu
       ? `<button class="conta-btn" id="sair" title="Sair"><span>${esc((eu.nome || eu.email)[0]).toUpperCase()}</span>${esc((eu.nome || "").split(" ")[0] || "Conta")}${eu.papel == "admin" ? " · Dono" : ""} <small>Sair</small></button>`
       : `<button class="btn pri mini" id="entrar">Entrar</button>`);
@@ -80,9 +81,42 @@
     $("t-admin").hidden = $("t-buscar").hidden = eu?.papel != "admin";
     window.INT = eu?.papel == "admin" ? await API.interno().catch(() => null) : null;
     window.dispatchEvent(new Event("conta"));
+    $("car-btn") && ($("car-btn").onclick = abrirCarrinho);
     if (eu) $("sair").onclick = async () => { await API.sair(); location.hash = "#ofertas"; atualizar(); };
     else $("entrar").onclick = () => abrirLogin();
     window.dispatchEvent(new Event("hashchange"));
+  }
+
+  // ---------- Carrinho: viagens escolhidas na busca (ida e volta = 1 item; só ida = 1 item) ----------
+  function carLer() { try { return JSON.parse(localStorage.getItem("beci_carrinho") || "[]").filter(x => x.of?.data >= new Date().toISOString().slice(0, 10)); } catch (e) { return []; } }
+  function carSalvar(L) { localStorage.setItem("beci_carrinho", JSON.stringify(L.slice(-20))); atualizarBadge(); }
+  function atualizarBadge() {
+    const b = $("car-btn"); if (!b) return; const n = carLer().length; let s = b.querySelector(".car-n");
+    if (!n) return s?.remove();
+    if (!s) { s = document.createElement("span"); s.className = "car-n"; b.prepend(s); }
+    s.textContent = n; s.classList.remove("pula"); void s.offsetWidth; s.classList.add("pula");
+  }
+  function carAdd(of) {
+    const id = [of.origem, of.destino, of.data, of.volta || "", of.resumo].join("|"), L = carLer().filter(x => x.id != id);
+    carSalvar([...L, { id, of, em: Date.now() }]);
+  }
+  const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 11.4a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6"/></svg>`;
+  const ICO_WA = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 1 1 12 21.8zm8.4-18.2A11.8 11.8 0 0 0 1.9 17.8L.2 24l6.4-1.7A11.8 11.8 0 0 0 24 12c0-3.2-1.2-6.1-3.5-8.4z"/></svg>`;
+  window.BeciIcones = { carrinho: ICO_CAR, whatsapp: ICO_WA };
+  function abrirCarrinho() {
+    const L = carLer().reverse();
+    $("dlg").innerHTML = `<div class="modal car-modal"><button type="button" class="x" aria-label="Fechar">×</button>
+      <div class="eyebrow">Seu carrinho</div>
+      ${L.length ? L.map((x, i) => `<div class="car-item"><div><b>${esc(x.of.origem)} → ${esc(x.of.destino)}</b><small>${x.of.volta ? "Ida " + dBR(x.of.data) + " · Volta " + dBR(x.of.volta) : "Só ida · " + dBR(x.of.data)}${x.of.pessoas > 1 ? " · " + x.of.pessoas + " pessoas" : ""}</small>
+        <small>${esc(String(x.of.resumo || "").split(" | ").map(t => t.replace(/ · R\$.*$/, "")).join(" / "))}</small></div>
+        <div class="car-dir"><b>${reais(x.of.valor * (x.of.pessoas || 1))}</b><small>no Pix</small>
+        <button type="button" class="btn pri mini" data-car-comprar="${i}">${ICO_CAR} Finalizar compra</button><button type="button" class="car-rm" data-car-rm="${i}">Remover</button></div></div>`).join("")
+        : `<p class="car-vazio">Seu carrinho está vazio. Pesquise um voo e escolha a ida (e a volta) para adicionar aqui.</p>`}
+      ${eu ? `<a class="car-ped" href="#pedidos">Ver meus pedidos →</a>` : ""}</div>`;
+    abrirDlg();
+    $("dlg").querySelectorAll("[data-car-comprar]").forEach(b => b.onclick = () => pedir(L[+b.dataset.carComprar].of));
+    $("dlg").querySelectorAll("[data-car-rm]").forEach(b => b.onclick = () => { const id = L[+b.dataset.carRm].id; carSalvar(carLer().filter(x => x.id != id)); abrirCarrinho(); });
+    $("dlg").querySelector(".car-ped")?.addEventListener("click", fecharDlg);
   }
 
   // ---------- Login / cadastro ----------
@@ -178,13 +212,12 @@
       <label class="chk"${fixo ? " hidden" : ""}><input type="checkbox" id="p-flex"> Tenho flexibilidade de datas (±3 dias)</label>
       <label>Observações<textarea id="p-obs" rows="${fixo ? 2 : 3}" placeholder="${fixo ? "Assento, necessidades especiais…" : "Horário preferido, assento, hotel, transfer…"}"></textarea></label>
       ${fixo ? `<div class="rc-bloco rc-valor"><span>${compra ? "Total a pagar no Pix" : "Valor total no Pix"}</span><b id="p-total"></b><small>com taxas de embarque · tarifa econômica</small>
-        <details class="parc"><summary>Parcelar no cartão em até 12x</summary><div id="p-parc"></div><small>Juros da operadora do cartão já incluídos em cada opção.</small></details></div>` : ""}
+        <details class="parc"><summary>Parcelar no cartão em até 12x</summary><div id="p-parc"></div><small>Valores aproximados, com os juros do parcelamento. O valor exato de cada parcela aparece na tela de pagamento.</small></details></div>` : ""}
       <p class="erro" id="p-erro" hidden></p>
-      ${compra ? `<div class="rc-bts"><button class="btn pri" type="submit" data-pagar="pix">Pagar com Pix</button>
-        <button class="btn sec" type="submit" data-pagar="cartao">Pagar com cartão · até ${PAG.maxParcelas || 12}x</button></div>
-        <small class="rc-rodape">Pagamento seguro pela InfinitePay. No cartão, a taxa da operadora é somada ao valor. Emissão em até ${PRAZO} após o pagamento.</small>`
-        : reservaWa ? `<button class="btn pri" type="submit">Finalizar compra pelo WhatsApp</button><small class="rc-rodape">Ao confirmar, você vai para o WhatsApp da Beci com a mensagem pronta: é só apertar enviar.</small>`
-        : `<button class="btn pri" type="submit">Enviar pelo WhatsApp</button>`}
+      ${compra ? `<button class="btn pri btn-compra" type="submit" data-pagar="pix">${ICO_CAR} Finalizar compra</button>
+        <small class="rc-rodape">🔒 Pagamento seguro pela InfinitePay: Pix ou cartão em até ${PAG.maxParcelas || 12}x (juros do parcelamento por conta de quem parcela). Emissão em até ${PRAZO} após o pagamento.</small>`
+        : reservaWa ? `<button class="btn wa btn-compra" type="submit">${ICO_WA} Finalizar compra pelo WhatsApp</button><small class="rc-rodape">Ao confirmar, você vai para o WhatsApp da Beci com a mensagem pronta: é só apertar enviar.</small>`
+        : `<button class="btn wa btn-compra" type="submit">${ICO_WA} Enviar pelo WhatsApp</button>`}
     </form>`;
     abrirDlg();
     const totalAgora = () => of.valor * Math.max(1, (+$("p-ad").value || 0) + (+$("p-cr").value || 0));
@@ -249,7 +282,7 @@
       <div class="rc-garantia"><b>Nossa garantia:</b> se o voo escolhido não estiver mais disponível no momento da emissão, oferecemos outra opção equivalente ou devolvemos <b>100% do valor</b>.</div>
       <small class="rc-rodape">Este comprovante confirma o recebimento da sua reserva. ${p.viaWa ? "A compra é finalizada pelo WhatsApp da Beci; depois do pagamento, o bilhete (com localizador) é emitido em até " + PRAZO + "." : "O bilhete aéreo (com localizador) é emitido pela Beci Viagens no prazo acima."}</small>
       <div class="rc-bts nao-imprime"><button type="button" class="btn pri" id="rc-print">Salvar em PDF / Imprimir</button>
-        ${link ? `<a class="btn sec wa" href="${link}" target="_blank" rel="noopener">${p.viaWa ? "Enviar no WhatsApp e finalizar" : "Falar com a Beci no WhatsApp"}</a>` : ""}</div></div>`;
+        ${link ? `<a class="btn sec wa" href="${link}" target="_blank" rel="noopener">${ICO_WA} ${p.viaWa ? "Enviar no WhatsApp e finalizar" : "Falar com a Beci no WhatsApp"}</a>` : ""}</div></div>`;
     abrirDlg();
     $("rc-print").onclick = () => window.print();
     const st = document.querySelector("#recibo .rc-status");
@@ -429,6 +462,6 @@
     const cias = [...new Set(String(op.cias || "").split(",").filter(Boolean).map(c => C.cias[c.trim()] || c.trim()))].join(" + ");
     return `<small class="int">🔒 Emitir: ${Number(op.milhas).toLocaleString("pt-BR")} mi ${esc(prog)}${C.programas[prog] ? " (programa " + esc(C.programas[prog]) + ")" : ""} + ${Math.round(op.taxas)} ${esc(op.moeda_taxas || op.moeda || "")}${cias ? " · voo " + esc(cias) : ""} · custo R$ ${Number(op.reais).toLocaleString("pt-BR")}</small>`;
   }
-  window.Conta = { eu: () => eu, token: () => API.token(), pedir, render: a => a == "pedidos" ? meus() : a == "admin" ? painel() : null };
+  window.Conta = { eu: () => eu, token: () => API.token(), pedir, carAdd, render: a => a == "pedidos" ? meus() : a == "admin" ? painel() : null };
   atualizar();
 })();

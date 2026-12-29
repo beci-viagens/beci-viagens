@@ -15,7 +15,7 @@ window.BECI = {
   // na variável INFINITEPAY_HANDLE. No cartão a taxa é repassada ao cliente (variável TAXA_CARTAO, %).
   // ativo: false → sem checkout no site: o cliente reserva e finaliza a compra pelo WhatsApp (o código do pagamento continua guardado).
   pagamento: {
-    ativo: false,
+    ativo: true,
     maxParcelas: 12,
   },
 };

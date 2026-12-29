@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798566089">
+<link rel="stylesheet" href="estilo.css?v=1798568833">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -99,10 +99,10 @@
 
 <footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · PREÇOS POR PESSOA, SUJEITOS A DISPONIBILIDADE</div></footer>
 
-<script src="config.js?v=1798565449"></script>
+<script src="config.js?v=1798568785"></script>
 <script src="supabase.js?v=1796606450"></script>
 <script src="parser.js?v=1796606450"></script>
-<script src="conta.js?v=1798565449"></script>
+<script src="conta.js?v=1798568785"></script>
 <script src="datas.js?v=1796829281"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
@@ -328,7 +328,7 @@ async function blocoTrecho(leg, or, de, data, f) {
   const v = PQ[leg] = v0;
   if (v == null) return cal + `<p class="aviso">A busca está indisponível agora.</p>`;
   const tit = f.iv ? `<h3 class="leg-t">${leg == "ida" ? "Ida" : "Volta"} · ${dataBR(data)}</h3>` : `<small>${v.length} voo(s) em ${dataBR(data)}, do mais barato ao mais caro${f.pax > 1 ? " · total para " + f.pax + " pessoas" : ""}:</small>`;
-  const topo = f.iv ? tit + cal : cal + tit;   // ida e volta em colunas: o título vem primeiro
+  const topo = f.iv ? tit + cal : cal + tit;
   if (!v.length) return topo + await datasProximas(or, de, data, leg);
   const card = (x, i) => `<div class="v pq${f.iv && SEL[leg] === i ? " sel" : ""}" data-leg="${leg}" data-i="${i}" tabindex="0" role="button">
     <div class="hr"><div class="hr-lg">${logoCia(x.cias)}</div>${x.sai}</div>
@@ -339,10 +339,13 @@ async function blocoTrecho(leg, or, de, data, f) {
   const aceitavel = x => !x.paradas || (x.paradas == 1 && (!x.duracao || x.duracao <= Math.max(menor * 1.8, menor + 180)));
   const nota = x => x.preco + Math.max(0, (x.duracao || menor) - menor) + 60 * (x.paradas || 0);
   const rec = ok.filter(o => aceitavel(o.x)).sort((a, b) => nota(a.x) - nota(b.x)).slice(0, 4), noRec = new Set(rec.map(o => o.i));
-  const resto = v.map((x, i) => ({ x, i })).filter(o => !noRec.has(o.i));   // já vem do mais barato; igual/acima da companhia no fim
-  if (!rec.length || !resto.length) return topo + v.map(card).join("");
-  return topo + `<div class="rec-grid"><div class="rec-col"><h4 class="rec-t">⭐ Recomendados<small>bom preço e menos tempo de viagem</small></h4>${rec.map(o => card(o.x, o.i)).join("")}</div>
-    <div class="rec-col"><h4 class="rec-t">Mais baratos<small>do menor para o maior preço</small></h4>${resto.map(o => card(o.x, o.i)).join("")}</div></div>`;
+  const porPreco = v.map((x, i) => ({ x, i }));   // já vem do mais barato; igual/acima da companhia no fim
+  if (!rec.length) return topo + v.map(card).join("");
+  // Abas: abre em Recomendados; o botão "Mais baratos" mostra a lista toda por preço (um voo embaixo do outro)
+  return topo + `<div class="abas" role="tablist"><button type="button" class="aba on" data-aba="rec" role="tab">⭐ Recomendados <small>${rec.length}</small></button>
+    <button type="button" class="aba" data-aba="bar" role="tab">💰 Mais baratos <small>${v.length}</small></button></div>
+    <div class="aba-sec" data-sec="rec"><p class="aba-nota">Bom preço e menos tempo de viagem: diretos ou com conexão curta.</p>${rec.map(o => card(o.x, o.i)).join("")}</div>
+    <div class="aba-sec" data-sec="bar" hidden><p class="aba-nota">Todos os voos, do menor para o maior preço.</p>${porPreco.map(o => card(o.x, o.i)).join("")}</div>`;
 }
 const resumoVoo = x => `${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""} · ${x.origem}→${x.destino} · sai ${x.sai} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + durTxt(x.duracao) : ""} · ${brl(x.preco)}`;
 function barraTotal() {
@@ -351,7 +354,7 @@ function barraTotal() {
   if (!a && !b) return `<div class="total-v"><span>Escolha um voo de ida e um de volta para ver o total.</span></div>`;
   const tot = ((a?.preco || 0) + (b?.preco || 0)) * f.pax, totC = ((a?.cartao || a?.preco || 0) + (b?.cartao || b?.preco || 0)) * f.pax;
   return `<div class="total-v"><div><span>${a ? "✓ Ida " + a.sai : "Falta a ida"} · ${b ? "✓ Volta " + b.sai : "Falta a volta"}</span><b>${brl(tot)}</b><small>no Pix · ${f.pax > 1 ? "total para " + f.pax + " pessoas" : "por pessoa"}</small></div>
-    <button type="button" class="btn pri" id="pq-quero"${a && b ? "" : " disabled"}>Quero esta viagem →</button></div>`;
+    <button type="button" class="btn" id="pq-quero"${a && b ? "" : " disabled"}>${window.BeciIcones?.carrinho || ""} Finalizar compra</button></div>`;
 }
 // Resultado AO VIVO: cada oferta já é a viagem completa (ida e volta juntas), com preço total real
 function blocoAoVivo(L, f) {
@@ -392,12 +395,33 @@ function limiteBuscas(f, servidor) {
       ${f.iv && f.volta ? `<div><small>Volta</small><b>${dataBR(f.volta)}</b></div>` : ""}
       <div><small>Pessoas</small><b>${f.pax}</b></div>
     </div>
-    ${link ? `<a class="btn pri wa-btn" href="${link}" target="_blank" rel="noopener">Enviar no WhatsApp →</a>` : ""}
+    ${link ? `<a class="btn pri wa-btn" href="${link}" target="_blank" rel="noopener">${window.BeciIcones?.whatsapp || ""} Enviar no WhatsApp</a>` : ""}
     <small class="limite-nota">Amanhã você ganha novas pesquisas ao vivo.</small></div>`;
   if (servidor) { const ids = buscasHoje(); while (ids.length < MAX_BUSCAS) ids.push("_" + ids.length); salvaBuscas(ids); }   // o servidor também conta: alinha o aviso
 }
 addEventListener("conta", mostraRestantes); setTimeout(mostraRestantes, 0);
 
+// Tela de carregamento: avião da Beci sendo "pintado" + "Procurando voos"
+const AVIAO_SVG = `<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="gb" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff3b4a"/><stop offset="1" stop-color="#ff9a76"/></linearGradient>
+  <clipPath id="pinta"><rect class="pinta" x="0" y="0" width="0" height="120"/></clipPath>
+  <g id="av"><path d="M96 34A46 46 0 1 0 98 84" fill="none" stroke-width="9" stroke-linecap="round"/>
+  <g transform="rotate(-20 60 62)"><path d="M26 64c0-5 10-7 18-7h36c9 0 16 3 16 7s-7 7-16 7H44c-8 0-18-2-18-7z"/><path d="M28 63l-6-17h8l13 13z"/><path d="M52 69L40 88h9l22-19z"/></g></g></defs>
+  <use href="#av" fill="rgba(253,247,241,.14)" stroke="rgba(253,247,241,.14)"/><use href="#av" fill="url(#gb)" stroke="url(#gb)" clip-path="url(#pinta)"/></svg>`;
+function carregando(on) {
+  let el = $("pq-load");
+  if (!on) return el && (el.hidden = true);
+  if (!el) { el = document.createElement("div"); el.id = "pq-load"; el.className = "pq-load"; el.setAttribute("role", "status");
+    el.innerHTML = `<div class="pq-load-c">${AVIAO_SVG}<b>Procurando voos<span class="pts"><i>.</i><i>.</i><i>.</i></span></b><small>Consultando as companhias aéreas ao vivo. Leva alguns segundos.</small></div>`;
+    document.body.append(el); }
+  el.hidden = false;
+}
+// Contador de pesquisas ao vivo do dia (1 de 3, 2 de 3, 3 de 3)
+function contador() {
+  if (admin()) return "";
+  const n = Math.min(MAX_BUSCAS, buscasHoje().length);
+  return `<div class="pq-cont"><span class="pq-cont-b">${Array.from({ length: MAX_BUSCAS }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>
+    <b>${n} de ${MAX_BUSCAS}</b> pesquisas ao vivo usadas hoje</div>`;
+}
 async function pesquisar() {
   await carregarAero();
   const f = PQF = { iv: idaEVolta(), or: codigos($("pq-or").value), de: codigos($("pq-de").value), data: $("pq-data").value, volta: $("pq-volta").value, pax: Math.max(1, +$("pq-pax").value || 1) };
@@ -412,15 +436,18 @@ async function pesquisar() {
     const mesmas = D.filter(x => f.or.split(",").includes(x.origem) && f.de.split(",").includes(x.destino));
     $("pq-res").innerHTML = `<p class="aviso">${mesmas.length ? `Temos ${mesmas.length} oferta(s) desta rota em outras datas, nos cartões abaixo. ` : ""}Peça sua cotação que a gente responde rapidinho.</p>${cot}`;
   } else {
-    $("pq-res").innerHTML = '<p class="aviso">Procurando os voos…</p>';
+    $("pq-res").innerHTML = ""; carregando(true);
+    try {
     // 1º tenta preços AO VIVO (Duffel); se não estiver ligado, usa os preços recentes (Travelpayouts)
     const vivo = await fetch(`${WORKER}?modo=aovivo&origem=${f.or}&destino=${f.de}&data=${f.data}${f.iv ? "&volta=" + f.volta : ""}&pax=${f.pax}`).then(r => r.ok ? r.json() : null).catch(() => null);
-    if (vivo?.ofertas?.length && !vivo.teste) { PQ.vivo = vivo.ofertas; $("pq-res").innerHTML = blocoAoVivo(vivo.ofertas, f) + `<p class="aviso">Preços consultados agora, com taxas, sujeitos a confirmação. ${cot}</p>`; return ligaCot(f); }
+    if (vivo?.ofertas?.length && !vivo.teste) { carregando(false); PQ.vivo = vivo.ofertas; $("pq-res").innerHTML = blocoAoVivo(vivo.ofertas, f) + `<p class="aviso">Preços consultados agora, com taxas, sujeitos a confirmação. ${cot}</p>`; return ligaCot(f); }
     const [ida, volta] = await Promise.all([blocoTrecho("ida", f.or, f.de, f.data, f), f.iv ? blocoTrecho("volta", f.de, f.or, f.volta, f) : ""]);
     // ida e volta lado a lado: ida na coluna da esquerda, volta na da direita
     const caixa = (leg, h) => !h ? "" : `<div class="leg-box" data-legbox="${leg}">${h}<button type="button" class="btn sec mini trocar" data-trocar="${leg}">↺ Trocar voo de ${leg}</button></div>`;
     if (f.limite) { desfazBusca(f.busca); return limiteBuscas(f, true); }
-    $("pq-res").innerHTML = (f.iv ? `<div class="iv-grid">${caixa("ida", ida) + caixa("volta", volta)}</div>` : ida) + `<div id="pq-tot">${barraTotal()}</div><p class="aviso">Preços sujeitos a confirmação. Não achou o horário que queria? ${cot}</p>`;
+    $("pq-res").innerHTML = contador() + (f.iv ? `<div class="iv-grid">${caixa("ida", ida) + caixa("volta", volta)}</div>` : caixa("ida", ida)) + `<div id="pq-tot">${barraTotal()}</div><p class="aviso">Preços sujeitos a confirmação. Não achou o horário que queria? ${cot}</p>`;
+    $("pq-res").scrollIntoView({ behavior: "smooth", block: "start" });
+    } finally { carregando(false); }
   }
   ligaCot(f);
 }
@@ -432,6 +459,10 @@ $("pq-form").onsubmit = e => { e.preventDefault();
   for (const id of ["pq-data", ...(idaEVolta() ? ["pq-volta"] : [])]) if (!$(id).value) return window.BeciCal ? BeciCal.abrir($(id)) : $(id).focus();   // falta a data: abre o calendário
   pesquisar(); };
 $("pq-res").addEventListener("click", e => {
+  const ab = e.target.closest("[data-aba]");
+  if (ab) { const box = ab.closest(".leg-box") || $("pq-res");
+    box.querySelectorAll("[data-aba]").forEach(x => x.classList.toggle("on", x === ab));
+    box.querySelectorAll("[data-sec]").forEach(x => x.hidden = x.dataset.sec !== ab.dataset.aba); return; }
   const cm = e.target.closest("[data-calmes]");
   if (cm) { const b = cm.closest(".cal"), k = cm.dataset; b.style.opacity = .5;
     return calendario(k.leg, k.or, k.de, k.data, k.calmes).then(h => { b.outerHTML = h; }); }
@@ -451,11 +482,15 @@ $("pq-res").addEventListener("click", e => {
     $("pq-tot").innerHTML = barraTotal(); return box.scrollIntoView({ behavior: "smooth", block: "start" }); }
   const c = e.target.closest(".v.pq"); if (!c) return;
   const leg = c.dataset.leg, i = +c.dataset.i, f = PQF, x = PQ[leg][i];
-  if (!f.iv) return window.Conta.pedir({ origem: x.origem, destino: x.destino, cidade: nomeAero(x.destino), data: f.data, pessoas: f.pax, cias: x.cias, valor: x.preco, resumo: `Só ida: ${resumoVoo(x)}` });
+  if (!f.iv) { const of = { origem: x.origem, destino: x.destino, cidade: nomeAero(x.destino), data: f.data, pessoas: f.pax, cias: x.cias, valor: x.preco, resumo: `Só ida: ${resumoVoo(x)}` };
+    window.Conta.carAdd?.(of); return window.Conta.pedir(of); }
   SEL[leg] = i;
   (c.closest(".leg-box") || c.parentElement).querySelectorAll(`.v.pq[data-leg="${leg}"]`).forEach(el => { const s = +el.dataset.i === i; el.classList.toggle("sel", s); el.querySelector(".quero-btn").textContent = s ? "✓ Escolhido" : "Escolher este voo"; });
   $("pq-tot").innerHTML = barraTotal();
   c.closest(".leg-box")?.classList.add("escolhido");   // fica só o voo escolhido
+  if (SEL.ida != null && SEL.volta != null) { const a = PQ.ida[SEL.ida], b = PQ.volta[SEL.volta];   // ida e volta escolhidas: 1 item no carrinho
+    window.Conta.carAdd?.({ origem: a.origem, destino: a.destino, cidade: nomeAero(a.destino), data: f.data, volta: f.volta, pessoas: f.pax, cias: a.cias,
+      valor: a.preco + b.preco, resumo: `IDA ${dataBR(f.data)}: ${resumoVoo(a)} | VOLTA ${dataBR(f.volta)}: ${resumoVoo(b)}` }); }
   if (SEL.ida != null && SEL.volta != null) setTimeout(() => $("pq-tot").scrollIntoView({ behavior: "smooth", block: "center" }), 50);
   else if (leg == "ida" && SEL.volta == null) setTimeout(() => document.querySelector('[data-legbox="volta"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);   // ida escolhida: passa para a volta   // as duas escolhidas: desce até o total
 });
