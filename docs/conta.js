@@ -177,7 +177,8 @@
         <label>Bagagem<select id="p-bag"><option>Só bagagem de mão</option><option>1 mala despachada</option><option>2 malas despachadas</option></select></label></div>
       <label class="chk"${fixo ? " hidden" : ""}><input type="checkbox" id="p-flex"> Tenho flexibilidade de datas (±3 dias)</label>
       <label>Observações<textarea id="p-obs" rows="${fixo ? 2 : 3}" placeholder="${fixo ? "Assento, necessidades especiais…" : "Horário preferido, assento, hotel, transfer…"}"></textarea></label>
-      ${fixo ? `<div class="rc-bloco rc-valor"><span>${compra ? "Total a pagar" : "Valor total"}</span><b id="p-total"></b><small>com taxas de embarque · tarifa econômica</small></div>` : ""}
+      ${fixo ? `<div class="rc-bloco rc-valor"><span>${compra ? "Total a pagar no Pix" : "Valor total no Pix"}</span><b id="p-total"></b><small>com taxas de embarque · tarifa econômica</small>
+        <details class="parc"><summary>Parcelar no cartão em até 12x</summary><div id="p-parc"></div><small>Juros da operadora do cartão já incluídos em cada opção.</small></details></div>` : ""}
       <p class="erro" id="p-erro" hidden></p>
       ${compra ? `<div class="rc-bts"><button class="btn pri" type="submit" data-pagar="pix">Pagar com Pix</button>
         <button class="btn sec" type="submit" data-pagar="cartao">Pagar com cartão · até ${PAG.maxParcelas || 12}x</button></div>
@@ -188,8 +189,11 @@
     abrirDlg();
     const totalAgora = () => of.valor * Math.max(1, (+$("p-ad").value || 0) + (+$("p-cr").value || 0));
     desenharPax();
-    const at = () => { if (fixo) $("p-total").textContent = reais(totalAgora()); desenharPax(); };
-    if (fixo) $("p-total").textContent = reais(totalAgora());
+    const TX = C.taxasCartao || [4.2, 6.09, 7.01, 7.91, 8.8, 9.67, 12.59, 13.42, 14.25, 15.06, 15.87, 16.66];
+    const parc = pix => TX.map((t, i) => { const tot = Math.ceil(pix / (1 - t / 100) * 100) / 100; return `<div><span>${i + 1}x de <b>${reais2(tot / (i + 1))}</b></span><small>total ${reais2(tot)}</small></div>`; }).join("");
+    const mostra = () => { if (!fixo) return; const t = totalAgora(); $("p-total").textContent = reais(t); $("p-parc").innerHTML = parc(t); };
+    const at = () => { mostra(); desenharPax(); };
+    mostra();
     ["p-ad", "p-cr", "p-bb"].forEach(i => $(i).oninput = $(i).onchange = at);
     $("f-ped").onsubmit = async e => {
       e.preventDefault(); const b = e.submitter;
@@ -207,7 +211,7 @@
           of.pessoas = p.adultos + p.criancas;
           const cod = codigo(salvo.id), total = totalAgora(), ida = p.data_ida || of.data;
           const datas = dBR(ida) + (of.volta || p.data_volta ? " a " + dBR(of.volta || p.data_volta) : "");
-          const msg = `Olá! Meu nome é ${p.nome} e quero finalizar a compra da reserva *${cod}*: ${of.origem} → ${of.cidade || of.destino}, ${datas}, ${reais(total)}${of.pessoas > 1 ? " (" + of.pessoas + " pessoas)" : ""}.`;
+          const msg = `Olá! Meu nome é ${p.nome} e quero finalizar a compra da reserva *${cod}*: ${of.origem} → ${of.cidade || of.destino}, ${datas}, ${reais(total)} no Pix${of.pessoas > 1 ? " (" + of.pessoas + " pessoas)" : ""}.`;
           const link = `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}`;
           mostrarComprovante({ ...p, ...salvo, oferta: of, viaWa: true }, link);
           if (janela && !janela.closed) janela.location.href = link; else location.href = link;
@@ -226,6 +230,7 @@
   // ---------- Comprovante de reserva (automático) ----------
   const codigo = id => "BECI-" + String(id).padStart(6, "0");
   const reais = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const reais2 = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const PRAZO = window.BECI?.prazoEmissao || "1 hora";
   function mostrarComprovante(p, link) {
     const of = p.oferta || {}, pessoas = (p.adultos || 0) + (p.criancas || 0), total = of.valor ? of.valor * Math.max(1, pessoas) : null;

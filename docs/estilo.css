@@ -521,3 +521,14 @@ html,body{overflow-x:clip}
 .limite-dados small{display:block;font-size:11px;color:#6b4a4e;text-transform:uppercase;letter-spacing:.05em}.limite-dados b{font-size:15px}
 .wa-btn{align-self:flex-start;background:#25d366!important;border-color:#25d366!important;color:#fff!important}
 .limite-nota{color:#6b4a4e}
+
+/* Parcelamento no cartão (só na compra) */
+.parc{margin-top:10px}
+.parc summary{cursor:pointer;font-weight:700;color:#e0283a}
+.parc>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:8px 0}
+.parc>div>div{display:flex;flex-direction:column;padding:8px 10px;border-radius:10px;background:rgba(255,59,74,.08);border:1px solid rgba(255,59,74,.2)}
+.parc>div>div small{opacity:.75;font-size:11px}
+.rc-valor .parc>div>div{flex-direction:row;align-items:baseline;justify-content:space-between;gap:6px;padding:6px 10px}
+.rc-valor .parc span{font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;color:inherit;display:inline}
+.rc-valor .parc b{font-size:15px!important;font-weight:700;display:inline;color:#e0283a}
+.rc-valor .parc>div{grid-template-columns:1fr;gap:4px}

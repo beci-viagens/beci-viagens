@@ -2,6 +2,8 @@
 window.BECI = {
   // WhatsApp da Beci que recebe os pedidos (DDI + DDD + número, só dígitos). Ex.: "5511999998888"
   whatsapp: "5511927484371",
+  // Taxas da InfinitePay no cartão, de 1x (à vista) a 12x, em %. Pix é grátis. Os juros são repassados ao cliente.
+  taxasCartao: [4.20, 6.09, 7.01, 7.91, 8.80, 9.67, 12.59, 13.42, 14.25, 15.06, 15.87, 16.66],
   // Supabase (contas e pedidos). Em supabase.com → Project Settings → API.
   // Deixe vazio para usar o modo demonstração (contas salvas só neste navegador).
   supabaseUrl: "https://jhiuwieojyhfomzmxcpd.supabase.co",
