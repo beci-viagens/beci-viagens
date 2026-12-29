@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798548212">
+<link rel="stylesheet" href="estilo.css?v=1798549018">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -326,8 +326,9 @@ async function blocoTrecho(leg, or, de, data, f) {
   const v = PQ[leg] = v0;
   if (v == null) return cal + `<p class="aviso">A busca está indisponível agora.</p>`;
   const tit = f.iv ? `<h3 class="leg-t">${leg == "ida" ? "✈️ Ida" : "🔁 Volta"} · ${dataBR(data)}</h3>` : `<small>${v.length} voo(s) em ${dataBR(data)}, do mais barato ao mais caro${f.pax > 1 ? " · total para " + f.pax + " pessoas" : ""}:</small>`;
-  if (!v.length) return cal + tit + await datasProximas(or, de, data, leg);
-  return cal + tit + v.map((x, i) => `<div class="v pq${f.iv && SEL[leg] === i ? " sel" : ""}" data-leg="${leg}" data-i="${i}" tabindex="0" role="button">
+  const topo = f.iv ? tit + cal : cal + tit;   // ida e volta em colunas: o título vem primeiro
+  if (!v.length) return topo + await datasProximas(or, de, data, leg);
+  return topo + v.map((x, i) => `<div class="v pq${f.iv && SEL[leg] === i ? " sel" : ""}" data-leg="${leg}" data-i="${i}" tabindex="0" role="button">
     <div class="hr"><div class="hr-lg">${logoCia(x.cias)}</div>${x.sai}</div>
     <div class="det">${x.origem} → ${x.destino} · ${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""}<br>${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + durTxt(x.duracao) + " DE VIAGEM" : ""}${x.visto ? " · " + idade(x.visto).toUpperCase() : ""}${x.confirmar ? '<br><span class="conf">⚠ preço a confirmar na cotação</span>' : ""}${x.interno ? `<br><span class="conf">🔒 ${nome(x.interno.programa)}: ${fmt(x.interno.milhas)} mi × ${brl2(x.interno.milheiro)}/mil + ${brl(x.interno.taxas)} taxas = custo ${brl(x.interno.custo)} · lucro ${brl(x.interno.lucro)}${x.mercado ? " · mercado " + brl(x.mercado) : ""}</span>` : ""}</div>
     <div class="rs"><b>${brl(x.preco * f.pax)}</b><small>${f.pax > 1 ? "total" : "por pessoa"} · a partir de</small><span class="quero-btn">${f.iv ? (SEL[leg] === i ? "✓ Escolhido" : "Escolher este voo") : "Quero este voo →"}</span></div></div>`).join("");
@@ -366,9 +367,9 @@ async function pesquisar() {
     const vivo = await fetch(`${WORKER}?modo=aovivo&origem=${f.or}&destino=${f.de}&data=${f.data}${f.iv ? "&volta=" + f.volta : ""}&pax=${f.pax}`).then(r => r.ok ? r.json() : null).catch(() => null);
     if (vivo?.ofertas?.length && !vivo.teste) { PQ.vivo = vivo.ofertas; $("pq-res").innerHTML = blocoAoVivo(vivo.ofertas, f) + `<p class="aviso">Preços consultados agora, com taxas, sujeitos a confirmação. ${cot}</p>`; return ligaCot(f); }
     const [ida, volta] = await Promise.all([blocoTrecho("ida", f.or, f.de, f.data, f), f.iv ? blocoTrecho("volta", f.de, f.or, f.volta, f) : ""]);
-    // ida e volta na mesma tela: a volta aparece assim que a ida é escolhida
-    const caixa = (leg, h) => !h ? "" : `<div class="leg-box" data-legbox="${leg}"${leg == "volta" && PQ.ida?.length ? " hidden" : ""}>${h}<button type="button" class="btn sec mini trocar" data-trocar="${leg}">↺ Trocar voo de ${leg}</button></div>`;
-    $("pq-res").innerHTML = (f.iv ? caixa("ida", ida) + caixa("volta", volta) : ida) + `<div id="pq-tot">${barraTotal()}</div><p class="aviso">Preços sujeitos a confirmação. Não achou o horário que queria? ${cot}</p>`;
+    // ida e volta lado a lado: ida na coluna da esquerda, volta na da direita
+    const caixa = (leg, h) => !h ? "" : `<div class="leg-box" data-legbox="${leg}">${h}<button type="button" class="btn sec mini trocar" data-trocar="${leg}">↺ Trocar voo de ${leg}</button></div>`;
+    $("pq-res").innerHTML = (f.iv ? `<div class="iv-grid">${caixa("ida", ida) + caixa("volta", volta)}</div>` : ida) + `<div id="pq-tot">${barraTotal()}</div><p class="aviso">Preços sujeitos a confirmação. Não achou o horário que queria? ${cot}</p>`;
   }
   ligaCot(f);
 }
@@ -404,9 +405,7 @@ $("pq-res").addEventListener("click", e => {
   c.parentElement.querySelectorAll(`.v.pq[data-leg="${leg}"]`).forEach(el => { const s = +el.dataset.i === i; el.classList.toggle("sel", s); el.querySelector(".quero-btn").textContent = s ? "✓ Escolhido" : "Escolher este voo"; });
   $("pq-tot").innerHTML = barraTotal();
   c.closest(".leg-box")?.classList.add("escolhido");   // fica só o voo escolhido
-  const vb = document.querySelector('[data-legbox="volta"]');
-  if (leg == "ida" && vb) { vb.hidden = false; setTimeout(() => vb.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }
-  else setTimeout(() => $("pq-tot").scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  if (SEL.ida != null && SEL.volta != null) setTimeout(() => $("pq-tot").scrollIntoView({ behavior: "smooth", block: "center" }), 50);   // as duas escolhidas: desce até o total
 });
 
 // ---------- Globo: países em contorno neon + conexões pelo mundo ----------

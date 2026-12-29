@@ -458,3 +458,25 @@ html,body{overflow-x:clip}
 .leg-box .trocar{display:none}
 .leg-box.escolhido .trocar{display:inline-flex;margin:4px 0 10px}
 .leg-box.escolhido .v.pq:not(.sel),.leg-box.escolhido .cal,.leg-box.escolhido .prox,.leg-box.escolhido .aviso{display:none}
+
+/* Ida (esquerda) e volta (direita) lado a lado */
+.iv-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.iv-grid .leg-box{min-width:0;display:flex;flex-direction:column;gap:10px}
+.iv-grid .leg-t{margin:8px 0 0}
+.iv-grid .v.pq{grid-template-columns:auto minmax(0,1fr);gap:8px 12px}
+.iv-grid .v.pq .rs{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;text-align:left;border-top:1px solid var(--linha);padding-top:8px}
+.iv-grid .v.pq .rs .quero-btn{margin-left:auto}
+@media(max-width:700px){
+  .iv-grid{gap:8px}
+  .iv-grid .leg-t{font-size:15px}
+  .iv-grid .v.pq{grid-template-columns:1fr;padding:10px;gap:6px}
+  .iv-grid .v.pq .hr{flex-direction:row;justify-content:flex-start;gap:8px;font-size:18px}
+  .iv-grid .v.pq .hr-lg img,.iv-grid .v.pq .hr-lg .ic{width:24px;height:24px}
+  .iv-grid .v.pq .det{font-size:9.5px;line-height:1.45;letter-spacing:0}
+  .iv-grid .v.pq .rs{gap:2px 6px}
+  .iv-grid .v.pq .rs b{font-size:16px}
+  .iv-grid .v.pq .rs small{display:none}
+  .iv-grid .v.pq .rs .quero-btn{margin-left:0;font-size:11px;white-space:normal}
+  .iv-grid .cal{padding:6px}.iv-grid .cal-d{min-width:52px}
+  .iv-grid .trocar{font-size:11px;padding:6px 8px}
+}
