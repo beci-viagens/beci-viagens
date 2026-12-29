@@ -495,3 +495,9 @@ html,body{overflow-x:clip}
   .leg-grid .v .det{font-size:9.5px;line-height:1.45;letter-spacing:0}
   .leg-grid .v .rs b{font-size:16px}.leg-grid .v .rs small{font-size:10px}
 }
+
+/* Informações dos voos (ida e volta) num tom mais escuro, para ler melhor */
+.v.pq,.cal{--mut:#3a1a1f;--fraco:#5a3a3e}
+.cal-vazio{opacity:1;color:#3a1a1f}
+.v.pq .det{color:#2a0d12;font-weight:600}
+.v.pq .rs small{color:#3a1a1f}

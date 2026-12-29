@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798549221">
+<link rel="stylesheet" href="estilo.css?v=1798550869">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -325,7 +325,7 @@ async function blocoTrecho(leg, or, de, data, f) {
   const [v0, cal] = await Promise.all([buscarTrecho(or, de, data).catch(() => null), calendario(leg, or, de, data)]);
   const v = PQ[leg] = v0;
   if (v == null) return cal + `<p class="aviso">A busca está indisponível agora.</p>`;
-  const tit = f.iv ? `<h3 class="leg-t">${leg == "ida" ? "✈️ Ida" : "🔁 Volta"} · ${dataBR(data)}</h3>` : `<small>${v.length} voo(s) em ${dataBR(data)}, do mais barato ao mais caro${f.pax > 1 ? " · total para " + f.pax + " pessoas" : ""}:</small>`;
+  const tit = f.iv ? `<h3 class="leg-t">${leg == "ida" ? "Ida" : "Volta"} · ${dataBR(data)}</h3>` : `<small>${v.length} voo(s) em ${dataBR(data)}, do mais barato ao mais caro${f.pax > 1 ? " · total para " + f.pax + " pessoas" : ""}:</small>`;
   const topo = f.iv ? tit + cal : cal + tit;   // ida e volta em colunas: o título vem primeiro
   if (!v.length) return topo + await datasProximas(or, de, data, leg);
   return topo + v.map((x, i) => `<div class="v pq${f.iv && SEL[leg] === i ? " sel" : ""}" data-leg="${leg}" data-i="${i}" tabindex="0" role="button">
