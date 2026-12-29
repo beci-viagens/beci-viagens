@@ -35,7 +35,7 @@ async function milheiros() {
 async function voosEmMilhas(ors, des, data, env, ate) {   // ate: último dia (para buscar um período de uma vez)
   if (!env.SEATS_AERO_KEY) return [];
   const janela = +(env.FRESCOR_MIN || 1440) * 6e4;   // só vagas vistas pelo Seats.aero nas últimas 24 h (cada voo leva a hora em que foi visto)
-  const reserva = Math.max(janela, +(env.FRESCOR_RESERVA_MIN || 0) * 6e4);   // sem reserva: nada visto há mais de 24 h (FRESCOR_RESERVA_MIN reabre, se um dia quiser)
+  const reserva = Math.max(janela, +(env.FRESCOR_RESERVA_MIN || 43200) * 6e4);   // reserva (até 30 dias): só usada quando não há nada das últimas 24 h, para a busca nunca ficar vazia
   const u = new URL("https://seats.aero/partnerapi/search");
   u.search = new URLSearchParams({ origin_airport: ors.join(","), destination_airport: des.join(","), start_date: data, end_date: ate || data,
     cabins: "economy", include_trips: "true", take: "500" });
@@ -222,7 +222,7 @@ async function buscaPublica(q, env, cors, dono = false) {
       v.preco = alvo; v.mercado = m; }   // sempre abaixo do mercado (Skyscanner): DESCONTO %, mín. R$ 10
   }
   const beci = daBeci.filter(v => !v.fora);
-  for (const v of beci) { delete v.custo; delete v.velho; /* o custo nunca vai para o cliente; milhas só para o dono */ if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo }; delete v._int; }
+  for (const v of beci) { if (v.velho) v.confirmar = true; /* visto há mais de 24 h: preço a confirmar */ delete v.custo; delete v.velho; /* o custo nunca vai para o cliente; milhas só para o dono */ if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo }; delete v._int; }
   const todos = env.SO_MILHAS === "0" ? [...beci, ...vivo.filter(v => !ja.has(chaveVoo(v)))] : beci;   // padrão: só os voos do Seats.aero (os que a Beci emite)
   todos.sort((a, b) => a.preco - b.preco);
   return json({ voos: todos.slice(0, 80) }, { ...cors, "Cache-Control": dono ? "no-store" : "public, max-age=120", Vary: "X-Dono" });
