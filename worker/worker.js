@@ -1,7 +1,7 @@
 // Cloudflare Worker (grátis) da Beci Viagens. Guarda as chaves escondidas. TODOS os voos vêm da Economilha (ao vivo):
 //  • ?modo=publico&origem=GRU,CGH&destino=BEL&data=2027-02-12&busca=...  → voos e preços de venda, para os CLIENTES (3 pesquisas/dia).
 //  • ?origem=...&destino=...&data=...                                     → milhas e taxas de cada voo, SÓ para o DONO logado.
-// Variáveis no Cloudflare: ECONOMILHA_KEY (secreta: os voos), MARGEM (opcional, padrão 15), BUSCAS_POR_DIA (padrão 3),
+// Variáveis no Cloudflare: ECONOMILHA_KEY (secreta: os voos em milhas e o preço em dinheiro das companhias), SERPAPI_KEY (opcional: Google Voos), MARGEM (opcional, padrão 15), BUSCAS_POR_DIA (padrão 3),
 // INFINITEPAY_HANDLE (InfiniteTag, sem $) e TAXA_CARTAO (opcional, padrão 4.2) para o pagamento,
 // SUPABASE_URL, SUPABASE_ANON_KEY e SITE (ex.: https://beci-viagens.github.io).
 const json = (obj, cors, status = 200) => new Response(JSON.stringify(obj), { status, headers: cors });
@@ -40,10 +40,10 @@ async function milheiros() {
 const ECO_PROG = { SMILES: "smiles", SMILES_CONCIERGE: "smiles", LATAM: "latampass", AZUL: "azul", AZUL_INTERLINE: "azul_mundo", TAP: "tap",
   TAP_STAR_ALLIANCE: "tap", AADVANTAGE: "american", AIRCANADA: "aeroplan", COPA: "connectmiles", DELTA: "delta", TURKISH: "turkish", QANTAS: "qantas",
   JETBLUE: "jetblue", AEROMEXICO: "aeromexico", ETIHAD: "etihad", ALASKA: "alaska", VIRGIN_ATLANTIC: "virginatlantic", FINNAIR: "finnair", LIVELO: "livelo", ESFERA: "esfera" };
-async function buscaEconomilha(o, d, data, prog, env) {
-  const corpo = { airlineLoyalty: [prog], priceType: "MILES", tripType: "ONE_WAY", cabinType: "ECONOMY", origin: o, destination: d,
+async function buscaEconomilha(o, d, data, prog, env, tipo = "MILES") {
+  const corpo = { airlineLoyalty: [prog], priceType: tipo, tripType: "ONE_WAY", cabinType: "ECONOMY", origin: o, destination: d,
     departureDate: data, passengers: { adults: 1 }, responseFormat: "PARSED" };
-  const cache = caches.default, chave = new Request(`https://cache.beci.local/eco/${prog}/${o}-${d}/${data}`);
+  const cache = caches.default, chave = new Request(`https://cache.beci.local/eco/${tipo}/${prog}/${o}-${d}/${data}`);
   const r0 = await cache.match(chave);
   if (r0) return r0.json();
   const res = await fetch("https://api.economilha.com/flights/search", { method: "POST", body: JSON.stringify(corpo),
@@ -60,6 +60,20 @@ function ecoTodos(ors, des, data, env) {   // uma busca por programa e par de ae
   const progs = String(env.ECONOMILHA_PROGRAMAS || "SMILES,LATAM,AZUL").split(",").map(x => x.trim().toUpperCase()).filter(x => ECO_PROG[x]);
   const pares = ors.flatMap(o => des.map(d => [o, d])).filter(([o, d]) => o !== d).slice(0, +(env.ECONOMILHA_MAX_PARES || 3));
   return Promise.all(pares.flatMap(([o, d]) => progs.map(async p => [p, await buscaEconomilha(o, d, data, p, env).catch(() => null)])));
+}
+// Preço de MERCADO direto das companhias (LATAM, Azul e Gol em dinheiro, ao vivo, pela Economilha): 1 crédito por companhia por trecho.
+// ECONOMILHA_MERCADO (padrão LATAM,AZUL,GOL; vazio desliga).
+async function mercadoCompanhias(ors, des, data, env) {
+  if (!env.ECONOMILHA_KEY) return [];
+  const cias = String(env.ECONOMILHA_MERCADO ?? "LATAM,AZUL,GOL").split(",").map(x => x.trim().toUpperCase()).filter(x => ["LATAM", "AZUL", "GOL"].includes(x));
+  const pares = ors.flatMap(o => des.map(d => [o, d])).filter(([o, d]) => o !== d).slice(0, +(env.ECONOMILHA_MAX_PARES || 3)), out = [];
+  const res = await Promise.all(pares.flatMap(([o, d]) => cias.map(c => buscaEconomilha(o, d, data, c, env, "CASH").catch(() => null))));
+  for (const r of res) for (const f of r?.flights || []) {
+    const vals = (f.fares || []).filter(t => (!t.cabin || t.cabin === "ECONOMY") && t.totalMoney > 0).map(t => t.totalMoney);
+    if (!vals.length) continue;
+    out.push({ voo: (f.legs || []).map(l => l.airlineCode + l.flightNumber).join(" + ") || f.flightCode, preco: Math.round(Math.min(...vals)) });
+  }
+  return out;
 }
 const tarifaOk = (t, env) => t.miles > 0 && (!t.cabin || t.cabin === "ECONOMY") && !(t.money > 0) && (!/CLUB/.test(t.fareType || "") || env.ECONOMILHA_CLUBE === "1");
 async function voosEconomilha(ors, des, data, env) {
@@ -158,7 +172,7 @@ async function mercadoGoogle(ors, des, data, env) {
 
 // ---------- Preço de venda: custo (milhas × milheiro do Balcão + taxas) + margem, SEMPRE abaixo do Google Voos ----------
 // Pix sem taxa; no cartão (até 12x) o cliente paga a taxa da InfinitePay (TAXA_CARTAO %), então o lucro é o mesmo nos dois.
-// Com preço do Google: o valor no CARTÃO fica pelo menos R$ 30 abaixo dele (ABAIXO_GOOGLE), com o maior lucro possível.
+// Com o preço da companhia (ou do Google): o valor no CARTÃO fica pelo menos R$ 30 abaixo dele (ABAIXO_GOOGLE), com o maior lucro possível.
 // Se a margem for muito alta (> SURPRESA_SE %, padrão 40), dá um desconto que surpreende (cartão SURPRESA % abaixo do Google, padrão 10),
 // sem descer de MARGEM_SURPRESA % de lucro (padrão 30). Se nem com MARGEM_MIN % (padrão 10) dá para ficar abaixo do Google, o voo não aparece.
 const teto10 = x => Math.ceil(x / 10) * 10, piso10 = x => Math.floor(x / 10) * 10;
@@ -182,8 +196,11 @@ async function buscaPublica(q, env, cors, dono = false, req = null) {
   // Só Economilha (ao vivo). Sem "busca" (chamadas que não são a pesquisa do cliente) não gasta créditos.
   if (!q.get("busca")) return json({ voos: [] }, cors);
   if (!dono && req && !(await podeBuscar(req, q, env))) return json({ limite: true, voos: [], max: +(env.BUSCAS_POR_DIA || 3) }, { ...cors, "Cache-Control": "no-store" });
-  const [eco, goo] = await Promise.all([voosEconomilha(ors, des, data, env).catch(() => []), mercadoGoogle(ors, des, data, env).catch(() => [])]);
-  const merc = new Map(); for (const v of goo) { const k = chaveVoo(v); if (!merc.has(k) || merc.get(k) > v.preco) merc.set(k, v.preco); }
+  // Mercado: preço em dinheiro direto da companhia (prioridade); Google Voos só se houver SERPAPI_KEY e a companhia não tiver o voo
+  const [eco, cia, goo] = await Promise.all([voosEconomilha(ors, des, data, env).catch(() => []), mercadoCompanhias(ors, des, data, env).catch(() => []), mercadoGoogle(ors, des, data, env).catch(() => [])]);
+  const merc = new Map(), poe = L => { for (const v of L) { const k = chaveVoo(v); if (!merc.has(k) || merc.get(k) > v.preco) merc.set(k, v.preco); } };
+  poe(cia); const doGoogle = new Map(); for (const v of goo) { const k = chaveVoo(v); if (!merc.has(k) && (!doGoogle.has(k) || doGoogle.get(k) > v.preco)) doGoogle.set(k, v.preco); }
+  for (const [k, p] of doGoogle) merc.set(k, p);
   const beci = [];
   for (const v of eco) { const p = precoVenda(v.custo, merc.get(chaveVoo(v)), env); if (!p) continue; Object.assign(v, p); beci.push(v); }
   for (const v of beci) { delete v.custo; delete v.aoVivo; /* o custo nunca vai para o cliente; milhas só para o dono */ if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo }; delete v._int; }
