@@ -664,3 +664,5 @@ html,body{overflow-x:clip}
 .pq-cont-b i{width:14px;height:5px}
 .hero p.pq-rest,.pq-rest{max-width:440px!important}
 .limite-box{max-width:440px;margin:0 auto}
+.abas{justify-content:flex-start}
+.aba{flex:0 0 auto!important;min-width:0!important;padding:8px 16px!important;font-size:13px!important}

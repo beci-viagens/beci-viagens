@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798569647">
+<link rel="stylesheet" href="estilo.css?v=1798569703">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -342,8 +342,8 @@ async function blocoTrecho(leg, or, de, data, f) {
   const porPreco = v.map((x, i) => ({ x, i }));   // já vem do mais barato; igual/acima da companhia no fim
   if (!rec.length) return topo + v.map(card).join("");
   // Abas: abre em Recomendados; o botão "Mais baratos" mostra a lista toda por preço (um voo embaixo do outro)
-  return topo + `<div class="abas" role="tablist"><button type="button" class="aba on" data-aba="rec" role="tab">⭐ Recomendados <small>${rec.length}</small></button>
-    <button type="button" class="aba" data-aba="bar" role="tab">💰 Mais baratos <small>${v.length}</small></button></div>
+  return topo + `<div class="abas" role="tablist"><button type="button" class="aba on" data-aba="rec" role="tab">Recomendados <small>${rec.length}</small></button>
+    <button type="button" class="aba" data-aba="bar" role="tab">Mais baratos <small>${v.length}</small></button></div>
     <div class="aba-sec" data-sec="rec"><p class="aba-nota">Bom preço e menos tempo de viagem: diretos ou com conexão curta.</p>${rec.map(o => card(o.x, o.i)).join("")}</div>
     <div class="aba-sec" data-sec="bar" hidden><p class="aba-nota">Todos os voos, do menor para o maior preço.</p>${porPreco.map(o => card(o.x, o.i)).join("")}</div>`;
 }
