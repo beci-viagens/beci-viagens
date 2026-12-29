@@ -1,6 +1,7 @@
 // Contas (cliente e dono), pedido de cotação e envio para o WhatsApp.
 (() => {
   const C = window.BECI || {};
+  const RECUPERAR = /type=recovery/.test(location.hash);   // link do e-mail "Esqueci minha senha" (lido antes do Supabase limpar o endereço)
   const $ = i => document.getElementById(i);
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const STATUS = { novo: "Novo", pago: "Pago · emitir", emitido: "Emitido", cotando: "Em cotação", enviado: "Cotação enviada", fechado: "Fechado", perdido: "Perdido" };
@@ -51,6 +52,9 @@
       },
       async entrar(email, senha) { ok(await sb.auth.signInWithPassword({ email, password: senha })); },
       async sair() { await sb.auth.signOut(); },
+      async esqueci(email) { ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })); },
+      async novaSenha(senha) { ok(await sb.auth.updateUser({ password: senha })); },
+      aoRecuperar(f) { sb.auth.onAuthStateChange(ev => { if (ev == "PASSWORD_RECOVERY") f(); }); },
       async usuario() { const u = (await sb.auth.getUser()).data.user; if (!u) return null;
         return ok(await sb.from("perfis").select("*").eq("id", u.id).single()); },
       async salvarPedido(p) { return ok(await sb.from("pedidos").insert(p).select().single()); },
@@ -128,6 +132,23 @@
     $("dlg").querySelectorAll("[data-car-rm]").forEach(b => b.onclick = () => { const id = L[+b.dataset.carRm].id; carSalvar(carLer().filter(x => x.id != id)); abrirCarrinho(); });
   }
 
+  // ---------- Senha nova (link "Esqueci minha senha" do e-mail) ----------
+  function abrirNovaSenha() {
+    $("dlg").innerHTML = `<form class="modal" id="f-nova"><button type="button" class="x" aria-label="Fechar">×</button>
+      <div class="eyebrow">Recuperar acesso</div><h3>Crie sua <em>senha nova</em></h3>
+      <label>Senha nova<input id="n-s1" type="password" required minlength="6" autocomplete="new-password"></label>
+      <label>Repita a senha<input id="n-s2" type="password" required minlength="6" autocomplete="new-password"></label>
+      <p class="erro" id="n-erro" hidden></p><button class="btn pri" type="submit">Salvar senha</button></form>`;
+    abrirDlg();
+    $("f-nova").onsubmit = async e => { e.preventDefault(); const er = $("n-erro");
+      if ($("n-s1").value.length < 6) { er.textContent = "A senha precisa ter pelo menos 6 caracteres."; er.hidden = false; return; }
+      if ($("n-s1").value !== $("n-s2").value) { er.textContent = "As duas senhas não são iguais."; er.hidden = false; return; }
+      try { await API.novaSenha($("n-s1").value); fecharDlg(); history.replaceState(null, "", location.pathname); await atualizar(); alert("Senha alterada! Você já está dentro da sua conta."); }
+      catch (x) { er.textContent = x.message; er.hidden = false; } };
+  }
+  { let feito = false; const abre = () => { if (!feito) { feito = true; abrirNovaSenha(); } };
+    API.aoRecuperar?.(abre); if (RECUPERAR) setTimeout(abre, 1500); }
+
   // ---------- Login / cadastro ----------
   function abrirLogin(modo = "entrar") {
     const cad = modo == "cadastrar";
@@ -143,12 +164,17 @@
         <label>RG<input id="l-rg" required></label></div>` : ""}
       <label>E-mail<input id="l-email" type="email" required autocomplete="email"></label>
       <label>Senha<input id="l-senha" type="password" required minlength="6" autocomplete="${cad ? "new-password" : "current-password"}"></label>
+      ${cad ? "" : '<p class="troca" style="margin:-4px 0 0;text-align:right"><a href="#" id="l-esq">Esqueci minha senha</a></p>'}
       <p class="erro" id="l-erro" hidden></p>
       <button class="btn pri" type="submit">${cad ? "Criar conta" : "Entrar"}</button>
       <p class="troca">${cad ? 'Já tem conta? <a href="#" id="l-troca">Entrar</a>' : 'Ainda não tem conta? <a href="#" id="l-troca">Criar conta</a>'}</p>
     </form>`;
     abrirDlg();
     $("l-troca").onclick = e => { e.preventDefault(); abrirLogin(cad ? "entrar" : "cadastrar"); };
+    if (!cad) $("l-esq").onclick = async e => { e.preventDefault(); const em = $("l-email").value.trim(), er = $("l-erro");
+      if (!/^\S+@\S+\.\S+$/.test(em)) { er.textContent = "Digite seu e-mail acima e clique de novo em Esqueci minha senha."; er.hidden = false; return; }
+      try { await API.esqueci?.(em); er.textContent = "Pronto! Enviamos um link para " + em + ". Abra o e-mail (veja também o spam) e crie uma senha nova."; er.classList.add("ok"); }
+      catch (x) { er.textContent = x.message; er.classList.remove("ok"); } er.hidden = false; };
     $("f-login").onsubmit = async e => {
       e.preventDefault(); const b = e.submitter; b.disabled = true;
       try {
