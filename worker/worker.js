@@ -80,6 +80,54 @@ async function voosEmMilhas(ors, des, data, env, ate) {   // ate: último dia (p
   return [...melhor.values()];
 }
 
+// ---------- Voos em MILHAS AO VIVO (Economilha): busca na hora, direto nos programas ----------
+// Variáveis no Cloudflare: ECONOMILHA_KEY (secreta: com ela, o site mostra SÓ voos ao vivo da Economilha no lugar do Seats.aero),
+// ECONOMILHA_PROGRAMAS (padrão SMILES,LATAM,AZUL), ECONOMILHA_CACHE_MIN (padrão 15: guarda cada busca 15 min para economizar créditos),
+// ECONOMILHA_MAX_PARES (padrão 3: no máximo 3 pares de aeroportos por busca).
+// Custo: 1 crédito por programa em cada trecho (ex.: Smiles + LATAM + Azul = 3 créditos por trecho).
+const ECO_PROG = { SMILES: "smiles", SMILES_CONCIERGE: "smiles", LATAM: "latampass", AZUL: "azul", AZUL_INTERLINE: "azul_mundo", TAP: "tap",
+  TAP_STAR_ALLIANCE: "tap", AADVANTAGE: "american", AIRCANADA: "aeroplan", COPA: "connectmiles", DELTA: "delta", TURKISH: "turkish", QANTAS: "qantas",
+  JETBLUE: "jetblue", AEROMEXICO: "aeromexico", ETIHAD: "etihad", ALASKA: "alaska", VIRGIN_ATLANTIC: "virginatlantic", FINNAIR: "finnair", LIVELO: "livelo", ESFERA: "esfera" };
+async function buscaEconomilha(o, d, data, prog, env) {
+  const corpo = { airlineLoyalty: [prog], priceType: "MILES", tripType: "ONE_WAY", cabinType: "ECONOMY", origin: o, destination: d,
+    departureDate: data, passengers: { adults: 1 }, responseFormat: "PARSED" };
+  const cache = caches.default, chave = new Request(`https://cache.beci.local/eco/${prog}/${o}-${d}/${data}`);
+  const r0 = await cache.match(chave);
+  if (r0) return r0.json();
+  const res = await fetch("https://api.economilha.com/flights/search", { method: "POST", body: JSON.stringify(corpo),
+    headers: { "x-api-key": env.ECONOMILHA_KEY, Accept: "application/vnd.economilha.v1+json", "Content-Type": "application/json" } }).catch(() => null);
+  if (!res?.ok) return null;
+  const j = await res.json(), it = j.results?.[0];
+  if (!it?.success) return null;   // falha do programa (não gasta crédito): não guarda, tenta de novo na próxima busca
+  const out = { visto: new Date().toISOString(), flights: it.flights || [] };
+  await cache.put(chave, new Response(JSON.stringify(out), { headers: { "Cache-Control": "public, max-age=" + 60 * +(env.ECONOMILHA_CACHE_MIN || 15) } }));
+  return out;
+}
+async function voosEconomilha(ors, des, data, env) {
+  const progs = String(env.ECONOMILHA_PROGRAMAS || "SMILES,LATAM,AZUL").split(",").map(x => x.trim().toUpperCase()).filter(x => ECO_PROG[x]);
+  const pares = ors.flatMap(o => des.map(d => [o, d])).filter(([o, d]) => o !== d).slice(0, +(env.ECONOMILHA_MAX_PARES || 3));
+  const mil = await milheiros(), margem = +(env.MARGEM || 15), melhor = new Map();
+  const res = await Promise.all(pares.flatMap(([o, d]) => progs.map(async p => [p, await buscaEconomilha(o, d, data, p, env).catch(() => null)])));
+  for (const [p, r] of res) for (const f of r?.flights || []) {
+    const prog = ECO_PROG[p], milh = mil[prog] || +(env.MILHEIRO_PADRAO || 100);
+    let fare = null, custo = Infinity;
+    for (const t of f.fares || []) {
+      if (!(t.miles > 0) || (t.cabin && t.cabin !== "ECONOMY")) continue;
+      const c = Math.round(t.miles / 1000 * milh + (t.totalMoney || 0));
+      if (c < custo) { custo = c; fare = t; }
+    }
+    if (!fare || String(f.departureDate).slice(0, 10) !== data) continue;
+    const legs = f.legs || [], voo = legs.map(l => l.airlineCode + l.flightNumber).join(" + ") || f.flightCode || "";
+    const preco = Math.ceil(custo * (1 + margem / 100) / 10) * 10, k = voo + f.departureDate;
+    if (melhor.has(k) && melhor.get(k).custo <= custo) continue;
+    melhor.set(k, { origem: f.origin, destino: f.destination, cias: [...new Set(legs.map(l => l.airlineCode))].join(",") || p.slice(0, 2),
+      voo, dia: data, sai: String(f.departureDate).slice(11, 16), duracao: f.durationMinutes || 0, paradas: f.stops || 0, preco, custo, visto: r.visto, beci: true, aoVivo: true,
+      ...(fare.totalMoney ? {} : { confirmar: true }),   // sem taxa na resposta (ex.: Smiles internacional): taxa a confirmar
+      _int: { programa: prog, milhas: fare.miles, taxas: Math.round(fare.totalMoney || 0), milheiro: milh, custo } });
+  }
+  return [...melhor.values()];
+}
+
 // Preço de MERCADO ao vivo, voo a voo (Duffel: direto das companhias, os mesmos voos do Skyscanner).
 // Só usa token Live (ou teste=1 para testes internos), para o cliente nunca ver voos fictícios.
 async function mercadoAoVivo(ors, des, data, env, teste) {
@@ -182,7 +230,7 @@ async function buscaPublica(q, env, cors, dono = false) {
   const ors = codigos(q.get("origem")), des = codigos(q.get("destino")), data = q.get("data") || "";
   if (!ors.length || !des.length || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return json({ erro: "Informe origem, destino e data." }, cors, 400);
   const pares = ors.flatMap(o => des.map(d => [o, d])).slice(0, 8);
-  const milhas = voosEmMilhas(ors, des, data, env).catch(() => []), google = mercadoGoogle(ors, des, data, env).catch(() => []);
+  const milhas = (env.ECONOMILHA_KEY ? voosEconomilha : voosEmMilhas)(ors, des, data, env).catch(() => []), google = mercadoGoogle(ors, des, data, env).catch(() => []);
   const resp = await Promise.all(pares.map(async ([o, d]) => {
     const u = new URL("https://api.travelpayouts.com/aviasales/v3/prices_for_dates");
     u.search = new URLSearchParams({ origin: o, destination: d, departure_at: data, one_way: "true", unique: "false",
@@ -223,7 +271,8 @@ async function buscaPublica(q, env, cors, dono = false) {
   }
   const beci = daBeci.filter(v => !v.fora);
   for (const v of beci) { if (v.velho) v.confirmar = true; /* visto há mais de 24 h: preço a confirmar */ delete v.custo; delete v.velho; /* o custo nunca vai para o cliente; milhas só para o dono */ if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo }; delete v._int; }
-  const todos = env.SO_MILHAS === "0" ? [...beci, ...vivo.filter(v => !ja.has(chaveVoo(v)))] : beci;   // padrão: só os voos do Seats.aero (os que a Beci emite)
+  for (const v of beci) delete v.aoVivo;
+  const todos = env.SO_MILHAS === "0" ? [...beci, ...vivo.filter(v => !ja.has(chaveVoo(v)))] : beci;   // padrão: só os voos em milhas (os que a Beci emite)
   todos.sort((a, b) => a.preco - b.preco);
   return json({ voos: todos.slice(0, 80) }, { ...cors, "Cache-Control": dono ? "no-store" : "public, max-age=120", Vary: "X-Dono" });
 }
