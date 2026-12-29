@@ -212,7 +212,7 @@
       <label class="chk"${fixo ? " hidden" : ""}><input type="checkbox" id="p-flex"> Tenho flexibilidade de datas (±3 dias)</label>
       <label>Observações<textarea id="p-obs" rows="${fixo ? 2 : 3}" placeholder="${fixo ? "Assento, necessidades especiais…" : "Horário preferido, assento, hotel, transfer…"}"></textarea></label>
       ${fixo ? `<div class="rc-bloco rc-valor"><span>${compra ? "Total a pagar no Pix" : "Valor total no Pix"}</span><b id="p-total"></b><small>com taxas de embarque · tarifa econômica</small>
-        <details class="parc"><summary>Parcelar no cartão em até 12x</summary><div id="p-parc"></div><small>Valores aproximados, com os juros do parcelamento. O valor exato de cada parcela aparece na tela de pagamento.</small></details></div>` : ""}
+        <details class="parc"><summary>Ver detalhes do parcelamento</summary><div id="p-parc"></div><small>Valores aproximados, com os juros do parcelamento. O valor exato de cada parcela aparece na tela de pagamento.</small></details></div>` : ""}
       <p class="erro" id="p-erro" hidden></p>
       ${compra ? `<button class="btn pri btn-compra" type="submit" data-pagar="pix">${ICO_CAR} Finalizar compra</button>
         <small class="rc-rodape">🔒 Pagamento seguro pela InfinitePay: Pix ou cartão em até ${PAG.maxParcelas || 12}x (juros do parcelamento por conta de quem parcela). Emissão em até ${PRAZO} após o pagamento.</small>`

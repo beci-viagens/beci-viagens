@@ -666,3 +666,13 @@ html,body{overflow-x:clip}
 .limite-box{max-width:440px;margin:0 auto}
 .abas{justify-content:flex-start}
 .aba{flex:0 0 auto!important;min-width:0!important;padding:8px 16px!important;font-size:13px!important}
+/* Detalhes do voo (cidades e aeroportos por extenso) */
+.det-voo{margin-top:6px}
+.det-voo summary{cursor:pointer;color:#e0283a;font:700 11.5px var(--f-txt);letter-spacing:0;text-transform:none;list-style:none;display:inline-flex;align-items:center;gap:4px}
+.det-voo summary::-webkit-details-marker{display:none}
+.det-voo summary::after{content:"▾";transition:.2s}.det-voo[open] summary::after{transform:rotate(180deg)}
+.det-voo-c{display:grid;gap:8px;margin-top:8px;padding:10px 12px;border-radius:12px;background:#fff4f4;border:1px solid rgba(255,59,74,.25);text-transform:none;letter-spacing:0}
+.det-voo-c>div{display:flex;flex-direction:column;gap:1px}
+.det-voo-c small{font:700 10px var(--f-txt);text-transform:uppercase;letter-spacing:.08em;color:#9a7a7e}
+.det-voo-c b{font:800 15px var(--f-disp);color:#2a0d12}
+.det-voo-c span{font:600 12.5px/1.35 var(--f-txt);color:#2a0d12}
