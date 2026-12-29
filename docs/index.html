@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798574539">
+<link rel="stylesheet" href="estilo.css?v=1798575364">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -108,7 +108,7 @@
 <script src="config.js?v=1798570980"></script>
 <script src="supabase.js?v=1796606450"></script>
 <script src="parser.js?v=1796606450"></script>
-<script src="conta.js?v=1798574539"></script>
+<script src="conta.js?v=1798575364"></script>
 <script src="datas.js?v=1796829281"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
@@ -370,7 +370,7 @@ window.lugar = c => lugar(c);
 const AMSUL = ["Argentina", "Chile", "Uruguay", "Paraguay", "Bolivia", "Peru", "Colombia", "Ecuador", "Venezuela", "Guyana", "Suriname", "French Guiana"];
 const regiaoTrecho = x => { const p = [x.origem, x.destino].map(c => (typeof aeroInfo == "function" && aeroInfo(c)?.[1]) || "");
   return p.every(c => c == "Brazil") ? "nacional" : p.every(c => c == "Brazil" || AMSUL.includes(c)) ? "americaSul" : "outros"; };
-const trechoCar = (x, dia) => ({ origem: x.origem, destino: x.destino, cias: x.cias, voo: x.voo, sai: x.sai, chega: x.chega, chegaDias: x.chegaDias, duracao: x.duracao, paradas: x.paradas, dia, reg: regiaoTrecho(x) });
+const trechoCar = (x, dia) => ({ origem: x.origem, destino: x.destino, cias: x.cias, voo: x.voo, sai: x.sai, chega: x.chega, chegaDias: x.chegaDias, duracao: x.duracao, paradas: x.paradas, dia, reg: regiaoTrecho(x), ref: x.ref });
 // Horário de chegada (hora local do destino, quando a Economilha informa; senão, saída + duração). "+1" = chega no dia seguinte.
 function chegada(x) {
   let h = x.chega, d = x.chegaDias || 0;

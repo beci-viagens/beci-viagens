@@ -736,3 +736,5 @@ body{padding-bottom:92px}                                  /* o fim da página n
 #p-bag-tot{text-transform:none;letter-spacing:0;font-weight:600}
 #f-ped input.falta{border-color:#e0283a!important;background:#fff1f2;box-shadow:0 0 0 3px rgba(224,40,58,.15)}
 #f-ped .erro:not([hidden]){position:sticky;bottom:0;background:#fff1f2;border:1px solid #f3b5bc;border-radius:10px;padding:10px 12px;font-weight:700;z-index:2}
+.pc-lucro{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin:8px 0;padding:10px 12px;border-radius:12px;background:#f2fbf5;border:1px solid #bfe8cc;font-size:13px;color:#24432f}
+.pc-lucro .lu b{color:#0f8a3c;font-size:16px}.pc-lucro small{flex-basis:100%;color:#4b6655}

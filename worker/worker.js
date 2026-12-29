@@ -220,7 +220,9 @@ async function buscaPublica(q, env, cors, dono = false, req = null) {
     const cia = String(v.cias).split(",")[0], n = env.COMPARAR_PARCELADO === "0" ? 0 : (PARC_CIA[cia] || [1, 1])[nac ? 0 : 1];   // parcelas sem juros da companhia (outras: à vista); COMPARAR_PARCELADO=0 compara só o Pix
     const p = precoVenda(v.custo, merc.get(chaveVoo(v)), env, n); if (!p) continue; Object.assign(v, p); beci.push(v);
   }
-  for (const v of beci) { delete v.custo; delete v.aoVivo; /* o custo nunca vai para o cliente; milhas só para o dono */ if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo }; delete v._int; }
+  for (const v of beci) {   // o custo nunca vai aberto para o cliente: segue cifrado em "ref" (só o worker abre) para gravar o lucro do pedido
+    if (env.SUPABASE_SERVICE_KEY) v.ref = await cifrar({ ...v._int, preco: v.preco, voo: v.voo, dia: v.dia }, env).catch(() => undefined);
+    delete v.custo; delete v.aoVivo; if (dono) v.interno = { ...v._int, lucro: v.preco - v._int.custo }; delete v._int; }
   beci.sort((a, b) => (a.acima ? 1 : 0) - (b.acima ? 1 : 0) || a.preco - b.preco);   // igual ou mais caro que a companhia: no fim
   return json({ voos: beci.slice(0, 80) }, { ...cors, "Cache-Control": "no-store" });
 }
@@ -288,6 +290,44 @@ async function buscaMilhas(req, q, env, cors) {
 // ---------- Pagamento (InfinitePay Checkout Integrado) ----------
 // Variáveis: INFINITEPAY_HANDLE (a InfiniteTag da Beci, sem o "$"), TAXA_CARTAO (% repassada no cartão, padrão 4.2).
 const SITE_URL = env => (env.SITE || "https://beci-viagens.github.io") + "/beci-viagens/";
+// ---------- Custo e lucro de cada pedido (só o dono vê) ----------
+// O custo de cada voo vai para o site cifrado (AES-GCM com chave derivada da SUPABASE_SERVICE_KEY): o cliente não consegue ler nem alterar.
+async function chaveCusto(env) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("beci-custo:" + env.SUPABASE_SERVICE_KEY));
+  return crypto.subtle.importKey("raw", d, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const deB64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+async function cifrar(obj, env) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await chaveCusto(env), new TextEncoder().encode(JSON.stringify({ ...obj, em: Date.now() })));
+  return b64u(iv) + "." + b64u(c);
+}
+async function decifrar(ref, env) {
+  const [iv, c] = String(ref || "").split(".");
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: deB64u(iv) }, await chaveCusto(env), deB64u(c))));
+}
+// POST ?modo=custo {id, bagagem}: lê o pedido no banco, abre o custo dos voos escolhidos e grava em pedidos_interno (uma vez por pedido)
+async function gravarCusto(req, env, cors) {
+  if (!env.SUPABASE_SERVICE_KEY || !env.SUPABASE_URL) return json({ ok: false }, cors);
+  const b = await req.json().catch(() => ({})), id = parseInt(b.id);
+  if (!(id > 0)) return json({ erro: "Pedido inválido." }, cors, 400);
+  const H = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY, "Content-Type": "application/json" };
+  const p = (await (await fetch(`${env.SUPABASE_URL}/rest/v1/pedidos?id=eq.${id}&select=id,oferta,adultos,criancas,criado_em`, { headers: H })).json().catch(() => []))[0];
+  if (!p || Date.now() - Date.parse(p.criado_em) > 36e5) return json({ ok: false }, cors);   // só logo depois de criado
+  const tr = p.oferta?.trechos || [], det = [];
+  for (const t of tr) { const x = await decifrar(t.ref, env).catch(() => null);
+    if (!x || x.voo !== t.voo || x.dia !== t.dia) return json({ ok: false }, cors);   // voo trocado ou sem custo: o dono preenche à mão
+    det.push({ voo: x.voo, dia: x.dia, programa: x.programa, milhas: x.milhas, taxas: x.taxas, milheiro: x.milheiro, custo: x.custo, preco: x.preco }); }
+  if (!det.length) return json({ ok: false }, cors);
+  const pessoas = Math.max(1, (+p.adultos || 0) + (+p.criancas || 0));
+  const custo = det.reduce((a, x) => a + x.custo, 0) * pessoas, venda = det.reduce((a, x) => a + x.preco, 0) * pessoas;
+  const bagagem = Math.max(0, Math.min(+b.bagagem || 0, 20000));   // bagagem: repassada pelo preço da companhia (não entra no lucro)
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/pedidos_interno`, { method: "POST", headers: { ...H, Prefer: "resolution=ignore-duplicates" },
+    body: JSON.stringify({ pedido_id: id, custo, venda, bagagem, lucro: venda - custo, pessoas, detalhes: det }) });
+  return json({ ok: r.ok }, cors);
+}
+
 async function criarPagamento(req, env, cors) {
   if (!env.INFINITEPAY_HANDLE) return json({ erro: "Pagamento ainda não configurado." }, cors, 503);
   const b = await req.json().catch(() => ({}));
@@ -366,6 +406,7 @@ export default {
       const modo = q.get("modo");
       if (modo === "datas") return json({ datas: [] }, cors);   // só Economilha: calendário de preços desligado (gastaria créditos demais)
       if (modo === "pagar" && req.method === "POST") return await criarPagamento(req, env, cors);
+      if (modo === "custo" && req.method === "POST") return await gravarCusto(req, env, cors);
       if (modo === "email" && req.method === "POST") return await avisarEmail(req, env, cors);
       if (modo === "dono") return await infoDono(req, env, cors);
       if (modo === "verificar") return await verificarPagamento(q, env, cors);

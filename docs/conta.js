@@ -58,6 +58,7 @@
       async todosPedidos() { return ok(await sb.from("pedidos").select("*, perfis(nome,email,telefone)").order("criado_em", { ascending: false })); },
       async mudarStatus(id, status) { ok(await sb.from("pedidos").update({ status }).eq("id", id)); },
       async interno() { return ok(await sb.from("interno").select("dados").eq("id", 1).single()).dados; },
+      async custos() { return ok(await sb.from("pedidos_interno").select("*")); },
       async salvarCotacao(id, c) { ok(await sb.from("pedidos").update(c).eq("id", id)); },
       async token() { return (await sb.auth.getSession()).data.session?.access_token || null; },
     };
@@ -275,6 +276,7 @@
         classe: $("p-cl").value, bagagem: $("p-bag").value, obs: $("p-obs").value };
       try {
         const salvo = await API.salvarPedido(p);
+        if (fixo && WK) fetch(WK + "?modo=custo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: salvo.id, bagagem: valorMalas() }), keepalive: true }).catch(() => {});
         if (compra) { of.pessoas = p.adultos + p.criancas; return pagar({ ...p, ...salvo, oferta: of }, totalAgora(), b, "p-erro"); }
         if (reservaWa) {   // reserva com código + mensagem pronta no WhatsApp para finalizar a compra
           of.pessoas = p.adultos + p.criancas;
@@ -441,6 +443,9 @@
   async function painel() {
     if (eu?.papel != "admin") return $("l-admin").innerHTML = '<p class="aviso">Área restrita ao dono da Beci Viagens.</p>';
     const L = TODOS = await API.todosPedidos(), f = $("a-filtro").value;
+    const CI = new Map(((await API.custos?.().catch(() => [])) || []).map(c => [c.pedido_id, c]));
+    for (const p of L) { const c = CI.get(p.id); if (!c) continue; p._ci = c;   // custo gravado sozinho na hora do pedido
+      if (p.custo == null) p.custo = +c.custo + +c.bagagem; if (p.preco_final == null) p.preco_final = +c.venda + +c.bagagem; }
     const cont = Object.fromEntries(Object.keys(STATUS).map(s => [s, L.filter(p => p.status == s).length]));
     const fech = L.filter(p => p.status == "fechado" && margemDe(p) != null), perd = L.filter(p => p.status == "perdido" && margemDe(p) != null);
     const media = a => a.length ? pct(a.reduce((s, p) => s + margemDe(p), 0) / a.length) : "—";
@@ -464,6 +469,8 @@
       <div class="pc-info"><b class="rt">${esc(p.oferta?.origem)} → ${esc(p.oferta?.destino)}</b> <small>${esc(p.oferta?.resumo || "")}</small>
         <small>${p.adultos}A ${p.criancas}C ${p.bebes}B · ida ${dBR(p.data_ida)} · ${p.data_volta ? "volta " + dBR(p.data_volta) : "só ida"}${p.flexivel ? " · flexível" : ""} · ${esc(p.classe)} · ${esc(p.bagagem)}</small>
         ${p.obs ? `<small>📝 ${esc(p.obs)}</small>` : ""}
+        ${p._ci ? `<div class="pc-lucro"><span>Custo <b>${brl(p._ci.custo)}</b></span><span>Venda no Pix <b>${brl(p._ci.venda)}</b></span><span class="lu">Lucro <b>${brl(p._ci.lucro)}</b> (${pct(p._ci.lucro / p._ci.custo)})</span>${+p._ci.bagagem ? `<span>Bagagem repassada ${brl(p._ci.bagagem)}</span>` : ""}
+          <small>${(p._ci.detalhes || []).map(x => `${esc(x.voo)} · ${Number(x.milhas).toLocaleString("pt-BR")} mi ${esc(x.programa)} (milheiro R$ ${x.milheiro}) + taxas R$ ${x.taxas} = R$ ${x.custo}/pessoa`).join("<br>")}</small></div>` : ""}
         ${(p.passageiros || []).length ? `<details class="pc-pax"><summary>👥 ${p.passageiros.length} passageiro(s) · dados para emissão</summary>${p.passageiros.map((x, i) =>
           `<small><b>${i + 1}. ${esc(x.nome)}</b> (${esc(x.tipo)}) · nasc. ${dBR(x.nascimento)} · CPF ${esc(x.cpf)}${x.rg ? " · RG " + esc(x.rg) : ""} · ${esc(x.telefone)} · ${esc(x.email)}</small>`).join("")}</details>` : ""}${interno(p.oferta)}</div>
       <div class="cot" data-id="${p.id}" data-sug="${s.m}" data-pax="${Math.max(1, pax)}" data-nome="${esc((p.nome || "").split(" ")[0])}" data-tel="${wa}"
