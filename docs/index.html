@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798549018">
+<link rel="stylesheet" href="estilo.css?v=1798549221">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -619,7 +619,8 @@ async function buscar() {
     VOOS = [...ida, ...(volta || [])]; PAX = f.pax;
     const bloco = (tit, L, base) => `<div class="leg"><h3>${tit}</h3>${L.length ? L.slice(0, 50).map((x, k) => linhaVoo(x, base + k, f.pax)).join("") : '<p class="aviso">Nenhum voo em milhas com esses filtros.</p>'}</div>`;
     const total = volta && ida.length && volta.length ? `<div class="total"><span>Melhor ida + volta</span><b>${brl((ida[0].preco + volta[0].preco) * f.pax)}</b><small>custo ${brl((ida[0].reais + volta[0].reais) * f.pax)}${f.pax > 1 ? " · " + f.pax + " pessoas" : " · por pessoa"}</small></div>` : "";
-    $("res").innerHTML = total + bloco(`Ida · ${dataBR(f.ida)}`, ida, 0) + (volta ? bloco(`Volta · ${dataBR(f.volta)}`, volta, ida.length) : "") +
+    const blocos = bloco(`Ida · ${dataBR(f.ida)}`, ida, 0) + (volta ? bloco(`Volta · ${dataBR(f.volta)}`, volta, ida.length) : "");
+    $("res").innerHTML = total + (volta ? `<div class="leg-grid">${blocos}</div>` : blocos) +   // ida à esquerda, volta à direita
       `<p><a href="${gf}" target="_blank" rel="noopener">Comparar com o preço em dinheiro no Google Voos ↗</a></p>`;
   } catch (e) { $("res").innerHTML = `<p class="aviso">Erro: ${e.message}</p>`; }
 }
