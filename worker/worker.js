@@ -312,20 +312,23 @@ async function gravarCusto(req, env, cors) {
   if (!env.SUPABASE_SERVICE_KEY || !env.SUPABASE_URL) return json({ ok: false }, cors);
   const b = await req.json().catch(() => ({})), id = parseInt(b.id);
   if (!(id > 0)) return json({ erro: "Pedido inválido." }, cors, 400);
-  const H = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY, "Content-Type": "application/json" };
-  const p = (await (await fetch(`${env.SUPABASE_URL}/rest/v1/pedidos?id=eq.${id}&select=id,oferta,adultos,criancas,criado_em`, { headers: H })).json().catch(() => []))[0];
-  if (!p || Date.now() - Date.parse(p.criado_em) > 36e5) return json({ ok: false }, cors);   // só logo depois de criado
+  const K = env.SUPABASE_SERVICE_KEY;   // chave nova (sb_secret_...) vai só no apikey; a antiga (JWT eyJ...) também no Authorization
+  const H = { apikey: K, ...(K.startsWith("eyJ") ? { Authorization: "Bearer " + K } : {}), "Content-Type": "application/json" };
+  const rp = await fetch(`${env.SUPABASE_URL}/rest/v1/pedidos?id=eq.${id}&select=id,oferta,adultos,criancas,criado_em`, { headers: H });
+  const p = rp.ok ? (await rp.json().catch(() => []))[0] : null;
+  if (!p) return json({ ok: false, motivo: rp.ok ? "pedido não encontrado" : "banco " + rp.status }, cors);
+  if (Date.now() - Date.parse(p.criado_em) > 72 * 36e5) return json({ ok: false, motivo: "pedido antigo" }, cors);   // só pedidos recentes
   const tr = p.oferta?.trechos || [], det = [];
   for (const t of tr) { const x = await decifrar(t.ref, env).catch(() => null);
-    if (!x || x.voo !== t.voo || x.dia !== t.dia) return json({ ok: false }, cors);   // voo trocado ou sem custo: o dono preenche à mão
+    if (!x || x.voo !== t.voo || x.dia !== t.dia) return json({ ok: false, motivo: "custo do voo " + (t.voo || "?") + " ausente" }, cors);   // voo trocado ou sem custo: o dono preenche à mão
     det.push({ voo: x.voo, dia: x.dia, programa: x.programa, milhas: x.milhas, taxas: x.taxas, milheiro: x.milheiro, custo: x.custo, preco: x.preco }); }
-  if (!det.length) return json({ ok: false }, cors);
+  if (!det.length) return json({ ok: false, motivo: "sem trechos" }, cors);
   const pessoas = Math.max(1, (+p.adultos || 0) + (+p.criancas || 0));
   const custo = det.reduce((a, x) => a + x.custo, 0) * pessoas, venda = det.reduce((a, x) => a + x.preco, 0) * pessoas;
   const bagagem = Math.max(0, Math.min(+b.bagagem || 0, 20000));   // bagagem: repassada pelo preço da companhia (não entra no lucro)
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/pedidos_interno`, { method: "POST", headers: { ...H, Prefer: "resolution=ignore-duplicates" },
     body: JSON.stringify({ pedido_id: id, custo, venda, bagagem, lucro: venda - custo, pessoas, detalhes: det }) });
-  return json({ ok: r.ok }, cors);
+  return json({ ok: r.ok, ...(r.ok ? {} : { motivo: "gravar " + r.status }) }, cors);
 }
 
 async function criarPagamento(req, env, cors) {
