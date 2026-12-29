@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798570232">
+<link rel="stylesheet" href="estilo.css?v=1798570619">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -96,13 +96,19 @@
 </div></main>
 
 <dialog id="dlg"></dialog>
+<a id="wa-fixo" class="wa-fixo" target="_blank" rel="noopener" aria-label="Falar com a Beci no WhatsApp" title="Falar com a Beci no WhatsApp"></a>
+<script>addEventListener("DOMContentLoaded", () => { const C = window.BECI || {}, el = document.getElementById("wa-fixo");   // botão do WhatsApp em todas as páginas
+  if (!C.whatsapp) return el.remove();
+  el.href = `https://wa.me/${C.whatsapp}?text=${encodeURIComponent("Olá! Vim pelo site da Beci Viagens e quero ajuda com uma passagem.")}`;
+  el.innerHTML = `<svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><g transform="translate(4 4)" fill="#fff"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 1 1 12 21.8zm8.4-18.2A11.8 11.8 0 0 0 1.9 17.8L.2 24l6.4-1.7A11.8 11.8 0 0 0 24 12c0-3.2-1.2-6.1-3.5-8.4z"/></g></svg>`;
+});</script>
 
 <footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · PREÇOS POR PESSOA, SUJEITOS A DISPONIBILIDADE</div></footer>
 
-<script src="config.js?v=1798568785"></script>
+<script src="config.js?v=1798570587"></script>
 <script src="supabase.js?v=1796606450"></script>
 <script src="parser.js?v=1796606450"></script>
-<script src="conta.js?v=1798570232"></script>
+<script src="conta.js?v=1798570587"></script>
 <script src="datas.js?v=1796829281"></script>
 <script>
 // >>> Cole aqui o endereço do seu Cloudflare Worker (veja o README) <<<
@@ -358,6 +364,8 @@ function detalhesVoo(x, data) {
     <div><small>Chegada</small><b>${ch}</b><span>${esc(lugar(x.destino))}</span></div>
     <div><small>Voo</small><span>${nomeCia(x.cias)} ${esc(x.voo || "")} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + durTxt(x.duracao) + " de viagem" : ""}</span></div></div></details>`;
 }
+const ehNac = x => [x.origem, x.destino].every(c => (typeof aeroInfo == "function" && aeroInfo(c)?.[1]) == "Brazil");
+window.lugar = c => lugar(c);
 // Trecho guardado no carrinho (para mostrar igual ao quadro do voo)
 const trechoCar = (x, dia) => ({ origem: x.origem, destino: x.destino, cias: x.cias, voo: x.voo, sai: x.sai, chega: x.chega, chegaDias: x.chegaDias, duracao: x.duracao, paradas: x.paradas, dia });
 // Horário de chegada (hora local do destino, quando a Economilha informa; senão, saída + duração). "+1" = chega no dia seguinte.
@@ -494,8 +502,8 @@ $("pq-res").addEventListener("click", e => {
   const d = e.target.closest("[data-dia]");
   if (d) { $(d.dataset.leg == "volta" ? "pq-volta" : "pq-data").value = d.dataset.dia; return pesquisar(); }
   if (e.target.closest("#pq-quero")) { const f = PQF, a = PQ.ida[SEL.ida], b = PQ.volta[SEL.volta];
-    return window.Conta.pedir({ origem: a.origem, destino: a.destino, cidade: nomeAero(a.destino), data: f.data, volta: f.volta, pessoas: f.pax, cias: a.cias,
-      valor: a.preco + b.preco, resumo: `IDA ${dataBR(f.data)}: ${resumoVoo(a)} | VOLTA ${dataBR(f.volta)}: ${resumoVoo(b)}` }); }
+    return window.Conta.pedir({ origem: a.origem, destino: a.destino, cidade: nomeAero(a.destino), data: f.data, volta: f.volta, pessoas: f.pax, cias: a.cias, nacional: ehNac(a),
+      valor: a.preco + b.preco, resumo: `IDA ${dataBR(f.data)}: ${resumoVoo(a)} | VOLTA ${dataBR(f.volta)}: ${resumoVoo(b)}`, trechos: [trechoCar(a, f.data), trechoCar(b, f.volta)] }); }
   const av = e.target.closest("[data-av]");
   if (av) { const o = PQ.vivo[+av.dataset.av], f = PQF, t0 = o.trechos[0];
     return window.Conta.pedir({ origem: t0.origem, destino: t0.destino, cidade: nomeAero(t0.destino), data: f.data, volta: f.iv ? f.volta : "", pessoas: f.pax, cias: t0.cias,
@@ -507,15 +515,15 @@ $("pq-res").addEventListener("click", e => {
     $("pq-tot").innerHTML = barraTotal(); return box.scrollIntoView({ behavior: "smooth", block: "start" }); }
   const c = e.target.closest(".v.pq"); if (!c) return;
   const leg = c.dataset.leg, i = +c.dataset.i, f = PQF, x = PQ[leg][i];
-  if (!f.iv) { const of = { origem: x.origem, destino: x.destino, cidade: nomeAero(x.destino), data: f.data, pessoas: f.pax, cias: x.cias, valor: x.preco, resumo: `Só ida: ${resumoVoo(x)}` };
-    window.Conta.carAdd?.({ ...of, trechos: [trechoCar(x, f.data)] }); return window.Conta.pedir(of); }
+  if (!f.iv) { const of = { origem: x.origem, destino: x.destino, cidade: nomeAero(x.destino), data: f.data, pessoas: f.pax, cias: x.cias, valor: x.preco, resumo: `Só ida: ${resumoVoo(x)}`, nacional: ehNac(x), trechos: [trechoCar(x, f.data)] };
+    window.Conta.carAdd?.(of); return window.Conta.pedir(of); }
   SEL[leg] = i;
   (c.closest(".leg-box") || c.parentElement).querySelectorAll(`.v.pq[data-leg="${leg}"]`).forEach(el => { const s = +el.dataset.i === i; el.classList.toggle("sel", s); el.querySelector(".quero-btn").textContent = s ? "✓ Escolhido" : "Escolher este voo"; });
   $("pq-tot").innerHTML = barraTotal();
   c.closest(".leg-box")?.classList.add("escolhido");   // fica só o voo escolhido
   if (SEL.ida != null && SEL.volta != null) { const a = PQ.ida[SEL.ida], b = PQ.volta[SEL.volta];   // ida e volta escolhidas: 1 item no carrinho
     window.Conta.carAdd?.({ origem: a.origem, destino: a.destino, cidade: nomeAero(a.destino), data: f.data, volta: f.volta, pessoas: f.pax, cias: a.cias,
-      valor: a.preco + b.preco, resumo: `IDA ${dataBR(f.data)}: ${resumoVoo(a)} | VOLTA ${dataBR(f.volta)}: ${resumoVoo(b)}`, trechos: [trechoCar(a, f.data), trechoCar(b, f.volta)] }); }
+      valor: a.preco + b.preco, resumo: `IDA ${dataBR(f.data)}: ${resumoVoo(a)} | VOLTA ${dataBR(f.volta)}: ${resumoVoo(b)}`, nacional: ehNac(a), trechos: [trechoCar(a, f.data), trechoCar(b, f.volta)] }); }
   if (SEL.ida != null && SEL.volta != null) setTimeout(() => $("pq-tot").scrollIntoView({ behavior: "smooth", block: "center" }), 50);
   else if (leg == "ida" && SEL.volta == null) setTimeout(() => document.querySelector('[data-legbox="volta"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);   // ida escolhida: passa para a volta   // as duas escolhidas: desce até o total
 });

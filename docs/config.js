@@ -14,6 +14,8 @@ window.BECI = {
   // Pagamento pela InfinitePay (dinheiro na hora). A InfiniteTag fica no servidor (Cloudflare),
   // na variável INFINITEPAY_HANDLE. No cartão a taxa é repassada ao cliente (variável TAXA_CARTAO, %).
   // ativo: false → sem checkout no site: o cliente reserva e finaliza a compra pelo WhatsApp (o código do pagamento continua guardado).
+  // Bagagem despachada (23 kg): valor de 1 mala, por trecho e por pessoa, somado ao total na compra. Ajuste com o preço real.
+  bagagem: { nacional: 150, internacional: 450 },
   pagamento: {
     ativo: true,
     maxParcelas: 12,

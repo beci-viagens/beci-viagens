@@ -710,3 +710,27 @@ html,body{overflow-x:clip}
 .ped-modal .ped small{color:#6b4a4e}.ped-modal .pc-ac{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .ped-modal .btn.sec{color:#e0283a;border-color:rgba(224,40,58,.4);background:#fff}
 .ped-modal .aviso{color:#6b4a4e}
+
+/* ===== Tela de compra ===== */
+#f-ped > .eyebrow:first-of-type{font-weight:800;letter-spacing:.12em}
+.resumo .rs-tr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.25)}
+.resumo .rs-lg{display:flex;gap:4px}
+.resumo .rs-lg img,.resumo .rs-lg .ic{width:34px;height:34px;border-radius:9px;background:#fff;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.resumo .rs-tr>div:last-child{display:flex;flex-direction:column;gap:1px;min-width:0}
+.resumo .rs-tr small{font-size:11px;font-weight:700;opacity:.95}
+.resumo .rs-tr b{font:800 18px var(--f-disp)}
+.resumo .rs-tr span{font-size:12px;line-height:1.35}
+.bag-campo{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:14px;border:1.5px solid transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(135deg,var(--verm),var(--verm2)) border-box;font-weight:700}
+.bag-campo small{font-weight:500;color:#6b4a4e}
+.btn.btn-compra{width:auto!important;min-width:240px;max-width:320px;margin:4px auto 0;padding-left:28px;padding-right:28px}
+.ip-selo{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;color:#6b4a4e;font-size:12px}
+.ip-selo img{height:20px;width:auto}.ip-selo b{color:#00a868;font-weight:800}
+
+/* ===== Botão fixo do WhatsApp (todas as páginas, sem cobrir nada) ===== */
+.wa-fixo{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:80;width:60px;height:60px;border-radius:18px;display:grid;place-items:center;
+  background:#25d366;box-shadow:0 10px 26px -8px rgba(0,0,0,.55),0 0 0 3px rgba(255,255,255,.9);transition:transform .2s}
+.wa-fixo:hover{transform:scale(1.07)}
+body{padding-bottom:92px}                                  /* o fim da página nunca fica embaixo do botão */
+.total-v{bottom:calc(env(safe-area-inset-bottom,0px) + 88px)!important}   /* a barra do total fica acima do botão */
+.resumo .rs-lg>*:not(:first-child){display:none}
+#p-bag-tot{text-transform:none;letter-spacing:0;font-weight:600}
