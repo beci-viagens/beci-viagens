@@ -107,7 +107,6 @@
 
 <script src="config.js?v=1798591810"></script>
 <script src="supabase.js?v=1796606450"></script>
-<script src="cotacao.js?v=1798602509"></script>
 <script src="parser.js?v=1798600155"></script>
 <script src="conta.js?v=1798599976"></script>
 <script src="datas.js?v=1796829281"></script>
@@ -148,7 +147,7 @@ const nome = c => NOMES[c] || c;
 let CIAS = { cias: {}, programas: {} };
 let LOGOS = {}; const URLS = {}, LARGAS = new Set(["LA", "G3", "AD"]);   // logos com o nome escrito (mais largos)
 const ciasOk = Promise.all([fetch("cias.json").then(r => r.json()).then(j => { CIAS = j; window.CIAS = j; }),
-  fetch("logos.json?v=1798596061").then(r => r.json()).then(l => { LOGOS = l; })]).catch(() => {});
+  fetch("logos.json?v=1798603657").then(r => r.json()).then(l => { LOGOS = l; })]).catch(() => {});
 const urlLogo = c => LOGOS[c].startsWith("data:") ? LOGOS[c] : (URLS[c] ||= URL.createObjectURL(new Blob([LOGOS[c]], { type: "image/svg+xml" })));
 // Logos das companhias (até 2); sem logo, mostra o código num selo
 const logoCia = (s, cls = "") => [...new Set(String(s || "").split(",").map(c => c.trim()).filter(Boolean))].slice(0, 2).map(c =>
@@ -257,6 +256,8 @@ function painelDono() {
   aba(); show();
 }
 addEventListener("conta", painelDono);
+// Gerador de PDF de cotação: só carrega para o dono (visitante não baixa esse arquivo)
+addEventListener("conta", () => { if (admin() && !document.getElementById("js-cot")) { const sc = document.createElement("script"); sc.id = "js-cot"; sc.src = "cotacao.js?v=1798602509"; document.body.appendChild(sc); } });
 const clicar = (el, sel, f) => { el.addEventListener("click", e => { const c = e.target.closest(sel); if (c) f(+c.dataset.i); });
   el.addEventListener("keydown", e => { const c = e.target.closest(sel); if (c && (e.key == "Enter" || e.key == " ")) { e.preventDefault(); f(+c.dataset.i); } }); };
 clicar($("g"), ".pass", i => window.Conta.pedir(ofertaDe(VIS[i])));
