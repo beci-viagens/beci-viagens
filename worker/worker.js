@@ -229,7 +229,7 @@ const PARC_CIA = { AD: [6, 10], LA: [4, 4], JJ: [4, 4], G3: [3, 3] };           
 const teto10 = x => Math.ceil(x / 10) * 10, piso10 = x => Math.floor(x / 10) * 10;
 function precoVenda(custo, mercado, env, nParc = 1) {
   const tx = String(env.TAXAS_CARTAO || "").split(",").map(Number).filter(x => x > 0).length == 12 ? String(env.TAXAS_CARTAO).split(",").map(Number) : TAXAS_IP;
-  const fat = n => 1 - tx[n - 1] / 100, parcelas = pix => tx.map((_, i) => Math.ceil(pix / fat(i + 1) * 100) / 100);   // total em 1x…12x
+  const fat = n => 1 - tx[n - 1] / 100, acr = 1 + +(env.ACRESCIMO_CARTAO ?? 6) / 100, parcelas = pix => tx.map((_, i) => Math.ceil(pix * acr / fat(i + 1) * 100) / 100);   // total em 1x…12x (Pix + acréscimo + taxa da parcela)
   const fim = (pix, extra = {}) => { const p = parcelas(pix); return { preco: pix, parcelas: p, cartao: p[11], ...extra }; };
   // Sem preço da companhia: lucro de cada trecho = o maior entre LUCRO_MIN (padrão R$ 40) e MARGEM % do custo (padrão 6%): Pix barato, como os grandes sites
   if (!mercado) return fim(teto10(custo + Math.max(+(env.LUCRO_MIN ?? 40), custo * +(env.MARGEM || 6) / 100)));
@@ -379,7 +379,7 @@ async function criarPagamento(req, env, cors) {
   const valor = +b.valor, metodo = b.metodo === "cartao" ? "cartao" : "pix";
   if (!/^BECI-\d{1,9}$/.test(b.codigo || "") || !(valor > 0 && valor < 200000)) return json({ erro: "Pedido inválido." }, cors, 400);
   // Cartão: ACRESCIMO_CARTAO % a mais que o Pix (padrão 3%); os juros de cada parcela a InfinitePay soma no checkout (repasse de taxas)
-  const acr = +(env.ACRESCIMO_CARTAO ?? 3);
+  const acr = +(env.ACRESCIMO_CARTAO ?? 6);
   // Com a API Key da InfinitePay (INFINITEPAY_API_KEY): UM link com o preço do cartão e desconto no Pix, então o cliente paga certo
   // seja qual for o meio escolhido na tela da InfinitePay (Pix = preço do Pix; cartão = +ACRESCIMO_CARTAO % + juros da parcela).
   const comDesconto = !!env.INFINITEPAY_API_KEY;

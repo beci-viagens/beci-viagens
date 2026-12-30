@@ -105,7 +105,7 @@
 
 <footer><div class="w">BECI VIAGENS & TURISMO · SÃO PAULO, SP · PREÇOS POR PESSOA, SUJEITOS A DISPONIBILIDADE</div></footer>
 
-<script src="config.js?v=1798591810"></script>
+<script src="config.js?v=1798605995"></script>
 <script src="supabase.js?v=1796606450"></script>
 <script src="parser.js?v=1798600155"></script>
 <script src="conta.js?v=1798599976"></script>
@@ -418,7 +418,7 @@ function pdfCotacao(pares, iv) {
 // Antes do PDF: o dono digita o menor preço do mercado (Pix e parcelado) → sugere o preço da Beci e monta a 2ª página com o comparativo
 function mercadoModal(d, custo, nTr) {
   if (!window.gerarCotacaoPDF) return alert("O gerador de PDF ainda está carregando. Tente de novo em 2 segundos.");
-  const C = window.BECI || {}, ACR = +(C.acrescimoCartao ?? 3), TX = C.taxasCartao || [];
+  const C = window.BECI || {}, ACR = +(C.acrescimoCartao ?? 6), TX = C.taxasCartao || [];
   const cartao = (pix, n) => Math.ceil(pix * (1 + ACR / 100) / (1 - (TX[n - 1] || 0) / 100) * 100) / 100;
   const piso = custo != null ? custo + 40 * nTr : 0;   // nunca abaixo do custo + R$ 40 por trecho
   const dl = document.createElement("dialog"); dl.className = "modal mercado-dl";
@@ -466,7 +466,7 @@ function mercadoModal(d, custo, nTr) {
 const urlLogoAbs = c => LOGOS[c].startsWith("data:") ? LOGOS[c] : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(LOGOS[c]);
 // Tabela de lucro por forma de pagamento: Pix e cartão de 1x a 12x (cliente paga Pix + acréscimo + juros da parcela; você recebe o valor sem os juros)
 function tabLucro(pix, custo, pax = 1) {
-  const C = window.BECI || {}, ACR = +(C.acrescimoCartao ?? 3), TX = C.taxasCartao || [];
+  const C = window.BECI || {}, ACR = +(C.acrescimoCartao ?? 6), TX = C.taxasCartao || [];
   const liq = pix * (1 + ACR / 100);   // a taxa da maquininha e os juros das parcelas são do cliente: você recebe o Pix + acréscimo, limpo
   const lin = [["Pix", pix, pix]].concat(TX.map((t, i) => { const tot = Math.ceil(pix * (1 + ACR / 100) / (1 - t / 100) * 100) / 100; return [`${i + 1}x de ${brl2(tot / (i + 1))}`, tot, liq]; }));
   return `<table class="tab-lu"><thead><tr><th>Pagamento</th><th>Cliente paga</th><th>Você recebe</th><th>Lucro</th></tr></thead><tbody>${lin.map(([r, pg, rec]) => { const lu = (rec - custo) * pax;
@@ -483,7 +483,7 @@ function lucroHTML(L) {
   const c = L.reduce((a, [, x]) => a + x.interno.custo, 0), v = L.reduce((a, [, x]) => a + x.preco, 0);
   return `<div class="lucro-box"><b>💰 Seu lucro</b>${lin}<div class="lu-tot">Custo ${brl(c * pax)} · Venda no Pix ${brl(v * pax)} · <b>Lucro ${brl((v - c) * pax)}</b> (${Math.round((v / c - 1) * 100)}%)${pax > 1 ? ` · ${pax} pessoas` : ""}</div>${tabLucro(v, c, pax)}</div>`;
 }
-const C_ACR = () => (window.BECI || {}).acrescimoCartao ?? 3;
+const C_ACR = () => (window.BECI || {}).acrescimoCartao ?? 6;
 function barraTotal() {
   const f = PQF; if (!f.iv) return "";
   const [a, b] = parEscolhido();

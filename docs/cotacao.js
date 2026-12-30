@@ -15,7 +15,7 @@
   window.gerarCotacaoPDF = function (d) {
     const w = window.open("", "_blank");
     if (!w) return alert("Libere as janelas pop-up deste site para gerar o PDF.");
-    const ACR = +(C.acrescimoCartao ?? 3), TX = C.taxasCartao || [];
+    const ACR = +(C.acrescimoCartao ?? 6), TX = C.taxasCartao || [];
     const pax = d.pax || 1, pix = d.pix, t0 = d.trechos[0];
     const cias = [...new Set(d.trechos.map(t => t.cia))];
     const parc = n => { const tot = Math.ceil(pix * (1 + ACR / 100) / (1 - (TX[n - 1] || 0) / 100) * 100) / 100; return { tot, p: tot / n }; };
