@@ -300,7 +300,7 @@ const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" str
         || (/tel/.test(i.id + i.className) && dig(i.value).length < 10) || (i.classList.contains("x-cpf") && !cpfOk(i.value))
         || (i.type == "date" && (new Date(i.value) > new Date() || i.value < "1900-01-01"))));
       if (ruins.length) { ruins.forEach(i => i.classList.add("falta")); const i0 = ruins[0];
-        const nome = (i0.closest("label")?.childNodes[0]?.textContent || "").trim();
+        const nome = (i0.closest("label")?.childNodes[0]?.textContent || "").replace("*", "").trim();
         $("p-erro").textContent = ruins.length > 1 ? `Preencha todos os campos marcados em vermelho (${ruins.length}) para continuar.` : `Confira o campo "${nome}" para continuar.`;
         $("p-erro").hidden = false; i0.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => i0.focus({ preventScroll: true }), 350);
         f.oninput = ev => { if (ev.target.classList.contains("falta") && ev.target.value.trim()) ev.target.classList.remove("falta"); };
@@ -569,4 +569,16 @@ const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" str
   }
   window.Conta = { eu: () => eu, token: () => API.token(), pedir, carAdd, abrirPedidos, render: a => a == "pedidos" ? (location.hash = "#ofertas", abrirPedidos()) : a == "admin" ? painel() : null };
   atualizar();
+})();
+
+// Asterisco vermelho nos campos obrigatórios (todos os formulários, inclusive os que aparecem depois)
+(function asteriscos() {
+  const marcar = raiz => raiz.querySelectorAll?.("input[required]:not([type=number]), select[required], textarea[required]").forEach(i => {
+    const l = i.closest("label"); if (!l || l.querySelector(".obr")) return;
+    const t = [...l.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); if (!t) return;
+    const w = document.createElement("span"); w.className = "rot"; w.textContent = t.textContent.replace(/\s+$/, "");
+    w.append(Object.assign(document.createElement("span"), { className: "obr", textContent: " *", title: "Obrigatório" })); t.replaceWith(w);
+  });
+  const ini = () => { marcar(document); new MutationObserver(m => m.forEach(r => r.addedNodes.forEach(n => n.nodeType === 1 && marcar(n.matches?.("input,select,textarea") ? n.parentNode : n)))).observe(document.body, { childList: true, subtree: true }); };
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", ini) : ini();
 })();
