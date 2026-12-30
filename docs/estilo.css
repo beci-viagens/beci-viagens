@@ -741,3 +741,6 @@ body{padding-bottom:92px}                                  /* o fim da página n
 .erro.ok{background:#eefaf1!important;color:#1f6b3a!important;border-color:#bfe8cc!important}
 .pag-bts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .pag-bts .btn.btn-compra{margin:4px 0 0;min-width:200px}
+.cobre{display:flex;align-items:center;gap:10px;margin:12px auto 0;max-width:340px;padding:10px 14px;border-radius:14px;background:#f0fbf4;border:1.5px solid #25d366;color:#14532d;text-decoration:none;transition:transform .15s}
+.cobre:hover{transform:translateY(-1px)}.cobre .ico-wa{width:30px;height:30px;flex:0 0 auto}
+.cobre span{display:flex;flex-direction:column;line-height:1.25}.cobre b{font-size:14px}.cobre small{font-size:12px;color:#3f6b4f}

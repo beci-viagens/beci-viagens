@@ -262,6 +262,7 @@
       <p class="erro" id="p-erro" hidden></p>
       ${compra ? `<div class="pag-bts"><button class="btn pri btn-compra" type="submit" data-pagar="pix">${ICO_CAR} Pagar no Pix</button>
         <button class="btn sec btn-compra" type="submit" data-pagar="cartao">${ICO_CAR} Cartão em até ${PAG.maxParcelas || 12}x</button></div>
+        ${C.whatsapp ? `<a class="cobre" id="p-cobre" href="#" target="_blank" rel="noopener">${ICO_WA}<span><b>Achou mais barato? A gente cobre</b><small>Mande o preço que você encontrou no WhatsApp</small></span></a>` : ""}
         <div class="ip-selo"><span>Pagamento seguro</span><img src="infinitepay.svg" alt="InfinitePay" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'InfinitePay'}))"></div>
         <small class="rc-rodape">🔒 Pagamento seguro pela InfinitePay: Pix ou cartão em até ${PAG.maxParcelas || 12}x (no cartão, ${ACR}% a mais e os juros do parcelamento por conta de quem parcela). Emissão em até ${PRAZO} após o pagamento.</small>`
         : reservaWa ? `<button class="btn wa btn-compra" type="submit">${ICO_WA} Finalizar compra pelo WhatsApp</button><small class="rc-rodape">Ao confirmar, você vai para o WhatsApp da Beci com a mensagem pronta: é só apertar enviar.</small>`
@@ -280,6 +281,14 @@
     mostra();
     ["p-ad", "p-cr", "p-bb"].forEach(i => $(i).oninput = $(i).onchange = at);
     if (fixo) $("p-bag").onchange = mostra;
+    // "Achou mais barato? A gente cobre": WhatsApp com os voos escolhidos e o pedido para cobrir o preço
+    if ($("p-cobre")) $("p-cobre").onclick = () => {
+      const pes = pessoasPag(), tr = of.trechos?.length ? of.trechos.map((t, k) => `${of.trechos.length > 1 ? (k ? "Volta" : "Ida") : "Só ida"} ${dBR(t.dia)}: ${window.nomeCia ? window.nomeCia(t.cias) : t.cias} ${t.voo || ""}, ${t.origem} ${t.sai} -> ${t.destino} ${t.chega || ""}${t.paradas ? ", " + t.paradas + " parada(s)" : ", direto"}`) : [of.resumo || ""];
+      const msg = [`Olá, Beci Viagens! Achei mais barato em outro site e gostaria que vocês cobrissem o valor.`, ``, `*${of.origem} -> ${of.destino}*${of.cidade ? " (" + of.cidade + ")" : ""}`, ...tr,
+        `Passageiros: ${pes} ${pes > 1 ? "pessoas" : "pessoa"}${malas() ? " - " + malas() + " mala(s) despachada(s) por pessoa" : ""}`, `Valor no site da Beci: ${reais(totalAgora())} no Pix`, ``,
+        `Encontrei por: R$ ____ no site ____ (vou mandar o print)`].join("\n");
+      $("p-cobre").href = `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}`;
+    };
     $("f-ped").onsubmit = async e => {
       e.preventDefault(); const b = e.submitter;
       // Tudo obrigatório, menos observações e bagagem despachada: marca em vermelho e leva até o primeiro campo faltando
