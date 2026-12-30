@@ -382,12 +382,15 @@ async function criarPagamento(req, env, cors) {
   const acr = +(env.ACRESCIMO_CARTAO ?? 3);
   // Com a API Key da InfinitePay (INFINITEPAY_API_KEY): UM link com o preço do cartão e desconto no Pix, então o cliente paga certo
   // seja qual for o meio escolhido na tela da InfinitePay (Pix = preço do Pix; cartão = +ACRESCIMO_CARTAO % + juros da parcela).
-  const comDesconto = !!env.INFINITEPAY_API_KEY && acr > 0;
-  const total = comDesconto || metodo === "cartao" ? Math.round(valor * (1 + acr / 100) * 100) / 100 : valor;
+  const comDesconto = !!env.INFINITEPAY_API_KEY;
+  // A taxa da InfinitePay no crédito (TAXA_CARTAO, padrão 4,2%) é SEMPRE do cliente: preço do cartão = Pix × (1 + acréscimo) ÷ (1 − taxa),
+  // então você recebe o Pix + ACRESCIMO_CARTAO % limpo; os juros das parcelas a InfinitePay soma por cima (repasse).
+  const fator = (1 + acr / 100) / (1 - +(env.TAXA_CARTAO ?? 4.2) / 100);
+  const total = comDesconto || metodo === "cartao" ? Math.round(valor * fator * 100) / 100 : valor;
   const corpo = { handle: env.INFINITEPAY_HANDLE, order_nsu: `${b.codigo}-${metodo}`,
     redirect_url: SITE_URL(env) + "?pagamento=1",
     items: [{ quantity: 1, price: Math.round(total * 100), description: String(b.descricao || "Passagem aérea").slice(0, 200) }] };
-  if (comDesconto) corpo.options = { assured_installments: 0, require_delivery_address: false, discounts: { pix: Math.ceil(acr / (100 + acr) * 1e4) / 100 } };
+  if (comDesconto) corpo.options = { assured_installments: 0, require_delivery_address: false, discounts: { pix: Math.ceil((1 - 1 / fator) * 1e4) / 100 } };
   if (b.nome) corpo.customer = { name: String(b.nome).slice(0, 80), ...(b.email ? { email: String(b.email) } : {}),
     ...(b.telefone ? { phone_number: "+" + (String(b.telefone).replace(/\D/g, "").length <= 11 ? "55" : "") + String(b.telefone).replace(/\D/g, "") } : {}) };
   const r = await fetch("https://api.checkout.infinitepay.io/links", { method: "POST", headers: { "Content-Type": "application/json", ...(comDesconto ? { "X-Api-Key": env.INFINITEPAY_API_KEY } : {}) }, body: JSON.stringify(corpo) });

@@ -467,11 +467,11 @@ const urlLogoAbs = c => LOGOS[c].startsWith("data:") ? LOGOS[c] : "data:image/sv
 // Tabela de lucro por forma de pagamento: Pix e cartão de 1x a 12x (cliente paga Pix + acréscimo + juros da parcela; você recebe o valor sem os juros)
 function tabLucro(pix, custo, pax = 1) {
   const C = window.BECI || {}, ACR = +(C.acrescimoCartao ?? 3), TX = C.taxasCartao || [];
-  const liq = pix * (1 + ACR / 100) * (1 - (TX[0] || 0) / 100);   // no cartão você recebe o valor do 1x (Pix + 3%) menos a taxa da maquininha; os juros das parcelas o cliente paga
+  const liq = pix * (1 + ACR / 100);   // a taxa da maquininha e os juros das parcelas são do cliente: você recebe o Pix + acréscimo, limpo
   const lin = [["Pix", pix, pix]].concat(TX.map((t, i) => { const tot = Math.ceil(pix * (1 + ACR / 100) / (1 - t / 100) * 100) / 100; return [`${i + 1}x de ${brl2(tot / (i + 1))}`, tot, liq]; }));
   return `<table class="tab-lu"><thead><tr><th>Pagamento</th><th>Cliente paga</th><th>Você recebe</th><th>Lucro</th></tr></thead><tbody>${lin.map(([r, pg, rec]) => { const lu = (rec - custo) * pax;
     return `<tr><td>${r}</td><td>${brl2(pg * pax)}</td><td>${brl2(rec * pax)}</td><td class="${lu < 0 ? "neg" : ""}"><b>${brl2(lu)}</b> <small>${Math.round((rec / custo - 1) * 100)}%</small></td></tr>`; }).join("")}</tbody></table>
-    <small>Cartão: o cliente paga o Pix + ${ACR}% + os juros da parcela (que vão para a maquininha); você recebe o valor do 1x menos a taxa de ${String(TX[0] || 0).replace(".", ",")}% da maquininha, em qualquer parcelamento${pax > 1 ? ` · valores para ${pax} pessoas` : ""}.</small>`;
+    <small>Cartão: a taxa da InfinitePay e os juros das parcelas são repassados ao cliente; você recebe o Pix + ${ACR}% limpo, em qualquer parcelamento${pax > 1 ? ` · valores para ${pax} pessoas` : ""}.</small>`;
 }
 // Lucro (só o dono): custo em milhas + taxas × venda no Pix, sem precisar finalizar a compra
 const NOME_PROG = { smiles: "Smiles", latampass: "LATAM Pass", tudoazul: "TudoAzul", azul: "TudoAzul" };
