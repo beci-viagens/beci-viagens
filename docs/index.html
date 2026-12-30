@@ -393,6 +393,14 @@ async function precoIdaVolta() {
       COMBO = { chave, ida: aj(a, n[0]), volta: aj(b, n[1]), desc: a.preco + b.preco - (aj(a, n[0]).preco + aj(b, n[1]).preco) }; }
   } catch {}
 }
+// Preço nos cards escolhidos = preço de ida e volta (combo), para a soma bater com o total
+function precosCards() {
+  document.querySelectorAll(".v.pq").forEach(el => { const b = el.querySelector(".rs b"); if (!b) return;
+    if (b.dataset.orig) b.textContent = b.dataset.orig; });
+  if (!COMBO || COMBO.chave !== SEL.ida + "|" + SEL.volta) return;
+  for (const leg of ["ida", "volta"]) document.querySelectorAll(`.v.pq.sel[data-leg="${leg}"] .rs b`).forEach(b => {
+    b.dataset.orig ||= b.textContent; b.textContent = brl(COMBO[leg].preco * PQF.pax); });
+}
 function barraTotal() {
   const f = PQF; if (!f.iv) return "";
   const [a, b] = parEscolhido();
@@ -533,7 +541,7 @@ $("pq-res").addEventListener("click", e => {
       valor: o.por_pessoa, resumo: o.trechos.map((t, k) => `${k ? "VOLTA" : "IDA"} ${dataBR(t.dia)}: ${nomeCia(t.cias)} ${t.voo} · ${t.sai}→${t.chega} · ${t.paradas ? t.paradas + " parada(s)" : "direto"}`).join(" | ") +
         ` | ${o.bagagem ? "com bagagem despachada" : "só bagagem de mão"} | total ${brl(o.total)} (${brl(o.por_pessoa)} por pessoa, ao vivo)` }); }
   const tr = e.target.closest("[data-trocar]");
-  if (tr) { const leg = tr.dataset.trocar, box = tr.closest(".leg-box"); SEL[leg] = null; box.classList.remove("escolhido");
+  if (tr) { const leg = tr.dataset.trocar, box = tr.closest(".leg-box"); SEL[leg] = null; box.classList.remove("escolhido"); precosCards();
     box.querySelectorAll(".v.pq").forEach(el => { el.classList.remove("sel"); el.querySelector(".quero-btn").textContent = "Escolher este voo"; });
     $("pq-tot").innerHTML = barraTotal(); return box.scrollIntoView({ behavior: "smooth", block: "start" }); }
   const c = e.target.closest(".v.pq"); if (!c) return;
@@ -544,7 +552,8 @@ $("pq-res").addEventListener("click", e => {
   (c.closest(".leg-box") || c.parentElement).querySelectorAll(`.v.pq[data-leg="${leg}"]`).forEach(el => { const s = +el.dataset.i === i; el.classList.toggle("sel", s); el.querySelector(".quero-btn").textContent = s ? "✓ Escolhido" : "Escolher este voo"; });
   $("pq-tot").innerHTML = barraTotal();
   c.closest(".leg-box")?.classList.add("escolhido");   // fica só o voo escolhido
-  if (SEL.ida != null && SEL.volta != null) (async () => { await precoIdaVolta(); $("pq-tot").innerHTML = barraTotal(); const [a, b] = parEscolhido();   // ida e volta escolhidas: 1 item no carrinho
+  precosCards();
+  if (SEL.ida != null && SEL.volta != null) (async () => { await precoIdaVolta(); $("pq-tot").innerHTML = barraTotal(); precosCards(); const [a, b] = parEscolhido();   // ida e volta escolhidas: 1 item no carrinho
     window.Conta.carAdd?.({ origem: a.origem, destino: a.destino, cidade: nomeAero(a.destino), data: f.data, volta: f.volta, pessoas: f.pax, cias: a.cias,
       valor: a.preco + b.preco, resumo: `IDA ${dataBR(f.data)}: ${resumoVoo(a)} | VOLTA ${dataBR(f.volta)}: ${resumoVoo(b)}`, nacional: ehNac(a), trechos: [trechoCar(a, f.data), trechoCar(b, f.volta)] }); })();
   if (SEL.ida != null && SEL.volta != null) setTimeout(() => $("pq-tot").scrollIntoView({ behavior: "smooth", block: "center" }), 50);
