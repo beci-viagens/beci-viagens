@@ -747,3 +747,4 @@ body{padding-bottom:92px}                                  /* o fim da página n
 .combo-desc{background:#fff;color:#0f8a3c;font-weight:800;border-radius:999px;padding:1px 8px;white-space:nowrap}
 .ico-pag{width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:6px;flex:none}
 .obr{color:#e5352b;font-weight:800}
+.rot{display:inline-flex;align-items:flex-start;gap:6px}.rot>.ico-campo{margin-top:1px}.ico-campo{width:16px;height:16px;flex:none;color:#e5352b}.ico-campo.wa{color:#25d366}
