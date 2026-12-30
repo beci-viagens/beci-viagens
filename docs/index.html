@@ -447,7 +447,7 @@ function limiteBuscas(f, servidor) {
       ${f.iv && f.volta ? `<div><small>Volta</small><b>${dataBR(f.volta)}</b></div>` : ""}
       <div><small>Pessoas</small><b>${f.pax}</b></div>
     </div>
-    ${link ? `<a class="btn wa-cot" href="${link}" target="_blank" rel="noopener">${window.BeciIcones?.whatsapp || ""} Fazer cotação</a>` : ""}
+    ${link ? `<a class="btn wa-cot" href="${link}" target="_blank" rel="noopener">${window.BeciIcones?.whatsapp || ""} Cotação gratuita</a>` : ""}
     <small class="limite-nota">Amanhã você ganha novas pesquisas ao vivo.</small></div>`;
   if (servidor) { const ids = buscasHoje(); while (ids.length < MAX_BUSCAS) ids.push("_" + ids.length); salvaBuscas(ids); }   // o servidor também conta: alinha o aviso
 }
@@ -483,7 +483,7 @@ async function pesquisar() {
   // Até 3 pesquisas por dia (ida e volta = 1; repetir a mesma não conta). Depois, a cotação segue pelo WhatsApp, já preenchida.
   f.busca = [f.or, f.de, f.data, f.iv ? f.volta : "", f.pax].join("_");
   if (!admin() && !contaBusca(f.busca)) return limiteBuscas(f);
-  const cot = `<a class="btn wa-cot" id="pq-cot" href="${linkCotacao(f)}" target="_blank" rel="noopener">${window.BeciIcones?.whatsapp || ""} Fazer cotação</a>`;
+  const cot = `<a class="btn wa-cot" id="pq-cot" href="${linkCotacao(f)}" target="_blank" rel="noopener">${window.BeciIcones?.whatsapp || ""} Cotação gratuita</a>`;
   if (!WORKER) {
     const mesmas = D.filter(x => f.or.split(",").includes(x.origem) && f.de.split(",").includes(x.destino));
     $("pq-res").innerHTML = `<p class="aviso">${mesmas.length ? `Temos ${mesmas.length} oferta(s) desta rota em outras datas, nos cartões abaixo. ` : ""}Peça sua cotação que a gente responde rapidinho.</p>${cot}`;
@@ -497,7 +497,7 @@ async function pesquisar() {
     // ida e volta lado a lado: ida na coluna da esquerda, volta na da direita
     const caixa = (leg, h) => !h ? "" : `<div class="leg-box" data-legbox="${leg}">${h}<button type="button" class="btn sec mini trocar" data-trocar="${leg}">↺ Trocar voo de ${leg}</button></div>`;
     if (f.limite) { desfazBusca(f.busca); return limiteBuscas(f, true); }
-    $("pq-res").innerHTML = contador() + (f.iv ? `<div class="iv-grid">${caixa("ida", ida) + caixa("volta", volta)}</div>` : caixa("ida", ida)) + `<div id="pq-tot">${barraTotal()}</div><p class="aviso">Preços sujeitos a confirmação. Não achou o horário que queria? ${cot}</p>`;
+    $("pq-res").innerHTML = contador() + (f.iv ? `<div class="iv-grid">${caixa("ida", ida) + caixa("volta", volta)}</div>` : caixa("ida", ida)) + `<div id="pq-tot">${barraTotal()}</div><p class="aviso">Não achou o voo que queria? ${cot}</p>`;
     $("pq-res").scrollIntoView({ behavior: "smooth", block: "start" });
     } finally { carregando(false); }
   }
