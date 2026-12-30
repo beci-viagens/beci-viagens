@@ -73,7 +73,9 @@ function ecoTodos(ors, des, data, env) {   // uma busca por programa e par de ae
 // ECONOMILHA_MERCADO (padrão LATAM,AZUL,GOL; vazio desliga).
 async function mercadoCompanhias(ors, des, data, env) {
   if (!env.ECONOMILHA_KEY) return [];
-  const cias = String(env.ECONOMILHA_MERCADO ?? (env.AZUL_DESLIGADA !== "0" ? "LATAM,GOL" : "LATAM,AZUL,GOL")).split(",").map(x => x.trim().toUpperCase()).filter(x => ["LATAM", "AZUL", "GOL"].includes(x));
+  // Preço em dinheiro das companhias DESLIGADO por padrão (economia de créditos): o preço de venda é custo + MARGEM (15%).
+  // Para voltar a comparar com a companhia: ECONOMILHA_MERCADO=LATAM,GOL (ou LATAM,AZUL,GOL)
+  const cias = String(env.ECONOMILHA_MERCADO ?? "").split(",").map(x => x.trim().toUpperCase()).filter(x => ["LATAM", "AZUL", "GOL"].includes(x));
   const pares = ors.flatMap(o => des.map(d => [o, d])).filter(([o, d]) => o !== d).slice(0, +(env.ECONOMILHA_MAX_PARES || 3)), out = [];
   const res = await Promise.all(pares.flatMap(([o, d]) => cias.map(c => buscaEconomilha(o, d, data, c, env, "CASH").catch(() => null))));
   for (const r of res) for (const f of r?.flights || []) {
