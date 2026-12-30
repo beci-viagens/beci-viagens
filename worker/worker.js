@@ -88,10 +88,26 @@ async function mercadoCompanhias(ors, des, data, env) {
 const tarifaOk = (t, env) => t.miles > 0 && (!t.cabin || t.cabin === "ECONOMY") && !(t.money > 0) && (!/CLUB/.test(t.fareType || "") || env.ECONOMILHA_CLUBE === "1");
 // Milheiro que a Beci paga (por trecho, conforme as milhas do trecho). Programas fora daqui usam o Balcão de Milhas.
 // LATAM Pass: R$ 25 a partir de 35 mil milhas, R$ 26 abaixo. Smiles: R$ 16 a partir de 30 mil milhas, R$ 16,50 abaixo.
+const FAIXA_MIL = { latampass: [35000, 25, 26], smiles: [30000, 16, 16.5] };   // [a partir de N milhas, milheiro, milheiro abaixo]
 function milheiroBeci(prog, milhas) {
-  if (prog === "latampass") return milhas >= 35000 ? 25 : 26;
-  if (prog === "smiles") return milhas >= 30000 ? 16 : 16.5;
-  return 0;
+  const f = FAIXA_MIL[prog]; return f ? (milhas >= f[0] ? f[1] : f[2]) : 0;
+}
+// POST ?modo=combo {refs:[ida, volta]}: ida e volta no MESMO programa somando a faixa (ex.: LATAM 22 mil + 22 mil ≥ 35 mil)
+// → recalcula os dois trechos com o milheiro mais barato e devolve os preços novos (e os refs cifrados novos, para o lucro do pedido).
+async function precoCombo(req, env, cors) {
+  const b = await req.json().catch(() => ({})), refs = Array.isArray(b.refs) ? b.refs.slice(0, 2) : [];
+  if (refs.length !== 2 || !env.SUPABASE_SERVICE_KEY) return json({}, cors);
+  const x = await Promise.all(refs.map(r => decifrar(r, env).catch(() => null)));
+  if (!x[0] || !x[1] || x[0].programa !== x[1].programa) return json({}, cors);
+  const f = FAIXA_MIL[x[0].programa];
+  if (!f || x[0].milhas + x[1].milhas < f[0]) return json({}, cors);
+  const novo = [];
+  for (const t of x) {
+    const custo = Math.round(t.milhas / 1000 * f[1] + (t.taxas || 0)), p = precoVenda(custo, undefined, env);
+    if (custo >= t.custo) { novo.push({ preco: t.preco, ref: null }); continue; }
+    novo.push({ ...p, ref: await cifrar({ ...t, milheiro: f[1], custo, preco: p.preco }, env) });
+  }
+  return novo.some(n => n.ref) ? json({ trechos: novo }, { ...cors, "Cache-Control": "no-store" }) : json({}, cors);
 }
 async function voosEconomilha(ors, des, data, env) {
   const mil = await milheiros(), margem = +(env.MARGEM || 6), melhor = new Map();
@@ -429,6 +445,7 @@ export default {
       if (modo === "datas") return json({ datas: [] }, cors);   // só Economilha: calendário de preços desligado (gastaria créditos demais)
       if (modo === "pagar" && req.method === "POST") return await criarPagamento(req, env, cors);
       if (modo === "custo" && req.method === "POST") return await gravarCusto(req, env, cors);
+      if (modo === "combo" && req.method === "POST") return await precoCombo(req, env, cors);
       if (modo === "email" && req.method === "POST") return await avisarEmail(req, env, cors);
       if (modo === "dono") return await infoDono(req, env, cors);
       if (modo === "verificar") return await verificarPagamento(q, env, cors);
