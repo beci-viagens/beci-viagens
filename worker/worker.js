@@ -383,7 +383,7 @@ async function criarPagamento(req, env, cors) {
   const corpo = { handle: env.INFINITEPAY_HANDLE, order_nsu: `${b.codigo}-${metodo}`,
     redirect_url: SITE_URL(env) + "?pagamento=1",
     items: [{ quantity: 1, price: Math.round(total * 100), description: String(b.descricao || "Passagem aérea").slice(0, 200) }] };
-  if (comDesconto) corpo.options = { assured_installments: 0, discounts: { pix: Math.ceil(acr / (100 + acr) * 1e4) / 100 } };
+  if (comDesconto) corpo.options = { assured_installments: 0, require_delivery_address: false, discounts: { pix: Math.ceil(acr / (100 + acr) * 1e4) / 100 } };
   if (b.nome) corpo.customer = { name: String(b.nome).slice(0, 80), ...(b.email ? { email: String(b.email) } : {}),
     ...(b.telefone ? { phone_number: "+" + (String(b.telefone).replace(/\D/g, "").length <= 11 ? "55" : "") + String(b.telefone).replace(/\D/g, "") } : {}) };
   const r = await fetch("https://api.checkout.infinitepay.io/links", { method: "POST", headers: { "Content-Type": "application/json", ...(comDesconto ? { "X-Api-Key": env.INFINITEPAY_API_KEY } : {}) }, body: JSON.stringify(corpo) });
