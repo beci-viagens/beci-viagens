@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798601600">
+<link rel="stylesheet" href="estilo.css?v=1798602156">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -107,6 +107,7 @@
 
 <script src="config.js?v=1798591810"></script>
 <script src="supabase.js?v=1796606450"></script>
+<script src="cotacao.js?v=1798602509"></script>
 <script src="parser.js?v=1798600155"></script>
 <script src="conta.js?v=1798599976"></script>
 <script src="datas.js?v=1796829281"></script>
@@ -343,7 +344,7 @@ async function blocoTrecho(leg, or, de, data, f) {
   const card = (x, i) => `<div class="v pq${f.iv && SEL[leg] === i ? " sel" : ""}" data-leg="${leg}" data-i="${i}" tabindex="0" role="button">
     <div class="hr"><div class="hr-lg">${logoCia(x.cias)}</div><div class="hr-t"><b>${x.sai}</b><i>→</i><b>${chegada(x)}</b></div></div>
     <div class="det"><b class="rota-v">${x.origem} → ${x.destino}</b>${nomeCia(x.cias)}${x.voo ? " " + x.voo : ""}<br>${x.paradas ? x.paradas + " PARADA(S)" : "DIRETO"}${x.duracao ? " · " + durTxt(x.duracao) + " DE VIAGEM" : ""}${x.visto ? " · " + idade(x.visto).toUpperCase() : ""}${x.confirmar ? '<br><span class="conf">⚠ preço a confirmar na cotação</span>' : ""}${detalhesVoo(x, data)}${x.interno ? `<br><span class="conf">🔒 ${nome(x.interno.programa)}: ${fmt(x.interno.milhas)} mi × ${brl2(x.interno.milheiro)}/mil + ${brl(x.interno.taxas)} taxas = custo ${brl(x.interno.custo)} · lucro ${brl(x.interno.lucro)}${x.mercado ? " · companhia " + brl(x.mercado) + (x.parcComp ? ` (em ${x.parcComp}x aqui: ${brl(x.parcelas[x.parcComp - 1])})` : "") : " · sem preço da companhia"}</span>` : ""}</div>
-    <div class="rs"><b>${brl(x.preco * f.pax)}</b><small>no Pix · com taxas<br>${f.pax > 1 ? "total para " + f.pax + " pessoas" : "por pessoa"}</small><span class="quero-btn">${f.iv ? (SEL[leg] === i ? "✓ Escolhido" : "Escolher este voo") : "Quero este voo →"}</span></div></div>`;
+    <div class="rs"><b>${brl(x.preco * f.pax)}</b><small>no Pix · com taxas<br>${f.pax > 1 ? "total para " + f.pax + " pessoas" : "por pessoa"}</small><span class="quero-btn">${f.iv ? (SEL[leg] === i ? "✓ Escolhido" : "Escolher este voo") : "Quero este voo →"}</span>${!f.iv && admin() ? `<button type="button" class="pdf1" data-pdf1 data-leg="${leg}" data-i="${i}">📄 PDF</button>` : ""}</div></div>`;
   // Recomendados: preço abaixo da companhia, direto ou com conexão de tempo aceitável; nota = preço + R$ 1 por minuto a mais de viagem + R$ 60 por parada
   const ok = v.map((x, i) => ({ x, i })).filter(o => !o.x.acima), menor = Math.min(...v.map(x => x.duracao || 1e9));
   const aceitavel = x => !x.paradas || (x.paradas == 1 && (!x.duracao || x.duracao <= Math.max(menor * 1.8, menor + 180)));
@@ -401,6 +402,16 @@ function precosCards() {
   for (const leg of ["ida", "volta"]) document.querySelectorAll(`.v.pq.sel[data-leg="${leg}"] .rs b`).forEach(b => {
     b.dataset.orig ||= b.textContent; b.textContent = brl(COMBO[leg].preco * PQF.pax); });
 }
+// PDF de cotação (dono): monta os dados dos voos escolhidos
+function pdfCotacao(pares, iv) {
+  const lugarPdf = c => { const a = aeroCurto(c); return cidade(c) + (a && a.toLowerCase() != String(cidade(c)).toLowerCase() ? ` (${a})` : ""); };
+  const trechos = pares.map(([x, dia], k) => { const ch = chegada(x), m = ch.match(/\+(\d)/);
+    return { rot: iv ? (k ? "VOLTA" : "IDA") : "IDA", dia, sai: x.sai, chega: ch.replace(/<sup>.*<\/sup>/, ""), mais1: m ? +m[1] : 0, origem: x.origem, destino: x.destino,
+      lugarO: lugarPdf(x.origem), lugarD: lugarPdf(x.destino), cidadeO: cidade(x.origem), cidadeD: cidade(x.destino), cia: nomeCia(x.cias), voo: x.voo,
+      paradas: x.paradas, duracao: x.duracao, logo: LOGOS[String(x.cias || "").split(",")[0].trim()] ? urlLogoAbs(String(x.cias).split(",")[0].trim()) : "" }; });
+  window.gerarCotacaoPDF({ iv, pax: PQF.pax, nacional: pares.every(([x]) => ehNac(x)), pix: pares.reduce((a, [x]) => a + x.preco, 0), trechos });
+}
+const urlLogoAbs = c => LOGOS[c].startsWith("data:") ? LOGOS[c] : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(LOGOS[c]);
 function barraTotal() {
   const f = PQF; if (!f.iv) return "";
   const [a, b] = parEscolhido();
@@ -410,7 +421,7 @@ function barraTotal() {
     `<div class="tv-l"><div class="hr-lg">${logoCia(x.cias)}</div><div><b>${r} ${dataBR(d)} · ${x.sai} → ${chegada(x).replace(/<sup>.*<\/sup>/, "")}</b><small>${nomeCia(x.cias)} ${x.voo || ""} · ${x.origem} → ${x.destino} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + durTxt(x.duracao) : ""}</small></div></div>`).join("");
   return `<div class="total-v"><div class="tv-det" id="tv-det" hidden>${det}</div><div>${a && b ? "" : `<span>${a ? "Falta escolher a volta" : "Falta escolher a ida"}</span>`}<b>${brl(tot)}</b><small>no Pix · ${f.pax > 1 ? "total para " + f.pax + " pessoas" : "por pessoa"}</small>
     <button type="button" class="tv-btn" data-tvdet>Ver detalhes ${a && b ? "dos voos" : "do voo"} ▾</button></div>
-    <button type="button" class="btn" id="pq-quero"${a && b ? "" : " disabled"}>${window.BeciIcones?.carrinho || ""} Finalizar compra</button></div>`;
+    ${admin() && a && b ? `<button type="button" class="btn pdf-cot" data-pdfiv>📄 PDF da cotação</button>` : ""}<button type="button" class="btn" id="pq-quero"${a && b ? "" : " disabled"}>${window.BeciIcones?.carrinho || ""} Finalizar compra</button></div>`;
 }
 // Resultado AO VIVO: cada oferta já é a viagem completa (ida e volta juntas), com preço total real
 function blocoAoVivo(L, f) {
@@ -530,6 +541,9 @@ $("pq-res").addEventListener("click", e => {
     return calendario(k.leg, k.or, k.de, k.data, k.calmes).then(h => { b.outerHTML = h; }); }
   const d = e.target.closest("[data-dia]");
   if (d) { $(d.dataset.leg == "volta" ? "pq-volta" : "pq-data").value = d.dataset.dia; return pesquisar(); }
+  if (e.target.closest("[data-pdfiv]")) { const [a, b] = parEscolhido(); return pdfCotacao([[a, PQF.data], [b, PQF.volta]], true); }
+  const pdf1 = e.target.closest("[data-pdf1]");
+  if (pdf1) { e.stopPropagation(); const x = PQ[pdf1.dataset.leg][+pdf1.dataset.i]; return pdfCotacao([[x, PQF.data]], false); }
   const tvd = e.target.closest("[data-tvdet]");
   if (tvd) { const d = $("tv-det"); d.hidden = !d.hidden; tvd.textContent = tvd.textContent.replace(/[▾▴]/, d.hidden ? "▾" : "▴"); return; }
   if (e.target.closest("#pq-quero")) { const f = PQF, [a, b] = parEscolhido();

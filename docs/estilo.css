@@ -813,3 +813,5 @@ body{padding-bottom:120px}
 .passo-b{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:linear-gradient(135deg,var(--verm),var(--verm2));color:#fff;font:700 20px/1 var(--f-disp);cursor:pointer;display:grid;place-items:center;padding:0}
 .passo-b:disabled{background:#f1dfe1;color:#c9a9ad;cursor:not-allowed}
 .passo input{height:auto!important}.pesq-destaque .passo{height:52px}
+.total-v .btn.pdf-cot{background:rgba(255,255,255,.18)!important;color:#fff!important;border:1px solid rgba(255,255,255,.6);box-shadow:none!important;margin-left:auto}
+.pdf1{display:block;margin-top:6px;background:#f6e9ea;color:#8a1c28;border:0;border-radius:999px;padding:4px 10px;font:700 12px inherit;font-family:inherit;cursor:pointer}
