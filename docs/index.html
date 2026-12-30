@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798599976">
+<link rel="stylesheet" href="estilo.css?v=1798601600">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -28,7 +28,7 @@
     <label class="pq-de-l"><button type="button" class="pq-troca" id="pq-troca" aria-label="Trocar origem e destino" title="Trocar origem e destino"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>Indo para<input id="pq-de" data-aero="1" placeholder="Cidade ou aeroporto" autocomplete="off" required><small id="pq-de-n"></small></label>
     <label>Data da ida<input id="pq-data" type="date" required></label>
     <label id="pq-volta-l">Data da volta<input id="pq-volta" type="date"></label>
-    <label class="pq-pax">Pessoas<input id="pq-pax" type="number" min="1" max="9" value="1"></label>
+    <div class="pq-pax"><span class="pq-pax-t">Pessoas</span><div class="passo"><button type="button" class="passo-b" data-passo="-1" aria-label="Menos uma pessoa">−</button><input id="pq-pax" type="number" min="1" max="9" value="1" readonly aria-label="Pessoas"><button type="button" class="passo-b" data-passo="1" aria-label="Mais uma pessoa">+</button></div></div>
     <button class="btn pri" type="submit">Pesquisar</button>
   </form>
   
@@ -667,6 +667,12 @@ const PT_CID = { JFK: "Nova York", EWR: "Nova York", LGA: "Nova York", LHR: "Lon
   HAM: "Hamburgo", AMS: "Amsterdã", OSL: "Oslo", ARN: "Estocolmo", HEL: "Helsinque", MAD: "Madri", BCN: "Barcelona", LIS: "Lisboa", SCL: "Santiago",
   LIM: "Lima", BOG: "Bogotá", MVD: "Montevidéu", ASU: "Assunção", CUN: "Cancún", PUJ: "Punta Cana", AUA: "Aruba", CUZ: "Cusco", USH: "Ushuaia", BRC: "Bariloche" };
 const semAc = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// Pessoas: botões − e +
+document.querySelectorAll("[data-passo]").forEach(b => b.addEventListener("click", () => { const i = $("pq-pax");
+  i.value = Math.min(+i.max || 9, Math.max(+i.min || 1, (+i.value || 1) + +b.dataset.passo));
+  document.querySelectorAll("[data-passo]").forEach(x => x.disabled = x.dataset.passo < 0 ? +i.value <= 1 : +i.value >= 9);
+  i.dispatchEvent(new Event("change", { bubbles: true })); }));
+document.querySelector('[data-passo="-1"]').disabled = true;
 // Botão ⇄: troca origem e destino
 $("pq-troca").addEventListener("click", e => { e.preventDefault();
   const o = $("pq-or"), d = $("pq-de"); [o.value, d.value] = [d.value, o.value];

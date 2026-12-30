@@ -804,3 +804,12 @@ body{padding-bottom:120px}
 .modal .bag-campo label{color:#fff!important;display:grid;gap:4px;font:600 11px var(--f-txt);letter-spacing:.08em;text-transform:uppercase}
 .modal .bag-campo label small{text-transform:none;letter-spacing:0;font-weight:500;opacity:.9}
 .bag-campo select{width:100%}
+/* Pessoas na busca: − 1 + */
+.pq-form .pq-pax{display:grid;gap:4px;min-width:0}
+.pq-pax-t{font:600 11px var(--f-txt);letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.passo{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:12px;height:46px;padding:0 5px;gap:4px}
+.passo input{flex:1;min-width:24px;width:auto!important;border:0!important;background:none!important;box-shadow:none!important;text-align:center;font:800 18px var(--f-disp)!important;color:#2a0d12!important;padding:0!important;-moz-appearance:textfield;pointer-events:none}
+.passo input::-webkit-inner-spin-button,.passo input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.passo-b{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:linear-gradient(135deg,var(--verm),var(--verm2));color:#fff;font:700 20px/1 var(--f-disp);cursor:pointer;display:grid;place-items:center;padding:0}
+.passo-b:disabled{background:#f1dfe1;color:#c9a9ad;cursor:not-allowed}
+.passo input{height:auto!important}.pesq-destaque .passo{height:52px}
