@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798603801">
+<link rel="stylesheet" href="estilo.css?v=1798604803">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -451,7 +451,7 @@ function mercadoModal(d, custo, nTr) {
     if (mp) L.push(nosso < mp ? `<span class="mk-bom">Pix: ${brl(mp - nosso)} mais barato que o mercado (${Math.round((1 - nosso / mp) * 100)}%)</span>` : `<span class="mk-ruim">⚠ Pix: a Beci fica ${brl(nosso - mp)} mais cara que o mercado${piso > mp ? " (o custo não deixa bater esse preço)" : ""}</span>`);
     if (mpar) { const tM = mpar * n, tB = cartao(nosso, n); L.push(tB < tM ? `<span class="mk-bom">Cartão ${n}x: ${n}x de ${brl(tB / n)} contra ${n}x de ${brl(mpar)} no mercado</span>` : `<span class="mk-ruim">⚠ Cartão ${n}x: a Beci fica ${n}x de ${brl(tB / n)}, acima dos ${n}x de ${brl(mpar)} do mercado (não vai para o comparativo)</span>`); }
     if (d.pix != nosso) L.push(`<small>Preço calculado pelo site: ${brl(d.pix)}</small>`);
-    q("mk-info").innerHTML = L.join("");
+    q("mk-info").innerHTML = L.join("") + (custo != null && nosso ? `<details class="mk-tab"><summary>Ver lucro no Pix e de 1x a 12x</summary>${tabLucro(nosso, custo)}</details>` : "");
   };
   ["mk-pix", "mk-n", "mk-parc"].forEach(id => q(id).addEventListener("input", info));
   q("mk-nosso").addEventListener("input", () => { mexeu = true; info(); });
@@ -464,6 +464,15 @@ function mercadoModal(d, custo, nTr) {
     dl.close(); };
 }
 const urlLogoAbs = c => LOGOS[c].startsWith("data:") ? LOGOS[c] : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(LOGOS[c]);
+// Tabela de lucro por forma de pagamento: Pix e cartão de 1x a 12x (cliente paga Pix + acréscimo + juros da parcela; você recebe o valor sem os juros)
+function tabLucro(pix, custo, pax = 1) {
+  const C = window.BECI || {}, ACR = +(C.acrescimoCartao ?? 3), TX = C.taxasCartao || [];
+  const liq = pix * (1 + ACR / 100) * (1 - (TX[0] || 0) / 100);   // no cartão você recebe o valor do 1x (Pix + 3%) menos a taxa da maquininha; os juros das parcelas o cliente paga
+  const lin = [["Pix", pix, pix]].concat(TX.map((t, i) => { const tot = Math.ceil(pix * (1 + ACR / 100) / (1 - t / 100) * 100) / 100; return [`${i + 1}x de ${brl2(tot / (i + 1))}`, tot, liq]; }));
+  return `<table class="tab-lu"><thead><tr><th>Pagamento</th><th>Cliente paga</th><th>Você recebe</th><th>Lucro</th></tr></thead><tbody>${lin.map(([r, pg, rec]) => { const lu = (rec - custo) * pax;
+    return `<tr><td>${r}</td><td>${brl2(pg * pax)}</td><td>${brl2(rec * pax)}</td><td class="${lu < 0 ? "neg" : ""}"><b>${brl2(lu)}</b> <small>${Math.round((rec / custo - 1) * 100)}%</small></td></tr>`; }).join("")}</tbody></table>
+    <small>Cartão: o cliente paga o Pix + ${ACR}% + os juros da parcela (que vão para a maquininha); você recebe o valor do 1x menos a taxa de ${String(TX[0] || 0).replace(".", ",")}% da maquininha, em qualquer parcelamento${pax > 1 ? ` · valores para ${pax} pessoas` : ""}.</small>`;
+}
 // Lucro (só o dono): custo em milhas + taxas × venda no Pix, sem precisar finalizar a compra
 const NOME_PROG = { smiles: "Smiles", latampass: "LATAM Pass", tudoazul: "TudoAzul", azul: "TudoAzul" };
 function lucroHTML(L) {
@@ -472,7 +481,7 @@ function lucroHTML(L) {
   const lin = L.map(([r, x]) => { const i = x.interno;
     return `<div class="lu-l"><b>${r}</b><span>${Number(i.milhas).toLocaleString("pt-BR")} mi ${NOME_PROG[i.programa] || esc(i.programa)} × R$ ${String(i.milheiro).replace(".", ",")} + taxas ${brl(i.taxas)}</span><span>custo <b>${brl(i.custo)}</b> · venda <b>${brl(x.preco)}</b> · lucro <b>${brl(x.preco - i.custo)}</b></span></div>`; }).join("");
   const c = L.reduce((a, [, x]) => a + x.interno.custo, 0), v = L.reduce((a, [, x]) => a + x.preco, 0);
-  return `<div class="lucro-box"><b>💰 Seu lucro</b>${lin}<div class="lu-tot">Custo ${brl(c * pax)} · Venda no Pix ${brl(v * pax)} · <b>Lucro ${brl((v - c) * pax)}</b> (${Math.round((v / c - 1) * 100)}%)${pax > 1 ? ` · ${pax} pessoas` : ""}</div><small>No cartão o cliente paga +${C_ACR()}% (taxa da maquininha), o lucro é o mesmo.</small></div>`;
+  return `<div class="lucro-box"><b>💰 Seu lucro</b>${lin}<div class="lu-tot">Custo ${brl(c * pax)} · Venda no Pix ${brl(v * pax)} · <b>Lucro ${brl((v - c) * pax)}</b> (${Math.round((v / c - 1) * 100)}%)${pax > 1 ? ` · ${pax} pessoas` : ""}</div>${tabLucro(v, c, pax)}</div>`;
 }
 const C_ACR = () => (window.BECI || {}).acrescimoCartao ?? 3;
 function barraTotal() {
