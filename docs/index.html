@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798603467">
+<link rel="stylesheet" href="estilo.css?v=1798603801">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -257,7 +257,7 @@ function painelDono() {
 }
 addEventListener("conta", painelDono);
 // Gerador de PDF de cotação: só carrega para o dono (visitante não baixa esse arquivo)
-addEventListener("conta", () => { if (admin() && !document.getElementById("js-cot")) { const sc = document.createElement("script"); sc.id = "js-cot"; sc.src = "cotacao.js?v=1798602509"; document.body.appendChild(sc); } });
+addEventListener("conta", () => { if (admin() && !document.getElementById("js-cot")) { const sc = document.createElement("script"); sc.id = "js-cot"; sc.src = "cotacao.js?v=1798603742"; document.body.appendChild(sc); } });
 const clicar = (el, sel, f) => { el.addEventListener("click", e => { const c = e.target.closest(sel); if (c) f(+c.dataset.i); });
   el.addEventListener("keydown", e => { const c = e.target.closest(sel); if (c && (e.key == "Enter" || e.key == " ")) { e.preventDefault(); f(+c.dataset.i); } }); };
 clicar($("g"), ".pass", i => window.Conta.pedir(ofertaDe(VIS[i])));
@@ -411,7 +411,57 @@ function pdfCotacao(pares, iv) {
     return { rot: iv ? (k ? "VOLTA" : "IDA") : "IDA", dia, sai: x.sai, chega: ch.replace(/<sup>.*<\/sup>/, ""), mais1: m ? +m[1] : 0, origem: x.origem, destino: x.destino,
       lugarO: lugarPdf(x.origem), lugarD: lugarPdf(x.destino), cidadeO: cidade(x.origem), cidadeD: cidade(x.destino), cia: nomeCia(x.cias), voo: x.voo,
       paradas: x.paradas, duracao: x.duracao, logo: LOGOS[String(x.cias || "").split(",")[0].trim()] ? urlLogoAbs(String(x.cias).split(",")[0].trim()) : "" }; });
-  window.gerarCotacaoPDF({ iv, pax: PQF.pax, nacional: pares.every(([x]) => ehNac(x)), pix: pares.reduce((a, [x]) => a + x.preco, 0), trechos });
+  const dados = { iv, pax: PQF.pax, nacional: pares.every(([x]) => ehNac(x)), pix: pares.reduce((a, [x]) => a + x.preco, 0), trechos };
+  const custo = pares.every(([x]) => x.interno) ? pares.reduce((a, [x]) => a + x.interno.custo, 0) : null;
+  mercadoModal(dados, custo, pares.length);
+}
+// Antes do PDF: o dono digita o menor preço do mercado (Pix e parcelado) → sugere o preço da Beci e monta a 2ª página com o comparativo
+function mercadoModal(d, custo, nTr) {
+  if (!window.gerarCotacaoPDF) return alert("O gerador de PDF ainda está carregando. Tente de novo em 2 segundos.");
+  const C = window.BECI || {}, ACR = +(C.acrescimoCartao ?? 3), TX = C.taxasCartao || [];
+  const cartao = (pix, n) => Math.ceil(pix * (1 + ACR / 100) / (1 - (TX[n - 1] || 0) / 100) * 100) / 100;
+  const piso = custo != null ? custo + 40 * nTr : 0;   // nunca abaixo do custo + R$ 40 por trecho
+  const dl = document.createElement("dialog"); dl.className = "modal mercado-dl";
+  dl.innerHTML = `<form method="dialog" class="mk">
+    <h3>📄 PDF da cotação</h3>
+    <p class="mk-sub">Preços do mercado <b>por pessoa</b> (opcional). Com eles o PDF ganha a 2ª página com o comparativo.</p>
+    <label>Menor preço no Pix que você achou<input type="number" id="mk-pix" min="0" step="0.01" inputmode="decimal" placeholder="Ex.: 2450,00"></label>
+    <div class="mk-par"><label>Parcelado no mercado<select id="mk-n">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}"${i == 11 ? " selected" : ""}>${i + 1}x</option>`).join("")}</select></label>
+      <label>de R$ (cada parcela)<input type="number" id="mk-parc" min="0" step="0.01" inputmode="decimal" placeholder="Ex.: 229,90"></label></div>
+    <hr>
+    <label>Preço da Beci no Pix (por pessoa)<input type="number" id="mk-nosso" min="0" step="1" value="${d.pix}"></label>
+    <button type="button" class="mk-sug" id="mk-sug">↺ Usar preço sugerido</button><div class="mk-info" id="mk-info"></div>
+    <div class="mk-bot"><button type="button" class="btn sec" value="x" id="mk-cancel">Cancelar</button><button type="submit" class="btn" id="mk-ok">Gerar PDF</button></div>
+  </form>`;
+  document.body.appendChild(dl); dl.showModal();
+  const q = id => dl.querySelector("#" + id), num = id => parseFloat(String(q(id).value).replace(",", ".")) || 0;
+  let mexeu = false;
+  // Sugestão: o MAIOR preço que ainda fica abaixo do mercado (3% abaixo no Pix e 2% abaixo no parcelado), nunca abaixo do custo + R$ 40 por trecho
+  const sugerir = () => { const mp = num("mk-pix"), n = +q("mk-n").value, mpar = num("mk-parc"); if (!mp && !mpar) return d.pix;
+    const alvos = [];
+    if (mp) alvos.push(Math.floor(mp * 0.97 / 10) * 10);
+    if (mpar) { const c = Math.floor(mpar * n * 0.98 * (1 - (TX[n - 1] || 0) / 100) / (1 + ACR / 100) / 10) * 10; if (c >= piso) alvos.push(c); }
+    if (!alvos.length) return d.pix;
+    const alvo = Math.min(...alvos);
+    return Math.max(piso, custo != null ? alvo : Math.min(d.pix, alvo)); };
+  const info = () => {
+    if (!mexeu && (num("mk-pix") || num("mk-parc"))) q("mk-nosso").value = sugerir();
+    const nosso = num("mk-nosso"), mp = num("mk-pix"), n = +q("mk-n").value, mpar = num("mk-parc"), L = [];
+    if (custo != null) { const lu = nosso - custo; L.push(`<span class="${lu < 40 * nTr ? "mk-ruim" : "mk-bom"}">Custo ${brl(custo)} · lucro <b>${brl(lu)}</b> por pessoa (${Math.round((nosso / custo - 1) * 100)}%)</span>`); }
+    if (mp) L.push(nosso < mp ? `<span class="mk-bom">Pix: ${brl(mp - nosso)} mais barato que o mercado (${Math.round((1 - nosso / mp) * 100)}%)</span>` : `<span class="mk-ruim">⚠ Pix: a Beci fica ${brl(nosso - mp)} mais cara que o mercado${piso > mp ? " (o custo não deixa bater esse preço)" : ""}</span>`);
+    if (mpar) { const tM = mpar * n, tB = cartao(nosso, n); L.push(tB < tM ? `<span class="mk-bom">Cartão ${n}x: ${n}x de ${brl(tB / n)} contra ${n}x de ${brl(mpar)} no mercado</span>` : `<span class="mk-ruim">⚠ Cartão ${n}x: a Beci fica ${n}x de ${brl(tB / n)}, acima dos ${n}x de ${brl(mpar)} do mercado (não vai para o comparativo)</span>`); }
+    if (d.pix != nosso) L.push(`<small>Preço calculado pelo site: ${brl(d.pix)}</small>`);
+    q("mk-info").innerHTML = L.join("");
+  };
+  ["mk-pix", "mk-n", "mk-parc"].forEach(id => q(id).addEventListener("input", info));
+  q("mk-nosso").addEventListener("input", () => { mexeu = true; info(); });
+  info();
+  q("mk-sug").onclick = () => { mexeu = false; info(); };
+  q("mk-cancel").onclick = () => dl.close();
+  dl.addEventListener("close", () => dl.remove());
+  q("mk-ok").onclick = e => { e.preventDefault(); const nosso = num("mk-nosso") || d.pix;
+    window.gerarCotacaoPDF({ ...d, pix: nosso, mercado: num("mk-pix") || num("mk-parc") ? { pix: num("mk-pix"), n: +q("mk-n").value, parcela: num("mk-parc") } : null });
+    dl.close(); };
 }
 const urlLogoAbs = c => LOGOS[c].startsWith("data:") ? LOGOS[c] : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(LOGOS[c]);
 // Lucro (só o dono): custo em milhas + taxas × venda no Pix, sem precisar finalizar a compra

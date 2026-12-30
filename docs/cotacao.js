@@ -21,6 +21,32 @@
     const parc = n => { const tot = Math.ceil(pix * (1 + ACR / 100) / (1 - (TX[n - 1] || 0) / 100) * 100) / 100; return { tot, p: tot / n }; };
     const rotTipo = d.iv ? "Ida e volta" : "Só ida", porPes = d.iv ? "POR PESSOA (IDA E VOLTA)" : "POR PESSOA (SÓ IDA)";
     const nPax = `${pax} passageiro${pax > 1 ? "s" : ""}`, NPAX = nPax.toUpperCase();
+    // 2ª página: comparativo com o menor preço do mercado (só entra o que a Beci ganha)
+    const M = d.mercado, hoje = new Date().toLocaleDateString("pt-BR");
+    const cmpPix = M?.pix > pix ? { m: M.pix, b: pix } : null;
+    const cmpCar = M?.parcela > 0 && parc(M.n).tot < M.parcela * M.n ? { n: M.n, m: M.parcela, b: parc(M.n) } : null;
+    const econ = Math.max(cmpPix ? (cmpPix.m - cmpPix.b) : 0, cmpCar ? (cmpCar.m * cmpCar.n - cmpCar.b.tot) : 0);
+    const bloco = (tit, mTxt, mSub, bTxt, bSub, eco, ecoPct) => `<div class="cmp"><b class="cmp-t">${tit}</b>
+      <div class="cmp-g"><div class="cmp-m"><small>MENOR PREÇO ENCONTRADO NO MERCADO</small><s>${mTxt}</s><span>${mSub}</span></div>
+        <div class="cmp-seta">➜</div>
+        <div class="cmp-b"><small>NA BECI VIAGENS</small><b>${bTxt}</b><span>${bSub}</span></div></div>
+      <div class="cmp-e">Você economiza <b>${R(eco)}</b> por pessoa (${ecoPct}% a menos)${pax > 1 ? ` &nbsp;•&nbsp; <b>${R(eco * pax)}</b> no total para ${nPax}` : ""}</div></div>`;
+    const pag2 = () => !(cmpPix || cmpCar) ? "" : `<div class="pg">
+  <div class="top"><img src="${LOGO_BECI}" alt="Beci Viagens & Turismo"><div class="slog"><b>Viagens personalizadas</b><i>Você só arruma as malas, o resto é com a gente.</i></div></div>
+  <div class="cab"><div><h1>Comparativo de preços</h1><p>${esc(t0.cidadeO)} ⇄ ${esc(t0.cidadeD)} &nbsp;|&nbsp; ${rotTipo} &nbsp;|&nbsp; mesmos voos, mesmas datas &nbsp;|&nbsp; ${nPax}</p></div></div>
+  <div class="box datas"><small>DATAS</small><span>${datas}</span></div>
+  ${econ ? `<div class="pix eco"><div><b class="t">COM A BECI VOCÊ ECONOMIZA ATÉ</b><small>POR PESSOA</small><div class="v">${R(econ)}</div><span class="s">em relação ao menor preço que encontramos no mercado</span></div>
+    ${pax > 1 ? `<div class="dir"><small>ECONOMIA PARA ${NPAX}</small><div class="v">${R(econ * pax)}</div></div>` : ""}</div>` : ""}
+  <h2>Pagando no Pix</h2>
+  ${cmpPix ? bloco("NO PIX • À VISTA", R(cmpPix.m), "por pessoa", R(cmpPix.b), "por pessoa • sem taxas", cmpPix.m - cmpPix.b, Math.round((1 - cmpPix.b / cmpPix.m) * 100)) : `<p class="cmp-nd">Pagamento no Pix na Beci: <b>${R(pix)}</b> por pessoa.</p>`}
+  <h2>Pagando no cartão</h2>
+  ${cmpCar ? bloco(`CARTÃO DE CRÉDITO • EM ${cmpCar.n}X`, `${cmpCar.n}x de ${R(cmpCar.m)}`, `total ${R(cmpCar.m * cmpCar.n)} por pessoa`, `${cmpCar.n}x de ${R(cmpCar.b.p)}`, `total ${R(cmpCar.b.tot)} por pessoa`, cmpCar.m * cmpCar.n - cmpCar.b.tot, Math.round((1 - cmpCar.b.tot / (cmpCar.m * cmpCar.n)) * 100)) : `<p class="cmp-nd">Parcelamos em até 12x no cartão: ${[3, 6, 12].map(n => `${n}x de <b>${R(parc(n).p)}</b>`).join(" &nbsp;•&nbsp; ")} (por pessoa).</p>`}
+  <h2>Por que comprar com a Beci</h2>
+  <div class="inc"><div class="box"><b>Atendimento de verdade</b><p>Você fala com a gente pelo WhatsApp antes, durante e depois da viagem.</p></div>
+    <div class="box"><b>Mesmo voo, preço menor</b><p>Os voos são os mesmos das companhias aéreas, emitidos no seu nome.</p></div></div>
+  <p class="obs">Comparativo feito em ${hoje} com os mesmos voos e datas. Os preços do mercado e da Beci podem mudar até a emissão da passagem.</p>
+  <div class="rod"><b>BECI VIAGENS &amp; TURISMO</b><span>WhatsApp: ${esc(zap)}</span></div>
+</div>`;
     const base = location.href.replace(/[#?].*$/, "").replace(/[^/]*$/, "");
     const datas = d.iv ? `Ida: ${semana(t0.dia)} ${br(t0.dia)} &nbsp;•&nbsp; Volta: ${semana(d.trechos[1].dia)} ${br(d.trechos[1].dia)}` : `Ida: ${semana(t0.dia)} ${br(t0.dia)}`;
     const logoBox = t => t.logo ? `<span class="lgb"><img src="${t.logo}" alt=""></span>` : `<span class="lgb txt">${esc(t.cia)}</span>`;
@@ -77,6 +103,17 @@ h2{font-size:19px;margin:5mm 0 0}h2:after{content:"";display:block;width:14mm;he
 .rod b{font-weight:800}
 .bar{position:fixed;top:10px;right:10px;display:flex;gap:8px}.bar button{background:#9b1b25;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:700 14px Helvetica,Arial;cursor:pointer}
 @media print{.bar{display:none}}
+.pg+.pg{break-before:page;page-break-before:always}
+.pix.eco{margin-top:4mm}
+.cmp{border:1.5px solid #9b1b25;border-radius:14px;background:#f6e7ea;padding:4mm 6mm;margin-bottom:3mm}
+.cmp-t{color:#9b1b25;font-size:11px;display:block;margin-bottom:2mm}
+.cmp-g{display:grid;grid-template-columns:1fr 14mm 1fr;align-items:center}
+.cmp-m,.cmp-b{display:grid;gap:1mm}.cmp-m small,.cmp-b small{font-size:7.5px;font-weight:700;color:#666;letter-spacing:.03em}
+.cmp-m s{font-size:24px;color:#8a8a8a;font-weight:700}.cmp-m span,.cmp-b span{font-size:10.5px;color:#666}
+.cmp-b{text-align:right}.cmp-b b{font-size:32px;color:#9b1b25;font-weight:800}
+.cmp-seta{text-align:center;color:#9b1b25;font-size:26px}
+.cmp-e{margin-top:3mm;background:#fff;border-radius:10px;padding:2.5mm 4mm;font-size:12.5px;color:#1a7f37}.cmp-e b{font-weight:800}
+.cmp-nd{font-size:13px;color:#444;margin-bottom:2mm}
 </style></head><body>
 <div class="bar"><button onclick="print()">Salvar PDF</button></div>
 <div class="pg">
@@ -95,7 +132,7 @@ h2{font-size:19px;margin:5mm 0 0}h2:after{content:"";display:block;width:14mm;he
     <div class="box"><b>Alteração e cancelamento</b><p>Alterações e cancelamento sujeitos às regras da tarifa da companhia aérea.</p></div></div>
   <p class="obs">Os valores incluem as taxas de embarque, estão sujeitos à disponibilidade e podem sofrer alterações até a emissão da passagem.</p>
   <div class="rod"><b>BECI VIAGENS &amp; TURISMO</b><span>WhatsApp: ${esc(zap)}</span></div>
-</div>
+</div>${pag2()}
 <script>Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => setTimeout(() => print(), 300));<\/script>
 </body></html>`);
     w.document.close();

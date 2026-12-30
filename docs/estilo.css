@@ -825,3 +825,12 @@ body{padding-bottom:120px}
 .total-v .lucro-box .lu-l span b,.total-v .lucro-box .lu-tot b{font-weight:800}
 .total-v .lucro-box .lu-tot b{color:#1a7f37!important}
 .total-v .lucro-box small{color:#7a5a5e!important;font-size:11.5px!important}
+/* PDF: preços do mercado */
+.mercado-dl{max-width:460px;width:calc(100% - 24px)}
+.mk{display:grid;gap:10px;padding:20px}.mk h3{margin:0}.mk-sub{margin:0;font-size:13px;opacity:.85}
+.mk label{display:grid;gap:4px;font:600 12px var(--f-txt)}.mk input,.mk select{width:100%;height:42px;border-radius:10px;border:1px solid #e3c9cd;padding:0 10px;font-size:16px;background:#fff;color:#2a0d12}
+.mk-par{display:grid;grid-template-columns:110px 1fr;gap:10px}.mk hr{border:0;border-top:1px solid rgba(0,0,0,.12);margin:4px 0}
+.mk-info{display:grid;gap:4px;font-size:13px}.mk-bom{color:#1a7f37}.mk-ruim{color:#c0262f;font-weight:600}
+.mk-bot{display:flex;gap:10px;justify-content:flex-end}
+.mk-sug{justify-self:start;background:none;border:0;color:#c0262f;font:700 12.5px var(--f-txt);cursor:pointer;padding:0}
+.mk-bot #mk-ok{background:linear-gradient(135deg,var(--verm),var(--verm2))!important;color:#fff!important}
