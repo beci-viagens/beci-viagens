@@ -258,11 +258,12 @@
         <option value="2 malas despachadas" data-n="2">2 malas por pessoa · + ${reais(mala1 + mala2)}${regs.length > 1 ? " (ida e volta)" : ""}</option></select></label>` : ""}
       <label>Observações<textarea id="p-obs" rows="${fixo ? 2 : 3}" placeholder="${fixo ? "Assento, necessidades especiais…" : "Horário preferido, assento, hotel, transfer…"}"></textarea></label>
       ${fixo ? `<div class="rc-bloco rc-valor"><span>${compra ? "Total a pagar no Pix" : "Valor total no Pix"}</span><b id="p-total"></b><small>com taxas de embarque · tarifa econômica<span id="p-bag-tot"></span></small>
-        <details class="parc"><summary>Ver detalhes do parcelamento</summary><div id="p-parc"></div><small>Valores aproximados, com os juros do parcelamento. O valor exato de cada parcela aparece na tela de pagamento.</small></details></div>` : ""}
+        <details class="parc"><summary>Ver detalhes do parcelamento</summary><div id="p-parc"></div><small>No cartão o valor tem ${ACR}% a mais que no Pix, já com os juros de cada parcela. Valores aproximados: o valor exato de cada parcela aparece na tela de pagamento.</small></details></div>` : ""}
       <p class="erro" id="p-erro" hidden></p>
-      ${compra ? `<button class="btn pri btn-compra" type="submit" data-pagar="pix">${ICO_CAR} Finalizar compra</button>
+      ${compra ? `<div class="pag-bts"><button class="btn pri btn-compra" type="submit" data-pagar="pix">${ICO_CAR} Pagar no Pix</button>
+        <button class="btn sec btn-compra" type="submit" data-pagar="cartao">${ICO_CAR} Cartão em até ${PAG.maxParcelas || 12}x</button></div>
         <div class="ip-selo"><span>Pagamento seguro</span><img src="infinitepay.svg" alt="InfinitePay" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'InfinitePay'}))"></div>
-        <small class="rc-rodape">🔒 Pagamento seguro pela InfinitePay: Pix ou cartão em até ${PAG.maxParcelas || 12}x (juros do parcelamento por conta de quem parcela). Emissão em até ${PRAZO} após o pagamento.</small>`
+        <small class="rc-rodape">🔒 Pagamento seguro pela InfinitePay: Pix ou cartão em até ${PAG.maxParcelas || 12}x (no cartão, ${ACR}% a mais e os juros do parcelamento por conta de quem parcela). Emissão em até ${PRAZO} após o pagamento.</small>`
         : reservaWa ? `<button class="btn wa btn-compra" type="submit">${ICO_WA} Finalizar compra pelo WhatsApp</button><small class="rc-rodape">Ao confirmar, você vai para o WhatsApp da Beci com a mensagem pronta: é só apertar enviar.</small>`
         : `<button class="btn wa btn-compra" type="submit">${ICO_WA} Enviar pelo WhatsApp</button>`}
     </form>`;
@@ -272,7 +273,7 @@
     const totalAgora = () => of.valor * pessoasPag() + valorMalas();   // bagagem: por pessoa, somando os trechos
     desenharPax();
     const TX = C.taxasCartao || [4.2, 6.09, 7.01, 7.91, 8.8, 9.67, 12.59, 13.42, 14.25, 15.06, 15.87, 16.66];
-    const parc = pix => TX.map((t, i) => { const tot = Math.ceil(pix / (1 - t / 100) * 100) / 100; return `<div><span>${i + 1}x de <b>${reais2(tot / (i + 1))}</b></span><small>total ${reais2(tot)}</small></div>`; }).join("");
+    const parc = pix => TX.map((t, i) => { const tot = Math.ceil(pix * (1 + ACR / 100) / (1 - t / 100) * 100) / 100; return `<div><span>${i + 1}x de <b>${reais2(tot / (i + 1))}</b></span><small>total ${reais2(tot)}</small></div>`; }).join("");
     const mostra = () => { if (!fixo) return; const t = totalAgora(); $("p-total").textContent = reais(t); $("p-parc").innerHTML = parc(t);
       const m = malas(); $("p-bag-tot").textContent = m ? ` · inclui bagagem (${m} mala${m > 1 ? "s" : ""} por pessoa${regs.length > 1 ? ", ida e volta" : ""}): ${reais(valorMalas())}` : ""; };
     const at = () => { mostra(); desenharPax(); };
@@ -329,6 +330,7 @@
   const reais = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
   const reais2 = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const PRAZO = window.BECI?.prazoEmissao || "1 hora";
+  const ACR = +(window.BECI?.acrescimoCartao ?? 5);   // % a mais no cartão (sobre o Pix), antes dos juros de cada parcela
   function mostrarComprovante(p, link) {
     const of = p.oferta || {}, pessoas = (p.adultos || 0) + (p.criancas || 0), total = of.valor ? of.valor * Math.max(1, pessoas) : null;
     const trechos = String(of.resumo || "").split(" | ").filter(Boolean);
@@ -358,7 +360,7 @@
       st.insertAdjacentHTML("afterend", `<div class="rc-pagar nao-imprime"><b>Pagar agora</b>
         <div class="rc-bts"><button type="button" class="btn pri" data-pagar="pix">Pix · ${reais(total)}</button>
         <button type="button" class="btn sec" data-pagar="cartao">Cartão de crédito · até ${PAG.maxParcelas || 12}x</button></div>
-        <small>Pagamento seguro pela InfinitePay. No cartão, a taxa da operadora é somada ao valor.</small><p class="erro" id="rc-erro" hidden></p></div>`);
+        <small>Pagamento seguro pela InfinitePay. No cartão, ${ACR}% a mais e os juros do parcelamento.</small><p class="erro" id="rc-erro" hidden></p></div>`);
       document.querySelectorAll("[data-pagar]").forEach(b => b.onclick = () => pagar(p, total, b));
     }
   }

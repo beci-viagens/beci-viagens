@@ -341,7 +341,8 @@ async function criarPagamento(req, env, cors) {
   const b = await req.json().catch(() => ({}));
   const valor = +b.valor, metodo = b.metodo === "cartao" ? "cartao" : "pix";
   if (!/^BECI-\d{1,9}$/.test(b.codigo || "") || !(valor > 0 && valor < 200000)) return json({ erro: "Pedido inválido." }, cors, 400);
-  const total = metodo === "cartao" ? valor / (1 - (+(env.TAXA_CARTAO || 4.2)) / 100) : valor;   // no cartão o cliente paga a taxa
+  // Cartão: ACRESCIMO_CARTAO % a mais que o Pix (padrão 5%); os juros de cada parcela a InfinitePay soma no checkout (repasse de taxas)
+  const total = metodo === "cartao" ? Math.round(valor * (1 + +(env.ACRESCIMO_CARTAO ?? 5) / 100) * 100) / 100 : valor;
   const corpo = { handle: env.INFINITEPAY_HANDLE, order_nsu: `${b.codigo}-${metodo}`,
     redirect_url: SITE_URL(env) + "?pagamento=1",
     items: [{ quantity: 1, price: Math.round(total * 100), description: String(b.descricao || "Passagem aérea").slice(0, 200) }] };

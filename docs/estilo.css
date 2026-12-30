@@ -739,3 +739,5 @@ body{padding-bottom:92px}                                  /* o fim da página n
 .pc-lucro{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin:8px 0;padding:10px 12px;border-radius:12px;background:#f2fbf5;border:1px solid #bfe8cc;font-size:13px;color:#24432f}
 .pc-lucro .lu b{color:#0f8a3c;font-size:16px}.pc-lucro small{flex-basis:100%;color:#4b6655}
 .erro.ok{background:#eefaf1!important;color:#1f6b3a!important;border-color:#bfe8cc!important}
+.pag-bts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.pag-bts .btn.btn-compra{margin:4px 0 0;min-width:200px}
