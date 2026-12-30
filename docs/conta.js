@@ -236,10 +236,10 @@ const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" str
     $("dlg").innerHTML = `<form class="modal" id="f-ped" novalidate>
       <button type="button" class="x" aria-label="Fechar">×</button>
       <div class="eyebrow">${compra ? "Reservar e pagar" : reservaWa ? "Reservar este voo" : "Pedir cotação"}</div>
-      <div class="resumo"><b>${esc(rota)}</b><span>${esc(of.cidade || "")}</span>
+      <div class="resumo"><b>${esc(rota)}${of.cidade ? ` <span>· ${esc(of.cidade)}</span>` : ""}</b>
         ${of.trechos?.length ? of.trechos.map((t, k) => `<div class="rs-tr"><div class="rs-lg">${window.logoCia ? window.logoCia(t.cias) : ""}</div>
-          <div><small>${of.trechos.length > 1 ? (k ? "Volta" : "Ida") : "Só ida"} · ${dBR(t.dia)} · ${esc(window.nomeCia ? window.nomeCia(t.cias) : t.cias)} ${esc(t.voo || "")}</small>
-          <b>${esc(t.sai)} → ${window.chegada ? window.chegada(t) : esc(t.chega || "")}</b><span>${esc(window.lugar ? window.lugar(t.origem) : t.origem)} → ${esc(window.lugar ? window.lugar(t.destino) : t.destino)} · ${t.paradas ? t.paradas + " parada(s)" : "direto"}</span></div></div>`).join("")
+          <div><b>${of.trechos.length > 1 ? (k ? "Volta" : "Ida") : "Só ida"} ${dBR(t.dia).slice(0, 5)} · ${esc(t.sai)} → ${window.chegada ? window.chegada(t) : esc(t.chega || "")}</b>
+          <small>${esc(window.nomeCia ? window.nomeCia(t.cias) : t.cias)} ${esc(t.voo || "")} · ${esc(t.origem)} → ${esc(t.destino)} · ${t.paradas ? t.paradas + " parada(s)" : "direto"}</small></div></div>`).join("")
           : `<small>${esc(of.resumo || "")}</small>`}</div>
       <div class="lin"><label>Nome<input id="p-nome" required value="${esc(eu.nome)}"></label>
         <label>WhatsApp<input id="p-tel" required inputmode="tel" value="${esc(eu.telefone)}"></label></div>
