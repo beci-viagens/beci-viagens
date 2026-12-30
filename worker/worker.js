@@ -65,7 +65,7 @@ function ecoTodos(ors, des, data, env) {   // uma busca por programa e par de ae
   if (!env.ECONOMILHA_KEY) return Promise.resolve([]);
   // Azul desligada por enquanto (economia de créditos): para voltar, ECONOMILHA_PROGRAMAS_NAC=SMILES,LATAM,AZUL e AZUL_DESLIGADA=0
   const semAzul = env.AZUL_DESLIGADA !== "0" ? x => !/^AZUL/.test(x) : () => true;
-  const lista = nacional(ors, des) ? env.ECONOMILHA_PROGRAMAS_NAC || "SMILES,LATAM" : env.ECONOMILHA_PROGRAMAS || Object.keys(ECO_PROG).filter(semAzul).join(",");
+  const lista = nacional(ors, des) ? env.ECONOMILHA_PROGRAMAS_NAC || "SMILES,LATAM" : env.ECONOMILHA_PROGRAMAS || ["SMILES", "LATAM", "TAP", "AADVANTAGE", "AIRCANADA"].filter(semAzul).join(",")   /* internacional: 5 principais (≈10 créditos por ida e volta) */;
   const progs = String(lista).split(",").map(x => x.trim().toUpperCase()).filter(x => ECO_PROG[x]);
   const pares = ors.flatMap(o => des.map(d => [o, d])).filter(([o, d]) => o !== d).slice(0, +(env.ECONOMILHA_MAX_PARES || 3));
   return Promise.all(pares.flatMap(([o, d]) => progs.map(async p => [p, await buscaEconomilha(o, d, data, p, env).catch(() => null)])));
