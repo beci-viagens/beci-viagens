@@ -35,7 +35,7 @@ async function milheiros() {
 
 // ---------- Voos em MILHAS AO VIVO (Economilha): busca na hora, direto nos programas ----------
 // Variáveis no Cloudflare: ECONOMILHA_KEY (secreta: com ela, o site mostra SÓ voos ao vivo da Economilha),
-// ECONOMILHA_PROGRAMAS_NAC (voos nacionais, padrão SMILES,LATAM,AZUL), ECONOMILHA_PROGRAMAS (internacionais, padrão: TODOS os 21 programas), ECONOMILHA_CACHE_MIN (padrão 15: guarda cada busca 15 min para economizar créditos),
+// ECONOMILHA_PROGRAMAS_NAC (voos nacionais, padrão SMILES,LATAM: Azul desligada por enquanto), ECONOMILHA_PROGRAMAS (internacionais, padrão: todos menos Azul), ECONOMILHA_CACHE_MIN (padrão 15: guarda cada busca 15 min para economizar créditos),
 // ECONOMILHA_MAX_PARES (padrão 3: no máximo 3 pares de aeroportos por busca), ECONOMILHA_CLUBE=1 (usa as tarifas do Clube Smiles).
 // Custo: 1 crédito por programa em cada trecho (ex.: Smiles + LATAM + Azul = 3 créditos por trecho).
 const ECO_PROG = { SMILES: "smiles", SMILES_CONCIERGE: "smiles", LATAM: "latampass", AZUL: "azul", AZUL_INTERLINE: "azul_mundo", TAP: "tap",
@@ -62,7 +62,9 @@ const AERO_BR = new Set("AAXAFLAIRAJUAPQAQAARUATMAUXBATBAUBAZBELBFHBGXBJPBNUBPGB
 const nacional = (ors, des) => [...ors, ...des].every(c => AERO_BR.has(c));
 function ecoTodos(ors, des, data, env) {   // uma busca por programa e par de aeroportos, em paralelo
   if (!env.ECONOMILHA_KEY) return Promise.resolve([]);
-  const lista = nacional(ors, des) ? env.ECONOMILHA_PROGRAMAS_NAC || "SMILES,LATAM,AZUL" : env.ECONOMILHA_PROGRAMAS || Object.keys(ECO_PROG).join(",");
+  // Azul desligada por enquanto (economia de créditos): para voltar, ECONOMILHA_PROGRAMAS_NAC=SMILES,LATAM,AZUL e AZUL_DESLIGADA=0
+  const semAzul = env.AZUL_DESLIGADA !== "0" ? x => !/^AZUL/.test(x) : () => true;
+  const lista = nacional(ors, des) ? env.ECONOMILHA_PROGRAMAS_NAC || "SMILES,LATAM" : env.ECONOMILHA_PROGRAMAS || Object.keys(ECO_PROG).filter(semAzul).join(",");
   const progs = String(lista).split(",").map(x => x.trim().toUpperCase()).filter(x => ECO_PROG[x]);
   const pares = ors.flatMap(o => des.map(d => [o, d])).filter(([o, d]) => o !== d).slice(0, +(env.ECONOMILHA_MAX_PARES || 3));
   return Promise.all(pares.flatMap(([o, d]) => progs.map(async p => [p, await buscaEconomilha(o, d, data, p, env).catch(() => null)])));
@@ -71,7 +73,7 @@ function ecoTodos(ors, des, data, env) {   // uma busca por programa e par de ae
 // ECONOMILHA_MERCADO (padrão LATAM,AZUL,GOL; vazio desliga).
 async function mercadoCompanhias(ors, des, data, env) {
   if (!env.ECONOMILHA_KEY) return [];
-  const cias = String(env.ECONOMILHA_MERCADO ?? "LATAM,AZUL,GOL").split(",").map(x => x.trim().toUpperCase()).filter(x => ["LATAM", "AZUL", "GOL"].includes(x));
+  const cias = String(env.ECONOMILHA_MERCADO ?? (env.AZUL_DESLIGADA !== "0" ? "LATAM,GOL" : "LATAM,AZUL,GOL")).split(",").map(x => x.trim().toUpperCase()).filter(x => ["LATAM", "AZUL", "GOL"].includes(x));
   const pares = ors.flatMap(o => des.map(d => [o, d])).filter(([o, d]) => o !== d).slice(0, +(env.ECONOMILHA_MAX_PARES || 3)), out = [];
   const res = await Promise.all(pares.flatMap(([o, d]) => cias.map(c => buscaEconomilha(o, d, data, c, env, "CASH").catch(() => null))));
   for (const r of res) for (const f of r?.flights || []) {
