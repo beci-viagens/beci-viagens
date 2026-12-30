@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798596633">
+<link rel="stylesheet" href="estilo.css?v=1798596849">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -677,7 +677,7 @@ async function sugerir(el, vez) {
   sugEl = el; sugI = -1;
   const b = el.getBoundingClientRect();
   Object.assign(SUG.style, { left: b.left + scrollX + "px", top: b.bottom + scrollY + 4 + "px", width: Math.max(b.width, 260) + "px" });
-  SUG.innerHTML = sugL.map(([c, cid, pais, n], k) => `<button type="button" data-k="${k}"><b>${c}</b><span>${cid}, ${pais}<small>${n}</small></span></button>`).join("");
+  SUG.innerHTML = sugL.map(([c, cid, pais, n], k) => `<button type="button" data-k="${k}"><b>${c}</b><span><strong>${cid}</strong>, ${pais}<small>${n}</small></span></button>`).join("");
   SUG.hidden = false;
 }
 document.addEventListener("input", e => { if (e.target.dataset?.aero && !sugCalar) sugerir(e.target, ++sugVez); });
