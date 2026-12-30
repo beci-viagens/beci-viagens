@@ -258,13 +258,13 @@
         <option value="2 malas despachadas" data-n="2">2 malas por pessoa · + ${reais(mala1 + mala2)}${regs.length > 1 ? " (ida e volta)" : ""}</option></select></label>` : ""}
       <label>Observações<textarea id="p-obs" rows="${fixo ? 2 : 3}" placeholder="${fixo ? "Assento, necessidades especiais…" : "Horário preferido, assento, hotel, transfer…"}"></textarea></label>
       ${fixo ? `<div class="rc-bloco rc-valor"><span>${compra ? "Total a pagar no Pix" : "Valor total no Pix"}</span><b id="p-total"></b><small>com taxas de embarque · tarifa econômica<span id="p-bag-tot"></span></small>
-        <details class="parc"><summary>Ver detalhes do parcelamento</summary><div id="p-parc"></div><small>No cartão o valor tem ${ACR}% a mais que no Pix, já com os juros de cada parcela. Valores aproximados: o valor exato de cada parcela aparece na tela de pagamento.</small></details></div>` : ""}
+        <details class="parc"><summary>Ver detalhes do parcelamento</summary><div id="p-parc"></div><small>Valores aproximados: o valor exato de cada parcela aparece na tela de pagamento.</small></details></div>` : ""}
       <p class="erro" id="p-erro" hidden></p>
       ${compra ? `<div class="pag-bts"><button class="btn pri btn-compra" type="submit" data-pagar="pix">${ICO_CAR} Pagar no Pix</button>
         <button class="btn sec btn-compra" type="submit" data-pagar="cartao">${ICO_CAR} Cartão em até ${PAG.maxParcelas || 12}x</button></div>
         ${C.whatsapp ? `<a class="cobre" id="p-cobre" href="#" target="_blank" rel="noopener">${ICO_WA}<span><b>Achou mais barato? A gente cobre</b><small>Mande o preço que você encontrou no WhatsApp</small></span></a>` : ""}
         <div class="ip-selo"><span>Pagamento seguro</span><img src="infinitepay.svg" alt="InfinitePay" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'InfinitePay'}))"></div>
-        <small class="rc-rodape">🔒 Pagamento seguro pela InfinitePay: Pix ou cartão em até ${PAG.maxParcelas || 12}x (no cartão, ${ACR}% a mais e os juros do parcelamento por conta de quem parcela). Emissão em até ${PRAZO} após o pagamento.</small>`
+        <small class="rc-rodape">🔒 Pagamento seguro pela InfinitePay: Pix ou cartão em até ${PAG.maxParcelas || 12}x. Emissão em até ${PRAZO} após o pagamento.</small>`
         : reservaWa ? `<button class="btn wa btn-compra" type="submit">${ICO_WA} Finalizar compra pelo WhatsApp</button><small class="rc-rodape">Ao confirmar, você vai para o WhatsApp da Beci com a mensagem pronta: é só apertar enviar.</small>`
         : `<button class="btn wa btn-compra" type="submit">${ICO_WA} Enviar pelo WhatsApp</button>`}
     </form>`;
