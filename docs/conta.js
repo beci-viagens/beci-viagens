@@ -111,7 +111,8 @@
     const id = [of.origem, of.destino, of.data, of.volta || "", of.resumo].join("|"), L = carLer().filter(x => x.id != id);
     carSalvar([...L, { id, of, em: Date.now() }]);
   }
-  const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 11.4a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6"/></svg>`;
+  const ICO_PIX = '<svg class="ico-pag" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.283 18.36a3.505 3.505 0 0 0 2.493-1.032l3.6-3.6a.684.684 0 0 1 .946 0l3.613 3.613a3.504 3.504 0 0 0 2.493 1.032h.71l-4.56 4.56a3.647 3.647 0 0 1-5.156 0L4.85 18.36ZM18.428 5.627a3.505 3.505 0 0 0-2.493 1.032l-3.613 3.614a.67.67 0 0 1-.946 0l-3.6-3.6A3.505 3.505 0 0 0 5.283 5.64h-.434l4.573-4.572a3.646 3.646 0 0 1 5.156 0l4.559 4.559ZM1.068 9.422 3.79 6.699h1.492a2.483 2.483 0 0 1 1.744.722l3.6 3.6a1.73 1.73 0 0 0 2.443 0l3.614-3.613a2.482 2.482 0 0 1 1.744-.723h1.767l2.737 2.737a3.646 3.646 0 0 1 0 5.156l-2.736 2.736h-1.768a2.482 2.482 0 0 1-1.744-.722l-3.613-3.613a1.77 1.77 0 0 0-2.444 0l-3.6 3.6a2.483 2.483 0 0 1-1.744.722H3.791l-2.723-2.723a3.646 3.646 0 0 1 0-5.156"/></svg>', ICO_CARTAO = '<svg class="ico-pag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg>';
+const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 11.4a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6"/></svg>`;
   const ICO_WA = `<svg class="ico-wa" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#128c4a"/><g transform="translate(4 4)" fill="#fff"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 1 1 12 21.8zm8.4-18.2A11.8 11.8 0 0 0 1.9 17.8L.2 24l6.4-1.7A11.8 11.8 0 0 0 24 12c0-3.2-1.2-6.1-3.5-8.4z"/></g></svg>`;
   window.BeciIcones = { carrinho: ICO_CAR, whatsapp: ICO_WA };
   function abrirCarrinho() {
@@ -260,8 +261,8 @@
       ${fixo ? `<div class="rc-bloco rc-valor"><span>${compra ? "Total a pagar no Pix" : "Valor total no Pix"}</span><b id="p-total"></b><small>com taxas de embarque · tarifa econômica<span id="p-bag-tot"></span></small>
         <details class="parc"><summary>Ver detalhes do parcelamento</summary><div id="p-parc"></div><small>Valores aproximados: o valor exato de cada parcela aparece na tela de pagamento.</small></details></div>` : ""}
       <p class="erro" id="p-erro" hidden></p>
-      ${compra ? `<div class="pag-bts"><button class="btn pri btn-compra" type="submit" data-pagar="pix">${ICO_CAR} Pagar no Pix</button>
-        <button class="btn sec btn-compra" type="submit" data-pagar="cartao">${ICO_CAR} Cartão em até ${PAG.maxParcelas || 12}x</button></div>
+      ${compra ? `<div class="pag-bts"><button class="btn pri btn-compra" type="submit" data-pagar="pix">${ICO_PIX} Pagar no Pix</button>
+        <button class="btn sec btn-compra" type="submit" data-pagar="cartao">${ICO_CARTAO} Cartão em até ${PAG.maxParcelas || 12}x</button></div>
         ${C.whatsapp ? `<a class="cobre" id="p-cobre" href="#" target="_blank" rel="noopener">${ICO_WA}<span><b>Achou mais barato? A gente cobre</b><small>Mande o preço que você encontrou no WhatsApp</small></span></a>` : ""}
         <div class="ip-selo"><span>Pagamento seguro</span><img src="infinitepay.svg" alt="InfinitePay" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'InfinitePay'}))"></div>
         <small class="rc-rodape">🔒 Pagamento seguro pela InfinitePay: Pix ou cartão em até ${PAG.maxParcelas || 12}x. Emissão em até ${PRAZO} após o pagamento.</small>`
@@ -367,8 +368,8 @@
     else if (total && PAG.ativo && WK) {
       st.innerHTML = `⏳ <b>Reserva recebida.</b> Conclua o pagamento para garantir a emissão em até <b>${PRAZO}</b>.`;
       st.insertAdjacentHTML("afterend", `<div class="rc-pagar nao-imprime"><b>Pagar agora</b>
-        <div class="rc-bts"><button type="button" class="btn pri" data-pagar="pix">Pix · ${reais(total)}</button>
-        <button type="button" class="btn sec" data-pagar="cartao">Cartão de crédito · até ${PAG.maxParcelas || 12}x</button></div>
+        <div class="rc-bts"><button type="button" class="btn pri" data-pagar="pix">${ICO_PIX} Pix · ${reais(total)}</button>
+        <button type="button" class="btn sec" data-pagar="cartao">${ICO_CARTAO} Cartão de crédito · até ${PAG.maxParcelas || 12}x</button></div>
         <small>Pagamento seguro pela InfinitePay.</small><p class="erro" id="rc-erro" hidden></p></div>`);
       document.querySelectorAll("[data-pagar]").forEach(b => b.onclick = () => pagar(p, total, b));
     }
