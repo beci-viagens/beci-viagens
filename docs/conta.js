@@ -330,7 +330,7 @@
   const reais = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
   const reais2 = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const PRAZO = window.BECI?.prazoEmissao || "1 hora";
-  const ACR = +(window.BECI?.acrescimoCartao ?? 5);   // % a mais no cartão (sobre o Pix), antes dos juros de cada parcela
+  const ACR = +(window.BECI?.acrescimoCartao ?? 3);   // % a mais no cartão (sobre o Pix), antes dos juros de cada parcela
   function mostrarComprovante(p, link) {
     const of = p.oferta || {}, pessoas = (p.adultos || 0) + (p.criancas || 0), total = of.valor ? of.valor * Math.max(1, pessoas) : null;
     const trechos = String(of.resumo || "").split(" | ").filter(Boolean);

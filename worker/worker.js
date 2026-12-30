@@ -87,7 +87,7 @@ async function mercadoCompanhias(ors, des, data, env) {
 }
 const tarifaOk = (t, env) => t.miles > 0 && (!t.cabin || t.cabin === "ECONOMY") && !(t.money > 0) && (!/CLUB/.test(t.fareType || "") || env.ECONOMILHA_CLUBE === "1");
 async function voosEconomilha(ors, des, data, env) {
-  const mil = await milheiros(), margem = +(env.MARGEM || 10), melhor = new Map();
+  const mil = await milheiros(), margem = +(env.MARGEM || 6), melhor = new Map();
   const res = await ecoTodos(ors, des, data, env);
   for (const [p, r] of res) for (const f of r?.flights || []) {
     const prog = ECO_PROG[p], milh = mil[prog] || +(env.MILHEIRO_PADRAO || 100);
@@ -194,8 +194,8 @@ function precoVenda(custo, mercado, env, nParc = 1) {
   const tx = String(env.TAXAS_CARTAO || "").split(",").map(Number).filter(x => x > 0).length == 12 ? String(env.TAXAS_CARTAO).split(",").map(Number) : TAXAS_IP;
   const fat = n => 1 - tx[n - 1] / 100, parcelas = pix => tx.map((_, i) => Math.ceil(pix / fat(i + 1) * 100) / 100);   // total em 1x…12x
   const fim = (pix, extra = {}) => { const p = parcelas(pix); return { preco: pix, parcelas: p, cartao: p[11], ...extra }; };
-  // Sem preço da companhia: lucro de cada trecho = o maior entre LUCRO_MIN (padrão R$ 50) e MARGEM % do custo (padrão 10%)
-  if (!mercado) return fim(teto10(custo + Math.max(+(env.LUCRO_MIN ?? 50), custo * +(env.MARGEM || 10) / 100)));
+  // Sem preço da companhia: lucro de cada trecho = o maior entre LUCRO_MIN (padrão R$ 40) e MARGEM % do custo (padrão 6%): Pix barato, como os grandes sites
+  if (!mercado) return fim(teto10(custo + Math.max(+(env.LUCRO_MIN ?? 40), custo * +(env.MARGEM || 6) / 100)));
   const f = nParc ? fat(nParc) : 1, pisoPix = teto10(custo * (1 + +(env.MARGEM_MIN ?? 10) / 100));
   let pix = piso10((mercado - +(env.ABAIXO_GOOGLE || 30)) * f);   // em nParc vezes: ≥ R$ 30 abaixo da companhia
   // Não dá para ficar abaixo da companhia com lucro: o voo NÃO some; vai com a margem mínima e fica mais para baixo na lista
@@ -341,8 +341,8 @@ async function criarPagamento(req, env, cors) {
   const b = await req.json().catch(() => ({}));
   const valor = +b.valor, metodo = b.metodo === "cartao" ? "cartao" : "pix";
   if (!/^BECI-\d{1,9}$/.test(b.codigo || "") || !(valor > 0 && valor < 200000)) return json({ erro: "Pedido inválido." }, cors, 400);
-  // Cartão: ACRESCIMO_CARTAO % a mais que o Pix (padrão 5%); os juros de cada parcela a InfinitePay soma no checkout (repasse de taxas)
-  const total = metodo === "cartao" ? Math.round(valor * (1 + +(env.ACRESCIMO_CARTAO ?? 5) / 100) * 100) / 100 : valor;
+  // Cartão: ACRESCIMO_CARTAO % a mais que o Pix (padrão 3%); os juros de cada parcela a InfinitePay soma no checkout (repasse de taxas)
+  const total = metodo === "cartao" ? Math.round(valor * (1 + +(env.ACRESCIMO_CARTAO ?? 3) / 100) * 100) / 100 : valor;
   const corpo = { handle: env.INFINITEPAY_HANDLE, order_nsu: `${b.codigo}-${metodo}`,
     redirect_url: SITE_URL(env) + "?pagamento=1",
     items: [{ quantity: 1, price: Math.round(total * 100), description: String(b.descricao || "Passagem aérea").slice(0, 200) }] };
