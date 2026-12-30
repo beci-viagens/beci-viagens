@@ -7,7 +7,7 @@
 const json = (obj, cors, status = 200) => new Response(JSON.stringify(obj), { status, headers: cors });
 const codigos = s => String(s || "").toUpperCase().split(",").map(c => c.trim()).filter(c => /^[A-Z]{3}$/.test(c)).slice(0, 4);
 
-// ---------- Preço de venda a partir das MILHAS (Seats.aero), sem revelar milhas ao cliente ----------
+// ---------- Preço de venda a partir das MILHAS (Economilha), sem revelar milhas ao cliente ----------
 // Milheiro: cotação do Balcão de Milhas (sem folga) + reservas.
 const MIL_FIXO = { smiles: 16, azul: 14.5, latampass: 25 };   // só se o Balcão de Milhas não responder
 const MIL_RESERVA = { azul_mundo: 13.27, tap: 48, iberia: 53, american: 91, united: 76, aeroplan: 85, lifemiles: 75, flyingblue: 75, delta: 70,
@@ -34,7 +34,7 @@ async function milheiros() {
 }
 
 // ---------- Voos em MILHAS AO VIVO (Economilha): busca na hora, direto nos programas ----------
-// Variáveis no Cloudflare: ECONOMILHA_KEY (secreta: com ela, o site mostra SÓ voos ao vivo da Economilha no lugar do Seats.aero),
+// Variáveis no Cloudflare: ECONOMILHA_KEY (secreta: com ela, o site mostra SÓ voos ao vivo da Economilha),
 // ECONOMILHA_PROGRAMAS_NAC (voos nacionais, padrão SMILES,LATAM,AZUL), ECONOMILHA_PROGRAMAS (internacionais, padrão: TODOS os 21 programas), ECONOMILHA_CACHE_MIN (padrão 15: guarda cada busca 15 min para economizar créditos),
 // ECONOMILHA_MAX_PARES (padrão 3: no máximo 3 pares de aeroportos por busca), ECONOMILHA_CLUBE=1 (usa as tarifas do Clube Smiles).
 // Custo: 1 crédito por programa em cada trecho (ex.: Smiles + LATAM + Azul = 3 créditos por trecho).

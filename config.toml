@@ -28,7 +28,7 @@ meses_a_frente = 12              # o robô cobre o ano inteiro, mês a mês, em 
 
 # Preço médio do milheiro no balcão (R$ por 1.000 milhas).
 # Margem de erro: soma este valor (R$) em cada milheiro do Balcão antes de calcular custos e tetos
-milheiro_folga = 1.0
+milheiro_folga = 0
 
 # Preços que a Beci realmente paga (R$ por mil). Têm prioridade sobre o Balcão e NÃO recebem a folga.
 [milheiro_fixo]

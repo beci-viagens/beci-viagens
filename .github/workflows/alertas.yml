@@ -24,10 +24,9 @@ jobs:
       - name: Busca preços e atualiza o site
         run: |
           mkdir -p data
-          if [ -z "$TRAVELPAYOUTS_TOKEN$SEATS_AERO_KEY" ]; then echo "Sem chaves configuradas ainda: nada a fazer."; exit 0; fi
+          if [ -z "$TRAVELPAYOUTS_TOKEN" ]; then echo "Sem chaves configuradas ainda: nada a fazer."; exit 0; fi
           python passagens.py
         env:
-          SEATS_AERO_KEY: ${{ secrets.SEATS_AERO_KEY }}
           TRAVELPAYOUTS_TOKEN: ${{ secrets.TRAVELPAYOUTS_TOKEN }}
           BALCAO_URL: ${{ secrets.BALCAO_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

@@ -333,9 +333,10 @@ def supabase_interno(dados):
 def main():
     import hashlib
     cfg = tomllib.load(open("config.toml", "rb"))
-    key, tok = os.getenv("SEATS_AERO_KEY"), os.getenv("TRAVELPAYOUTS_TOKEN")
-    eh_demo = "--demo" in sys.argv or not (key or tok)
-    ofertas = list(demo()) if eh_demo else (list(buscar(cfg, key)) if key else [])
+    # Seats.aero desligado: a Beci não usa mais (voos em milhas só pela Economilha, na pesquisa ao vivo do site)
+    tok = os.getenv("TRAVELPAYOUTS_TOKEN")
+    eh_demo = "--demo" in sys.argv or not tok
+    ofertas = list(demo()) if eh_demo else []
     dinheiro = [] if eh_demo or not tok else list(buscar_travelpayouts(cfg, tok))
 
     # melhor oferta por rota e programa
@@ -354,7 +355,7 @@ def main():
         except Exception: return True
     ofertas = [o for o in ofertas if recente(o)]
     # Folga de segurança: soma R$ X em cada milheiro (o mercado pode estar mais caro que a média)
-    folga = cfg.get("milheiro_folga", 1.0)
+    folga = cfg.get("milheiro_folga", 0)   # sem folga: milheiro exato do Balcão de Milhas
     lim, margem = cfg["limite_reais"], cfg.get("margem_percentual", 15)
     desconto, desconto_min, margem_min = cfg.get("desconto_mercado", 3), cfg.get("desconto_minimo_reais", 10), cfg.get("margem_minima", 5)
     mil = {k: round(v + folga, 2) for k, v in cfg["milheiro"].items()}
