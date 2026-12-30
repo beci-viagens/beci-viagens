@@ -12,7 +12,7 @@
 <div class="bar"><div class="w">
   <img src="logo.png" alt="Beci Viagens">
   <div class="vivo" hidden><i></i><span id="u">CONECTANDO…</span></div>
-  <nav><a href="#ofertas" id="t-ofertas" class="on">Passagens</a><a href="#buscar" id="t-buscar">Buscar</a><a href="#pedidos" id="t-pedidos" hidden></a><a href="#admin" id="t-admin" hidden>Painel</a></nav>
+  <nav><a href="#ofertas" id="t-ofertas" class="on">Passagens</a><a href="#buscar" id="t-buscar" hidden>Buscar</a><a href="#pedidos" id="t-pedidos" hidden></a><a href="#admin" id="t-admin" hidden>Painel</a></nav>
   <div id="conta"></div>
 </div></div>
 
@@ -68,7 +68,7 @@
 <main id="buscar" hidden><div class="w">
   <div class="sec-tit"><h2>Fale e a gente <em>encontra</em></h2><small>origem · destino · data · horário · pessoas</small></div>
   <div class="cmd"><div class="cmd-in">
-    <textarea id="q" rows="2" placeholder="Ex.: Tabitha, São Paulo para Belém dia 15 de dezembro de manhã" aria-label="O que você precisa"></textarea>
+    <textarea id="q" rows="2" placeholder="Ex.: São Paulo para Belém dia 15 de dezembro de manhã" aria-label="O que você precisa"></textarea>
     <div class="acoes"><button class="mic" id="mic" title="Falar" aria-label="Falar">🎤</button><button class="btn pri" id="go">Buscar</button></div>
   </div></div>
   <div class="campos" id="campos">
@@ -107,7 +107,7 @@
 
 <script src="config.js?v=1798591810"></script>
 <script src="supabase.js?v=1796606450"></script>
-<script src="parser.js?v=1798597488"></script>
+<script src="parser.js?v=1798600155"></script>
 <script src="conta.js?v=1798599976"></script>
 <script src="datas.js?v=1796829281"></script>
 <script>
@@ -639,7 +639,7 @@ let rotas = [];
 })();
 
 // ---------- Buscar (só o dono): qualquer aeroporto do mundo, ida e volta ----------
-const EX = ["Tabitha, São Paulo para Belém dia 15 de dezembro de manhã", "Lisboa para Tóquio 10/02 volta 25/02", "Londres para Nova York 3 de março, volta dia 17, 2 pessoas", "Joanesburgo para Sydney 5 de abril ficando 12 dias"];
+const EX = ["São Paulo para Belém dia 15 de dezembro de manhã", "Lisboa para Tóquio 10/02 volta 25/02", "Londres para Nova York 3 de março, volta dia 17, 2 pessoas", "Joanesburgo para Sydney 5 de abril ficando 12 dias"];
 $("ex").innerHTML = EX.map(e => `<button type="button">${e}</button>`).join("");
 $("ex").onclick = e => { if (e.target.tagName === "BUTTON") { $("q").value = e.target.textContent; cresce(); ler(); buscar(); } };
 

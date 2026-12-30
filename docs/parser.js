@@ -1,4 +1,4 @@
-// Entende frases como: "Tabitha, São Paulo para Belém dia 15 de dezembro de manhã, 2 pessoas"
+// Entende frases como: "São Paulo para Belém dia 15 de dezembro de manhã, 2 pessoas"
 const CIDADES = {
   "sao paulo": "SAO", "sp": "SAO", "guarulhos": "GRU", "congonhas": "CGH", "campinas": "VCP",
   "rio de janeiro": "RIO", "rio": "RIO", "brasilia": "BSB", "belo horizonte": "BHZ", "bh": "BHZ",
