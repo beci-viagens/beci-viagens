@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798597223">
+<link rel="stylesheet" href="estilo.css?v=1798597488">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -107,7 +107,7 @@
 
 <script src="config.js?v=1798591810"></script>
 <script src="supabase.js?v=1796606450"></script>
-<script src="parser.js?v=1796606450"></script>
+<script src="parser.js?v=1798597488"></script>
 <script src="conta.js?v=1798595836"></script>
 <script src="datas.js?v=1796829281"></script>
 <script>
@@ -638,11 +638,15 @@ $("ex").onclick = e => { if (e.target.tagName === "BUTTON") { $("q").value = e.t
 let aeroOk = null;
 function carregarAero() {
   return aeroOk ||= fetch("aeroportos.json").then(r => r.json()).then(L => {
+    L = [...TODOS_AERO, ...L];   // "São Paulo (todos os aeroportos)" aparece antes dos aeroportos da cidade
     carregarAeroportos(L);
     AEROS = L;   // as sugestões são montadas conforme a pessoa digita (só as 30 melhores)
   }).catch(() => {});
 }
 let AEROS = [];
+const TODOS_AERO = [["SAO", "São Paulo (todos os aeroportos)", "Brazil", "Guarulhos, Congonhas e Viracopos"],
+  ["RIO", "Rio de Janeiro (todos os aeroportos)", "Brazil", "Galeão e Santos Dumont"],
+  ["BHZ", "Belo Horizonte (todos os aeroportos)", "Brazil", "Confins e Pampulha"]];
 // Nomes em português de cidades que a base mundial só tem em inglês
 const PT_CID = { JFK: "Nova York", EWR: "Nova York", LGA: "Nova York", LHR: "Londres", LGW: "Londres", STN: "Londres", LTN: "Londres", FCO: "Roma", CIA: "Roma",
   MXP: "Milão", LIN: "Milão", ORY: "Paris", CDG: "Paris", MUC: "Munique", VIE: "Viena", ZRH: "Zurique", GVA: "Genebra", BRU: "Bruxelas", CPH: "Copenhague",

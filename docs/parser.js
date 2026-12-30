@@ -1,7 +1,7 @@
 // Entende frases como: "Tabitha, São Paulo para Belém dia 15 de dezembro de manhã, 2 pessoas"
 const CIDADES = {
-  "sao paulo": "GRU,CGH,VCP", "sp": "GRU,CGH,VCP", "guarulhos": "GRU", "congonhas": "CGH", "campinas": "VCP",
-  "rio de janeiro": "GIG,SDU", "rio": "GIG,SDU", "brasilia": "BSB", "belo horizonte": "CNF", "bh": "CNF",
+  "sao paulo": "SAO", "sp": "SAO", "guarulhos": "GRU", "congonhas": "CGH", "campinas": "VCP",
+  "rio de janeiro": "RIO", "rio": "RIO", "brasilia": "BSB", "belo horizonte": "BHZ", "bh": "BHZ",
   "belem": "BEL", "recife": "REC", "fortaleza": "FOR", "salvador": "SSA", "porto alegre": "POA", "curitiba": "CWB",
   "florianopolis": "FLN", "manaus": "MAO", "natal": "NAT", "maceio": "MCZ", "joao pessoa": "JPA", "aracaju": "AJU",
   "teresina": "THE", "sao luis": "SLZ", "cuiaba": "CGB", "campo grande": "CGR", "goiania": "GYN", "vitoria": "VIX",
