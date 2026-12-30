@@ -86,16 +86,24 @@ async function mercadoCompanhias(ors, des, data, env) {
   return out;
 }
 const tarifaOk = (t, env) => t.miles > 0 && (!t.cabin || t.cabin === "ECONOMY") && !(t.money > 0) && (!/CLUB/.test(t.fareType || "") || env.ECONOMILHA_CLUBE === "1");
+// Milheiro que a Beci paga (por trecho, conforme as milhas do trecho). Programas fora daqui usam o Balcão de Milhas.
+// LATAM Pass: R$ 25 a partir de 35 mil milhas, R$ 26 abaixo. Smiles: R$ 16 a partir de 30 mil milhas, R$ 16,50 abaixo.
+function milheiroBeci(prog, milhas) {
+  if (prog === "latampass") return milhas >= 35000 ? 25 : 26;
+  if (prog === "smiles") return milhas >= 30000 ? 16 : 16.5;
+  return 0;
+}
 async function voosEconomilha(ors, des, data, env) {
   const mil = await milheiros(), margem = +(env.MARGEM || 6), melhor = new Map();
   const res = await ecoTodos(ors, des, data, env);
   for (const [p, r] of res) for (const f of r?.flights || []) {
-    const prog = ECO_PROG[p], milh = mil[prog] || +(env.MILHEIRO_PADRAO || 100);
-    let fare = null, custo = Infinity;
+    const prog = ECO_PROG[p];
+    let fare = null, custo = Infinity, milh = 0;
     for (const t of f.fares || []) {
       if (!tarifaOk(t, env)) continue;   // só tarifa paga toda em milhas (+ taxas), econômica; Clube Smiles só com ECONOMILHA_CLUBE=1
-      const c = Math.round(t.miles / 1000 * milh + (t.totalMoney || 0));
-      if (c < custo) { custo = c; fare = t; }
+      const m = milheiroBeci(prog, t.miles) || mil[prog] || +(env.MILHEIRO_PADRAO || 100);
+      const c = Math.round(t.miles / 1000 * m + (t.totalMoney || 0));
+      if (c < custo) { custo = c; fare = t; milh = m; }
     }
     if (!fare || String(f.departureDate).slice(0, 10) !== data) continue;
     const legs = f.legs || [], voo = legs.map(l => l.airlineCode + l.flightNumber).join(" + ") || f.flightCode || "";
