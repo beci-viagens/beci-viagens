@@ -332,11 +332,10 @@ async function calendario(leg, or, de, data, mes) {
 }
 async function blocoTrecho(leg, or, de, data, f) {
   const [v0, cal] = await Promise.all([buscarTrecho(or, de, data, f.busca).catch(e => { if (e.limite) f.limite = true; return null; }), calendario(leg, or, de, data)]);
-  // Esconde voo com escala que perde em tudo: existe outro mais barato (ou igual), mais rápido e com menos (ou iguais) paradas.
-  // Voo direto nunca some (o horário importa para o cliente).
-  const pior = (x, y) => y !== x && y.preco <= x.preco && (y.paradas || 0) <= (x.paradas || 0) && (y.duracao || 1e9) <= (x.duracao || 1e9)
-    && (y.preco < x.preco || (y.paradas || 0) < (x.paradas || 0) || (y.duracao || 1e9) < (x.duracao || 1e9));
-  const v = PQ[leg] = v0 && v0.filter(x => !x.paradas || !v0.some(y => pior(x, y)));
+  // Azul só aparece quando é o voo mais barato ou o segundo mais barato da lista (senão Smiles/LATAM compensam mais)
+  const ehAzul = x => String(x.cias || "").split(",").map(c => c.trim()).includes("AD");
+  const p2 = v0 ? [...v0].map(x => x.preco).sort((a, b) => a - b)[1] ?? Infinity : Infinity;
+  const v = PQ[leg] = v0 && v0.filter(x => !ehAzul(x) || x.preco <= p2);
   if (v == null) return cal + `<p class="aviso">A busca está indisponível agora.</p>`;
   const tit = f.iv ? `<h3 class="leg-t">${leg == "ida" ? "Ida" : "Volta"} · ${dataBR(data)}</h3>` : `<small>${v.length} voo(s) em ${dataBR(data)}, do mais barato ao mais caro${f.pax > 1 ? " · total para " + f.pax + " pessoas" : ""}:</small>`;
   const topo = f.iv ? tit + cal : cal + tit;
