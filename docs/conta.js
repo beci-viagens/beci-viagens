@@ -290,6 +290,7 @@ const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" str
         `Encontrei por: R$ ____ no site ____ (vou mandar o print)`].join("\n");
       $("p-cobre").href = `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}`;
     };
+    let salvoAntes = null;   // { chave, salvo }: clicar de novo em pagar (aba fechada) não cria outro pedido
     $("f-ped").onsubmit = async e => {
       e.preventDefault(); const b = e.submitter;
       // Tudo obrigatório, menos observações e bagagem despachada: marca em vermelho e leva até o primeiro campo faltando
@@ -307,14 +308,16 @@ const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" str
       $("p-erro").hidden = true;
       const passageiros = lerPax();
       b.disabled = true;
-      const janela = reservaWa ? window.open("", "_blank") : null;   // abre já no clique (senão o navegador bloqueia)
+      const janela = reservaWa ? window.open("", "_blank") : compra ? abrirAbaPagamento() : null;   // abre já no clique (senão o navegador bloqueia)
       const p = { oferta: of, passageiros, nome: $("p-nome").value, telefone: $("p-tel").value, adultos: +$("p-ad").value, criancas: +$("p-cr").value,
         bebes: +$("p-bb").value, data_ida: $("p-ida").value || null, data_volta: $("p-volta").value || null, flexivel: $("p-flex").checked,
         classe: $("p-cl").value, bagagem: $("p-bag").value, obs: $("p-obs").value };
       try {
-        const salvo = await API.salvarPedido(p);
+        const chave = JSON.stringify(p), salvo = salvoAntes?.chave === chave ? salvoAntes.salvo : await API.salvarPedido(p);
+        if (salvoAntes?.salvo === salvo) { if (compra) { of.pessoas = p.adultos + p.criancas; return pagar({ ...p, ...salvo, oferta: of }, totalAgora(), b, "p-erro", janela); } }
+        salvoAntes = { chave, salvo };
         if (fixo && WK) fetch(WK + "?modo=custo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: salvo.id, bagagem: valorMalas() }), keepalive: true }).catch(() => {});
-        if (compra) { of.pessoas = p.adultos + p.criancas; return pagar({ ...p, ...salvo, oferta: of }, totalAgora(), b, "p-erro"); }
+        if (compra) { of.pessoas = p.adultos + p.criancas; return pagar({ ...p, ...salvo, oferta: of }, totalAgora(), b, "p-erro", janela); }
         if (reservaWa) {   // reserva com código + mensagem pronta no WhatsApp para finalizar a compra
           of.pessoas = p.adultos + p.criancas;
           const cod = codigo(salvo.id), total = totalAgora(), ida = p.data_ida || of.data;
@@ -382,8 +385,15 @@ const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" str
   // ---------- Pagamento (InfinitePay) ----------
   const PAG = window.BECI?.pagamento || {};
   const WK = window.BECI?.worker || (typeof WORKER !== "undefined" ? WORKER : "");
-  async function pagar(p, total, b, erroId = "rc-erro") {
-    const of = p.oferta || {}, metodo = b.dataset.pagar;
+  // O pagamento abre em OUTRA aba: o site continua aberto com os dados. A aba é aberta já no clique (senão o navegador bloqueia).
+  function abrirAbaPagamento() {
+    const w = window.open("", "_blank");
+    try { w.document.write('<title>Abrindo pagamento…</title><body style="font:18px system-ui;display:grid;place-items:center;height:90vh;color:#444">Abrindo o pagamento seguro…</body>'); } catch {}
+    return w;
+  }
+  async function pagar(p, total, b, erroId = "rc-erro", janela) {
+    const of = p.oferta || {}, metodo = b.dataset.pagar, rotulo = b.innerHTML;
+    janela = janela || abrirAbaPagamento();
     document.querySelectorAll("[data-pagar]").forEach(x => x.disabled = true); b.textContent = "Abrindo pagamento…";
     try {
       const r = await fetch(WK + "?modo=pagar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
@@ -392,8 +402,15 @@ const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" str
       const j = await r.json();
       if (!r.ok || !j.url) throw new Error(j.erro || "Não foi possível abrir o pagamento.");
       try { localStorage.setItem("beci_pag_" + codigo(p.id), JSON.stringify(p)); } catch {}
-      location.href = j.url;
+      if (janela && !janela.closed) {
+        janela.location.href = j.url;
+        $(erroId).textContent = "O pagamento abriu em outra aba. Se você fechou sem querer, clique de novo no botão de pagar.";
+        $(erroId).classList.add("ok"); $(erroId).hidden = false;
+        document.querySelectorAll("[data-pagar]").forEach(x => x.disabled = false); b.innerHTML = rotulo;
+      } else location.href = j.url;   // navegador bloqueou a aba nova: abre aqui mesmo
     } catch (e) {
+      if (janela && !janela.closed) janela.close();
+      $(erroId).classList.remove("ok");
       $(erroId).textContent = e.message + " Fale com a Beci pelo WhatsApp."; $(erroId).hidden = false;
       document.querySelectorAll("[data-pagar]").forEach(x => x.disabled = false); b.textContent = metodo === "pix" ? "Tentar Pix de novo" : "Tentar cartão de novo";
     }
