@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798595836">
+<link rel="stylesheet" href="estilo.css?v=1798596046">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -145,13 +145,13 @@ ethiopian:"ShebaMiles",eurobonus:"SAS EuroBonus",saudia:"Saudia Alfursan"};
 const nome = c => NOMES[c] || c;
 // Companhias aéreas e donos dos programas
 let CIAS = { cias: {}, programas: {} };
-let LOGOS = {}; const URLS = {};
+let LOGOS = {}; const URLS = {}, LARGAS = new Set(["LA", "G3", "AD"]);   // logos com o nome escrito (mais largos)
 const ciasOk = Promise.all([fetch("cias.json").then(r => r.json()).then(j => { CIAS = j; window.CIAS = j; }),
-  fetch("logos.json").then(r => r.json()).then(l => { LOGOS = l; })]).catch(() => {});
+  fetch("logos.json?v=1798596061").then(r => r.json()).then(l => { LOGOS = l; })]).catch(() => {});
 const urlLogo = c => LOGOS[c].startsWith("data:") ? LOGOS[c] : (URLS[c] ||= URL.createObjectURL(new Blob([LOGOS[c]], { type: "image/svg+xml" })));
 // Logos das companhias (até 2); sem logo, mostra o código num selo
 const logoCia = (s, cls = "") => [...new Set(String(s || "").split(",").map(c => c.trim()).filter(Boolean))].slice(0, 2).map(c =>
-  LOGOS[c] ? `<span class="lg ${cls}"><img src="${urlLogo(c)}" alt="${CIAS.cias[c] || c}"></span>` : `<span class="lg sem ${cls}">${c}</span>`).join("");
+  LOGOS[c] ? `<span class="lg ${LARGAS.has(c) ? "larga " : ""}${cls}"><img src="${urlLogo(c)}" alt="${CIAS.cias[c] || c}"></span>` : `<span class="lg sem ${cls}">${c}</span>`).join("");
 const nomeCia = s => [...new Set(String(s || "").split(",").map(c => c.trim()).filter(Boolean).map(c => CIAS.cias[c] || c))].join(" + ") || "a confirmar";
 window.logoCia = logoCia; window.nomeCia = nomeCia;   // o carrinho (conta.js) usa
 const donoProg = p => CIAS.programas[p] || "";
