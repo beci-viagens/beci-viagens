@@ -342,13 +342,18 @@ async function criarPagamento(req, env, cors) {
   const valor = +b.valor, metodo = b.metodo === "cartao" ? "cartao" : "pix";
   if (!/^BECI-\d{1,9}$/.test(b.codigo || "") || !(valor > 0 && valor < 200000)) return json({ erro: "Pedido inválido." }, cors, 400);
   // Cartão: ACRESCIMO_CARTAO % a mais que o Pix (padrão 3%); os juros de cada parcela a InfinitePay soma no checkout (repasse de taxas)
-  const total = metodo === "cartao" ? Math.round(valor * (1 + +(env.ACRESCIMO_CARTAO ?? 3) / 100) * 100) / 100 : valor;
+  const acr = +(env.ACRESCIMO_CARTAO ?? 3);
+  // Com a API Key da InfinitePay (INFINITEPAY_API_KEY): UM link com o preço do cartão e desconto no Pix, então o cliente paga certo
+  // seja qual for o meio escolhido na tela da InfinitePay (Pix = preço do Pix; cartão = +ACRESCIMO_CARTAO % + juros da parcela).
+  const comDesconto = !!env.INFINITEPAY_API_KEY && acr > 0;
+  const total = comDesconto || metodo === "cartao" ? Math.round(valor * (1 + acr / 100) * 100) / 100 : valor;
   const corpo = { handle: env.INFINITEPAY_HANDLE, order_nsu: `${b.codigo}-${metodo}`,
     redirect_url: SITE_URL(env) + "?pagamento=1",
     items: [{ quantity: 1, price: Math.round(total * 100), description: String(b.descricao || "Passagem aérea").slice(0, 200) }] };
+  if (comDesconto) corpo.options = { assured_installments: 0, discounts: { pix: Math.ceil(acr / (100 + acr) * 1e4) / 100 } };
   if (b.nome) corpo.customer = { name: String(b.nome).slice(0, 80), ...(b.email ? { email: String(b.email) } : {}),
     ...(b.telefone ? { phone_number: "+" + (String(b.telefone).replace(/\D/g, "").length <= 11 ? "55" : "") + String(b.telefone).replace(/\D/g, "") } : {}) };
-  const r = await fetch("https://api.checkout.infinitepay.io/links", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  const r = await fetch("https://api.checkout.infinitepay.io/links", { method: "POST", headers: { "Content-Type": "application/json", ...(comDesconto ? { "X-Api-Key": env.INFINITEPAY_API_KEY } : {}) }, body: JSON.stringify(corpo) });
   const j = await r.json().catch(() => ({}));
   const url = j.url || j.link || j.checkout_url || j.data?.url;
   if (!r.ok || !url) return json({ erro: "Não foi possível gerar o pagamento.", ...(env.DEBUG ? { detalhe: j } : {}) }, cors, 502);
