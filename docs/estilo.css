@@ -789,3 +789,4 @@ body{padding-bottom:120px}
 .modal fieldset.pax input,.modal .bag-campo select{border-color:transparent!important}
 .modal fieldset.pax input.falta{box-shadow:0 0 0 3px #ffd400!important}
 #sug strong{font-weight:800;color:#2a0d12}
+#sug span{display:block!important}#sug small{display:block}
