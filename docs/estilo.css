@@ -760,3 +760,31 @@ body{padding-bottom:92px}                                  /* o fim da página n
 #pq-res .v.pq .hr-lg .lg.larga img{height:15px!important}
 .lg.larga.p{padding:3px 5px!important}.lg.larga.p img{height:12px!important}
 .cia .lg.larga + .lg.larga{margin-left:4px}
+/* Lista de cidades/aeroportos: mesmas cores do calendário */
+#sug{background:#fff!important;border:0!important;border-radius:14px!important;box-shadow:0 18px 50px rgba(0,0,0,.45)!important}
+#sug button{color:#2a0d12!important;border-bottom:1px solid #f3e4e6!important;padding:10px 14px!important}
+#sug button:hover,#sug button.on{background:#ffe3e5!important}
+#sug b{color:#ff3b4a!important}#sug small{color:#a5747a;opacity:1!important}
+/* Botão do WhatsApp: mais para cima e para a esquerda */
+.wa-fixo{right:28px!important;bottom:calc(40px + env(safe-area-inset-bottom,0px))!important}
+.total-v{bottom:calc(env(safe-area-inset-bottom,0px) + 112px)!important}
+@media (max-width:600px){.wa-fixo{right:20px!important;bottom:calc(28px + env(safe-area-inset-bottom,0px))!important}.total-v{bottom:calc(env(safe-area-inset-bottom,0px) + 100px)!important}}
+body{padding-bottom:120px}
+/* Barra do total: detalhes dos voos */
+.total-v .tv-det{flex-basis:100%;display:grid;gap:8px;padding-bottom:10px;margin-bottom:2px;border-bottom:1px solid rgba(255,255,255,.3)}
+.total-v .tv-det[hidden]{display:none}
+.tv-l{display:flex;gap:10px;align-items:center}.tv-l .hr-lg{margin:0}
+.tv-l b{font:700 14px var(--f-disp)!important;color:#fff!important;display:block}.tv-l small{font-size:12px;display:block}
+.tv-btn{display:block;margin-top:6px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:999px;padding:5px 12px;font:700 12.5px inherit;font-family:inherit;cursor:pointer}
+.tv-btn:hover{background:rgba(255,255,255,.3)}
+/* Finalizar compra: voos em branco com borda degradê; dados dos passageiros e bagagem em degradê vermelho */
+.modal .resumo{background:linear-gradient(#fff,#fff) padding-box,linear-gradient(135deg,var(--verm),var(--verm2)) border-box!important;border:2px solid transparent!important;color:#2a0d12}
+.modal .resumo *{color:#2a0d12!important}
+.modal .resumo>b{color:#e5352b!important}.modal .resumo>b span{color:#6b4a4e!important}
+.modal .resumo .rs-tr{border-top-color:#f3dadd!important}.modal .resumo .rs-tr small{color:#6b4a4e!important}
+.modal .resumo .rs-lg .lg{box-shadow:0 0 0 1px rgba(90,20,24,.12)!important}
+.modal fieldset.pax,.modal .bag-campo{background:linear-gradient(135deg,var(--verm),var(--verm2))!important;border:0!important;color:#fff}
+.modal fieldset.pax legend{background:#fff!important;color:#e5352b!important;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.modal fieldset.pax label,.modal .bag-campo,.modal fieldset.pax small,.modal .bag-campo small,.modal fieldset.pax .ico-campo,.modal .bag-campo .ico-campo,.modal fieldset.pax .obr{color:#fff!important}
+.modal fieldset.pax input,.modal .bag-campo select{border-color:transparent!important}
+.modal fieldset.pax input.falta{box-shadow:0 0 0 3px #ffd400!important}
