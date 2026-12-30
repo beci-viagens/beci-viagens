@@ -797,3 +797,10 @@ body{padding-bottom:120px}
 .pq-troca:hover{transform:scale(1.08)}.pq-troca.gira{animation:pqgira .35s}
 @keyframes pqgira{from{transform:rotate(0)}to{transform:rotate(180deg)}}
 #pq-or{padding-right:26px}#pq-de{padding-left:24px}
+/* Bagagem por trecho (ida e volta separadas) */
+.bag-campo .bag-tit{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:600 11px var(--f-txt);letter-spacing:.08em;text-transform:uppercase}
+.bag-campo .bag-tit small{text-transform:none;letter-spacing:0;font-weight:500;width:100%;margin-left:22px}
+.bag-lin{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.modal .bag-campo label{color:#fff!important;display:grid;gap:4px;font:600 11px var(--f-txt);letter-spacing:.08em;text-transform:uppercase}
+.modal .bag-campo label small{text-transform:none;letter-spacing:0;font-weight:500;opacity:.9}
+.bag-campo select{width:100%}

@@ -111,7 +111,8 @@
     const id = [of.origem, of.destino, of.data, of.volta || "", of.resumo].join("|"), L = carLer().filter(x => x.id != id);
     carSalvar([...L, { id, of, em: Date.now() }]);
   }
-  const ICO_PIX = '<svg class="ico-pag" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.283 18.36a3.505 3.505 0 0 0 2.493-1.032l3.6-3.6a.684.684 0 0 1 .946 0l3.613 3.613a3.504 3.504 0 0 0 2.493 1.032h.71l-4.56 4.56a3.647 3.647 0 0 1-5.156 0L4.85 18.36ZM18.428 5.627a3.505 3.505 0 0 0-2.493 1.032l-3.613 3.614a.67.67 0 0 1-.946 0l-3.6-3.6A3.505 3.505 0 0 0 5.283 5.64h-.434l4.573-4.572a3.646 3.646 0 0 1 5.156 0l4.559 4.559ZM1.068 9.422 3.79 6.699h1.492a2.483 2.483 0 0 1 1.744.722l3.6 3.6a1.73 1.73 0 0 0 2.443 0l3.614-3.613a2.482 2.482 0 0 1 1.744-.723h1.767l2.737 2.737a3.646 3.646 0 0 1 0 5.156l-2.736 2.736h-1.768a2.482 2.482 0 0 1-1.744-.722l-3.613-3.613a1.77 1.77 0 0 0-2.444 0l-3.6 3.6a2.483 2.483 0 0 1-1.744.722H3.791l-2.723-2.723a3.646 3.646 0 0 1 0-5.156"/></svg>', ICO_CARTAO = '<svg class="ico-pag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg>';
+  const ICO_MALA = '<svg class="ico-campo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="2.5"/><path d="M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7M8.5 7v13M15.5 7v13"/></svg>';
+const ICO_PIX = '<svg class="ico-pag" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.283 18.36a3.505 3.505 0 0 0 2.493-1.032l3.6-3.6a.684.684 0 0 1 .946 0l3.613 3.613a3.504 3.504 0 0 0 2.493 1.032h.71l-4.56 4.56a3.647 3.647 0 0 1-5.156 0L4.85 18.36ZM18.428 5.627a3.505 3.505 0 0 0-2.493 1.032l-3.613 3.614a.67.67 0 0 1-.946 0l-3.6-3.6A3.505 3.505 0 0 0 5.283 5.64h-.434l4.573-4.572a3.646 3.646 0 0 1 5.156 0l4.559 4.559ZM1.068 9.422 3.79 6.699h1.492a2.483 2.483 0 0 1 1.744.722l3.6 3.6a1.73 1.73 0 0 0 2.443 0l3.614-3.613a2.482 2.482 0 0 1 1.744-.723h1.767l2.737 2.737a3.646 3.646 0 0 1 0 5.156l-2.736 2.736h-1.768a2.482 2.482 0 0 1-1.744-.722l-3.613-3.613a1.77 1.77 0 0 0-2.444 0l-3.6 3.6a2.483 2.483 0 0 1-1.744.722H3.791l-2.723-2.723a3.646 3.646 0 0 1 0-5.156"/></svg>', ICO_CARTAO = '<svg class="ico-pag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg>';
 const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 11.4a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6"/></svg>`;
   const ICO_WA = `<svg class="ico-wa" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#128c4a"/><g transform="translate(4 4)" fill="#fff"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 1 1 12 21.8zm8.4-18.2A11.8 11.8 0 0 0 1.9 17.8L.2 24l6.4-1.7A11.8 11.8 0 0 0 24 12c0-3.2-1.2-6.1-3.5-8.4z"/></g></svg>`;
   window.BeciIcones = { carrinho: ICO_CAR, whatsapp: ICO_WA };
@@ -253,10 +254,11 @@ const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" str
       <div class="lin"${fixo ? " hidden" : ""}><label>Classe<select id="p-cl"><option>Econômica</option><option>Premium economy</option><option>Executiva</option><option>Primeira classe</option></select></label>
         <label>Bagagem<select id="${fixo ? "p-bag-x" : "p-bag"}"><option>Só bagagem de mão</option><option>1 mala despachada</option><option>2 malas despachadas</option></select></label></div>
       <label class="chk"${fixo ? " hidden" : ""}><input type="checkbox" id="p-flex"> Tenho flexibilidade de datas (±3 dias)</label>
-      ${fixo ? `<label class="bag-campo">Adicionar bagagem despachada <small>(23 kg por mala)</small><select id="p-bag">
-        <option value="Só bagagem de mão" data-n="0">Só bagagem de mão (incluída)</option>
-        <option value="1 mala despachada" data-n="1">1 mala por pessoa · + ${reais(mala1)}${regs.length > 1 ? " (ida e volta)" : ""}</option>
-        <option value="2 malas despachadas" data-n="2">2 malas por pessoa · + ${reais(mala1 + mala2)}${regs.length > 1 ? " (ida e volta)" : ""}</option></select></label>` : ""}
+      ${fixo ? `<div class="bag-campo"><div class="bag-tit">${ICO_MALA} Bagagem despachada <small>(23 kg por mala · preço por pessoa)</small></div>
+        <input type="hidden" id="p-bag" value="Só bagagem de mão">
+        <div class="bag-lin">${regs.map((t, k) => { const m1 = malaTrecho(t), m2 = Math.round(m1 * 1.2);
+          return `<label>${regs.length > 1 ? (k ? "Volta" : "Ida") : "Só ida"}${t.origem ? ` <small>${esc(t.origem)} → ${esc(t.destino)}</small>` : ""}<select class="p-bag-t" data-k="${k}">
+          <option value="0">Sem mala (só bagagem de mão)</option><option value="1">1 mala (+ ${reais(m1)})</option><option value="2">2 malas (+ ${reais(m1 + m2)})</option></select></label>`; }).join("")}</div></div>` : ""}
       <label>Observações<textarea id="p-obs" rows="${fixo ? 2 : 3}" placeholder="${fixo ? "Assento, necessidades especiais…" : "Horário preferido, assento, hotel, transfer…"}"></textarea></label>
       ${fixo ? `<div class="rc-bloco rc-valor"><span>${compra ? "Total a pagar no Pix" : "Valor total no Pix"}</span><b id="p-total"></b><small>com taxas de embarque · tarifa econômica<span id="p-bag-tot"></span></small>
         <details class="parc"><summary>Ver detalhes do parcelamento</summary><div id="p-parc"></div><small>Valores aproximados: o valor exato de cada parcela aparece na tela de pagamento.</small></details></div>` : ""}
@@ -271,22 +273,27 @@ const ICO_CAR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" str
     </form>`;
     abrirDlg();
     const pessoasPag = () => Math.max(1, (+$("p-ad").value || 0) + (+$("p-cr").value || 0));
-    const malas = () => fixo ? +($("p-bag").selectedOptions[0]?.dataset.n || 0) : 0, valorMalas = () => [0, mala1, mala1 + mala2][malas()] * pessoasPag();
+    const malasT = () => fixo ? [...document.querySelectorAll(".p-bag-t")].map(x => +x.value || 0) : [];   // malas por pessoa em cada trecho
+    const malas = () => Math.max(0, ...malasT());
+    const valorMalas = () => malasT().reduce((a, n, k) => { const m1 = malaTrecho(regs[k]); return a + [0, m1, m1 + Math.round(m1 * 1.2)][n]; }, 0) * pessoasPag();
+    const txtMalas = () => { const L = malasT(); if (!L.some(Boolean)) return "Só bagagem de mão";
+      return L.map((n, k) => `${L.length > 1 ? (k ? "Volta" : "Ida") : "Só ida"}: ${n ? n + (n > 1 ? " malas" : " mala") : "sem mala"}`).join(" · ") + " (por pessoa)"; };
     const totalAgora = () => of.valor * pessoasPag() + valorMalas();   // bagagem: por pessoa, somando os trechos
     desenharPax();
     const TX = C.taxasCartao || [4.2, 6.09, 7.01, 7.91, 8.8, 9.67, 12.59, 13.42, 14.25, 15.06, 15.87, 16.66];
     const parc = pix => TX.map((t, i) => { const tot = Math.ceil(pix * (1 + ACR / 100) / (1 - t / 100) * 100) / 100; return `<div><span>${i + 1}x de <b>${reais2(tot / (i + 1))}</b></span><small>total ${reais2(tot)}</small></div>`; }).join("");
     const mostra = () => { if (!fixo) return; const t = totalAgora(); $("p-total").textContent = reais(t); $("p-parc").innerHTML = parc(t);
-      const m = malas(); $("p-bag-tot").textContent = m ? ` · inclui bagagem (${m} mala${m > 1 ? "s" : ""} por pessoa${regs.length > 1 ? ", ida e volta" : ""}): ${reais(valorMalas())}` : ""; };
+      const m = malas(); if (fixo) $("p-bag").value = txtMalas();
+      $("p-bag-tot").textContent = m ? ` · inclui bagagem (${txtMalas().replace(" (por pessoa)", "")}, por pessoa): ${reais(valorMalas())}` : ""; };
     const at = () => { mostra(); desenharPax(); };
     mostra();
     ["p-ad", "p-cr", "p-bb"].forEach(i => $(i).oninput = $(i).onchange = at);
-    if (fixo) $("p-bag").onchange = mostra;
+    if (fixo) document.querySelectorAll(".p-bag-t").forEach(x => x.onchange = mostra);
     // "Achou mais barato? A gente cobre": WhatsApp com os voos escolhidos e o pedido para cobrir o preço
     if ($("p-cobre")) $("p-cobre").onclick = () => {
       const pes = pessoasPag(), tr = of.trechos?.length ? of.trechos.map((t, k) => `${of.trechos.length > 1 ? (k ? "Volta" : "Ida") : "Só ida"} ${dBR(t.dia)}: ${window.nomeCia ? window.nomeCia(t.cias) : t.cias} ${t.voo || ""}, ${t.origem} ${t.sai} -> ${t.destino} ${t.chega || ""}${t.paradas ? ", " + t.paradas + " parada(s)" : ", direto"}`) : [of.resumo || ""];
       const msg = [`Olá, Beci Viagens! Achei mais barato em outro site e gostaria que vocês cobrissem o valor.`, ``, `*${of.origem} -> ${of.destino}*${of.cidade ? " (" + of.cidade + ")" : ""}`, ...tr,
-        `Passageiros: ${pes} ${pes > 1 ? "pessoas" : "pessoa"}${malas() ? " - " + malas() + " mala(s) despachada(s) por pessoa" : ""}`, `Valor no site da Beci: ${reais(totalAgora())} no Pix`, ``,
+        `Passageiros: ${pes} ${pes > 1 ? "pessoas" : "pessoa"}${malas() ? " - Bagagem: " + txtMalas() : ""}`, `Valor no site da Beci: ${reais(totalAgora())} no Pix`, ``,
         `Encontrei por: R$ ____ no site ____ (vou mandar o print)`].join("\n");
       $("p-cobre").href = `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}`;
     };
