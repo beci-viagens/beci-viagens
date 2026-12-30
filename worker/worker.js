@@ -194,7 +194,8 @@ function precoVenda(custo, mercado, env, nParc = 1) {
   const tx = String(env.TAXAS_CARTAO || "").split(",").map(Number).filter(x => x > 0).length == 12 ? String(env.TAXAS_CARTAO).split(",").map(Number) : TAXAS_IP;
   const fat = n => 1 - tx[n - 1] / 100, parcelas = pix => tx.map((_, i) => Math.ceil(pix / fat(i + 1) * 100) / 100);   // total em 1x…12x
   const fim = (pix, extra = {}) => { const p = parcelas(pix); return { preco: pix, parcelas: p, cartao: p[11], ...extra }; };
-  if (!mercado) return fim(teto10(custo * (1 + +(env.MARGEM || 15) / 100)));
+  // Sem preço da companhia: lucro de cada trecho = o maior entre LUCRO_MIN (padrão R$ 50) e MARGEM % do custo (padrão 15%)
+  if (!mercado) return fim(teto10(custo + Math.max(+(env.LUCRO_MIN ?? 50), custo * +(env.MARGEM || 15) / 100)));
   const f = nParc ? fat(nParc) : 1, pisoPix = teto10(custo * (1 + +(env.MARGEM_MIN ?? 10) / 100));
   let pix = piso10((mercado - +(env.ABAIXO_GOOGLE || 30)) * f);   // em nParc vezes: ≥ R$ 30 abaixo da companhia
   // Não dá para ficar abaixo da companhia com lucro: o voo NÃO some; vai com a margem mínima e fica mais para baixo na lista
