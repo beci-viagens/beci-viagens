@@ -790,3 +790,10 @@ body{padding-bottom:120px}
 .modal fieldset.pax input.falta{box-shadow:0 0 0 3px #ffd400!important}
 #sug strong{font-weight:800;color:#2a0d12}
 #sug span{display:block!important}#sug small{display:block}
+/* Botão ⇄ entre "Saindo de" e "Indo para" */
+.pq-form label.pq-de-l{position:relative}
+.pq-troca{position:absolute;left:-24px;top:22px;z-index:3;width:36px;height:36px;border-radius:50%;border:2px solid #fff;background:linear-gradient(135deg,var(--verm),var(--verm2));color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:0 4px 14px rgba(0,0,0,.35);transition:transform .25s}
+.pq-troca svg{width:18px;height:18px}
+.pq-troca:hover{transform:scale(1.08)}.pq-troca.gira{animation:pqgira .35s}
+@keyframes pqgira{from{transform:rotate(0)}to{transform:rotate(180deg)}}
+#pq-or{padding-right:26px}#pq-de{padding-left:24px}

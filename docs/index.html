@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798596855">
+<link rel="stylesheet" href="estilo.css?v=1798597223">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -25,7 +25,7 @@
       <label><input type="radio" name="pq-tipo" value="ida"> Só ida</label>
     </div>
     <label>Saindo de<input id="pq-or" data-aero="1" placeholder="Cidade ou aeroporto" autocomplete="off" required><small id="pq-or-n"></small></label>
-    <label>Indo para<input id="pq-de" data-aero="1" placeholder="Cidade ou aeroporto" autocomplete="off" required><small id="pq-de-n"></small></label>
+    <label class="pq-de-l"><button type="button" class="pq-troca" id="pq-troca" aria-label="Trocar origem e destino" title="Trocar origem e destino"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>Indo para<input id="pq-de" data-aero="1" placeholder="Cidade ou aeroporto" autocomplete="off" required><small id="pq-de-n"></small></label>
     <label>Data da ida<input id="pq-data" type="date" required></label>
     <label id="pq-volta-l">Data da volta<input id="pq-volta" type="date"></label>
     <label class="pq-pax">Pessoas<input id="pq-pax" type="number" min="1" max="9" value="1"></label>
@@ -654,6 +654,11 @@ const PT_CID = { JFK: "Nova York", EWR: "Nova York", LGA: "Nova York", LHR: "Lon
   HAM: "Hamburgo", AMS: "Amsterdã", OSL: "Oslo", ARN: "Estocolmo", HEL: "Helsinque", MAD: "Madri", BCN: "Barcelona", LIS: "Lisboa", SCL: "Santiago",
   LIM: "Lima", BOG: "Bogotá", MVD: "Montevidéu", ASU: "Assunção", CUN: "Cancún", PUJ: "Punta Cana", AUA: "Aruba", CUZ: "Cusco", USH: "Ushuaia", BRC: "Bariloche" };
 const semAc = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// Botão ⇄: troca origem e destino
+$("pq-troca").addEventListener("click", e => { e.preventDefault();
+  const o = $("pq-or"), d = $("pq-de"); [o.value, d.value] = [d.value, o.value];
+  [o, d].forEach(x => { x.dispatchEvent(new Event("input", { bubbles: true })); x.dispatchEvent(new Event("change", { bubbles: true })); });
+  fecharSug?.(); e.currentTarget.classList.remove("gira"); void e.currentTarget.offsetWidth; e.currentTarget.classList.add("gira"); });
 // Sugestões de cidades/aeroportos enquanto digita (lista própria: funciona também no Safari/iPhone)
 const SUG = document.createElement("div"); SUG.id = "sug"; SUG.hidden = true; document.body.appendChild(SUG);
 let sugEl = null, sugI = -1, sugL = [], sugCalar = false, sugVez = 0;
