@@ -369,7 +369,7 @@
       st.insertAdjacentHTML("afterend", `<div class="rc-pagar nao-imprime"><b>Pagar agora</b>
         <div class="rc-bts"><button type="button" class="btn pri" data-pagar="pix">Pix · ${reais(total)}</button>
         <button type="button" class="btn sec" data-pagar="cartao">Cartão de crédito · até ${PAG.maxParcelas || 12}x</button></div>
-        <small>Pagamento seguro pela InfinitePay..</small><p class="erro" id="rc-erro" hidden></p></div>`);
+        <small>Pagamento seguro pela InfinitePay.</small><p class="erro" id="rc-erro" hidden></p></div>`);
       document.querySelectorAll("[data-pagar]").forEach(b => b.onclick = () => pagar(p, total, b));
     }
   }
