@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798604803">
+<link rel="stylesheet" href="estilo.css?v=1798606427">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -469,9 +469,9 @@ function tabLucro(pix, custo, pax = 1) {
   const C = window.BECI || {}, ACR = +(C.acrescimoCartao ?? 6), TX = C.taxasCartao || [];
   const liq = pix * (1 + ACR / 100);   // a taxa da maquininha e os juros das parcelas são do cliente: você recebe o Pix + acréscimo, limpo
   const lin = [["Pix", pix, pix]].concat(TX.map((t, i) => { const tot = Math.ceil(pix * (1 + ACR / 100) / (1 - t / 100) * 100) / 100; return [`${i + 1}x de ${brl2(tot / (i + 1))}`, tot, liq]; }));
-  return `<table class="tab-lu"><thead><tr><th>Pagamento</th><th>Cliente paga</th><th>Você recebe</th><th>Lucro</th></tr></thead><tbody>${lin.map(([r, pg, rec]) => { const lu = (rec - custo) * pax;
-    return `<tr><td>${r}</td><td>${brl2(pg * pax)}</td><td>${brl2(rec * pax)}</td><td class="${lu < 0 ? "neg" : ""}"><b>${brl2(lu)}</b> <small>${Math.round((rec / custo - 1) * 100)}%</small></td></tr>`; }).join("")}</tbody></table>
-    <small>Cartão: a taxa da InfinitePay e os juros das parcelas são repassados ao cliente; você recebe o Pix + ${ACR}% limpo, em qualquer parcelamento${pax > 1 ? ` · valores para ${pax} pessoas` : ""}.</small>`;
+  return `<table class="tab-lu"><thead><tr><th>Pagamento</th><th>Cliente paga</th><th>Seu lucro</th></tr></thead><tbody>${lin.map(([r, pg, rec]) => { const lu = (rec - custo) * pax;
+    return `<tr><td>${r}</td><td>${brl2(pg * pax)}</td><td class="${lu < 0 ? "neg" : ""}"><b>${brl2(lu)}</b> <small>${Math.round((rec / custo - 1) * 100)}%</small></td></tr>`; }).join("")}</tbody></table>
+    <small>Cartão: a taxa da InfinitePay e os juros das parcelas são repassados ao cliente; no cartão você recebe <b>${brl2(liq * pax)}</b> (Pix + ${ACR}%) limpo, em qualquer parcelamento${pax > 1 ? ` · valores para ${pax} pessoas` : ""}.</small>`;
 }
 // Lucro (só o dono): custo em milhas + taxas × venda no Pix, sem precisar finalizar a compra
 const NOME_PROG = { smiles: "Smiles", latampass: "LATAM Pass", tudoazul: "TudoAzul", azul: "TudoAzul" };

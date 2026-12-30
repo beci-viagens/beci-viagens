@@ -845,3 +845,5 @@ body{padding-bottom:120px}
 .mercado-dl{max-height:92vh;overflow:auto}
 .tab-lu th,.total-v .lucro-box .tab-lu th{background:none!important;text-transform:none;letter-spacing:0}
 .tab-lu td small{display:inline!important}
+.tab-lu{table-layout:auto}.tab-lu td,.tab-lu th{white-space:normal}.mk-tab{overflow-x:hidden}
+.mk-tab .tab-lu{font-size:12px}
