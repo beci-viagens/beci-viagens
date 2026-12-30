@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&text=0123456789&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1798602156">
+<link rel="stylesheet" href="estilo.css?v=1798603467">
 <!--artifact-head-end-->
 </head><body>
 <div class="bar"><div class="w">
@@ -389,7 +389,8 @@ const parEscolhido = () => { const a = PQ.ida?.[SEL.ida], b = PQ.volta?.[SEL.vol
 async function precoIdaVolta() {
   const a = PQ.ida?.[SEL.ida], b = PQ.volta?.[SEL.volta], chave = SEL.ida + "|" + SEL.volta; COMBO = null;
   if (!a?.ref || !b?.ref) return;
-  try { const r = await (await fetch(WORKER + "?modo=combo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refs: [a.ref, b.ref] }) })).json();
+  const tk = admin() ? await window.Conta.token().catch(() => null) : null;
+  try { const r = await (await fetch(WORKER + "?modo=combo", { method: "POST", headers: { "Content-Type": "application/json", ...(tk ? { Authorization: "Bearer " + tk } : {}) }, body: JSON.stringify({ refs: [a.ref, b.ref] }) })).json();
     if (r.trechos && chave === SEL.ida + "|" + SEL.volta) { const n = r.trechos, aj = (x, t) => t.ref ? { ...x, ...t } : x;
       COMBO = { chave, ida: aj(a, n[0]), volta: aj(b, n[1]), desc: a.preco + b.preco - (aj(a, n[0]).preco + aj(b, n[1]).preco) }; }
   } catch {}
@@ -412,6 +413,17 @@ function pdfCotacao(pares, iv) {
   window.gerarCotacaoPDF({ iv, pax: PQF.pax, nacional: pares.every(([x]) => ehNac(x)), pix: pares.reduce((a, [x]) => a + x.preco, 0), trechos });
 }
 const urlLogoAbs = c => LOGOS[c].startsWith("data:") ? LOGOS[c] : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(LOGOS[c]);
+// Lucro (só o dono): custo em milhas + taxas × venda no Pix, sem precisar finalizar a compra
+const NOME_PROG = { smiles: "Smiles", latampass: "LATAM Pass", tudoazul: "TudoAzul", azul: "TudoAzul" };
+function lucroHTML(L) {
+  const pax = PQF.pax || 1, ok = L.every(([, x]) => x?.interno);
+  if (!ok) return `<div class="lucro-box"><b>💰 Lucro</b><small>Custo indisponível para este voo (sem milhas na consulta). Atualize o worker se ainda não atualizou.</small></div>`;
+  const lin = L.map(([r, x]) => { const i = x.interno;
+    return `<div class="lu-l"><b>${r}</b><span>${Number(i.milhas).toLocaleString("pt-BR")} mi ${NOME_PROG[i.programa] || esc(i.programa)} × R$ ${String(i.milheiro).replace(".", ",")} + taxas ${brl(i.taxas)}</span><span>custo <b>${brl(i.custo)}</b> · venda <b>${brl(x.preco)}</b> · lucro <b>${brl(x.preco - i.custo)}</b></span></div>`; }).join("");
+  const c = L.reduce((a, [, x]) => a + x.interno.custo, 0), v = L.reduce((a, [, x]) => a + x.preco, 0);
+  return `<div class="lucro-box"><b>💰 Seu lucro</b>${lin}<div class="lu-tot">Custo ${brl(c * pax)} · Venda no Pix ${brl(v * pax)} · <b>Lucro ${brl((v - c) * pax)}</b> (${Math.round((v / c - 1) * 100)}%)${pax > 1 ? ` · ${pax} pessoas` : ""}</div><small>No cartão o cliente paga +${C_ACR()}% (taxa da maquininha), o lucro é o mesmo.</small></div>`;
+}
+const C_ACR = () => (window.BECI || {}).acrescimoCartao ?? 3;
 function barraTotal() {
   const f = PQF; if (!f.iv) return "";
   const [a, b] = parEscolhido();
@@ -419,9 +431,9 @@ function barraTotal() {
   const tot = ((a?.preco || 0) + (b?.preco || 0)) * f.pax, totC = ((a?.cartao || a?.preco || 0) + (b?.cartao || b?.preco || 0)) * f.pax;
   const det = [a && ["Ida", f.data, a], b && ["Volta", f.volta, b]].filter(Boolean).map(([r, d, x]) =>
     `<div class="tv-l"><div class="hr-lg">${logoCia(x.cias)}</div><div><b>${r} ${dataBR(d)} · ${x.sai} → ${chegada(x).replace(/<sup>.*<\/sup>/, "")}</b><small>${nomeCia(x.cias)} ${x.voo || ""} · ${x.origem} → ${x.destino} · ${x.paradas ? x.paradas + " parada(s)" : "direto"}${x.duracao ? " · " + durTxt(x.duracao) : ""}</small></div></div>`).join("");
-  return `<div class="total-v"><div class="tv-det" id="tv-det" hidden>${det}</div><div>${a && b ? "" : `<span>${a ? "Falta escolher a volta" : "Falta escolher a ida"}</span>`}<b>${brl(tot)}</b><small>no Pix · ${f.pax > 1 ? "total para " + f.pax + " pessoas" : "por pessoa"}</small>
+  return `<div class="total-v"><div class="tv-det" id="tv-det" hidden>${det}</div>${admin() ? `<div class="tv-det" id="tv-lucro" hidden>${lucroHTML([a && ["Ida", a], b && ["Volta", b]].filter(Boolean))}</div>` : ""}<div>${a && b ? "" : `<span>${a ? "Falta escolher a volta" : "Falta escolher a ida"}</span>`}<b>${brl(tot)}</b><small>no Pix · ${f.pax > 1 ? "total para " + f.pax + " pessoas" : "por pessoa"}</small>
     <button type="button" class="tv-btn" data-tvdet>Ver detalhes ${a && b ? "dos voos" : "do voo"} ▾</button></div>
-    ${admin() && a && b ? `<button type="button" class="btn pdf-cot" data-pdfiv>📄 PDF da cotação</button>` : ""}<button type="button" class="btn" id="pq-quero"${a && b ? "" : " disabled"}>${window.BeciIcones?.carrinho || ""} Finalizar compra</button></div>`;
+    ${admin() ? `<button type="button" class="btn pdf-cot" data-lucro>💰 Ver lucro</button>` : ""}${admin() && a && b ? `<button type="button" class="btn pdf-cot" data-pdfiv>📄 PDF da cotação</button>` : ""}<button type="button" class="btn" id="pq-quero"${a && b ? "" : " disabled"}>${window.BeciIcones?.carrinho || ""} Finalizar compra</button></div>`;
 }
 // Resultado AO VIVO: cada oferta já é a viagem completa (ida e volta juntas), com preço total real
 function blocoAoVivo(L, f) {
@@ -541,6 +553,10 @@ $("pq-res").addEventListener("click", e => {
     return calendario(k.leg, k.or, k.de, k.data, k.calmes).then(h => { b.outerHTML = h; }); }
   const d = e.target.closest("[data-dia]");
   if (d) { $(d.dataset.leg == "volta" ? "pq-volta" : "pq-data").value = d.dataset.dia; return pesquisar(); }
+  if (e.target.closest("[data-lucro]")) { const el = $("tv-lucro"); if (el) el.hidden = !el.hidden; return; }
+  const lu1 = e.target.closest("[data-lucro1]");
+  if (lu1) { e.stopPropagation(); const card = lu1.closest(".v"), ja = card.querySelector(".lucro-box");
+    if (ja) return ja.remove(); card.insertAdjacentHTML("beforeend", lucroHTML([["Só ida", PQ[lu1.dataset.leg][+lu1.dataset.i]]])); return; }
   if (e.target.closest("[data-pdfiv]")) { const [a, b] = parEscolhido(); return pdfCotacao([[a, PQF.data], [b, PQF.volta]], true); }
   const pdf1 = e.target.closest("[data-pdf1]");
   if (pdf1) { e.stopPropagation(); const x = PQ[pdf1.dataset.leg][+pdf1.dataset.i]; return pdfCotacao([[x, PQF.data]], false); }

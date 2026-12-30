@@ -110,12 +110,13 @@ async function precoCombo(req, env, cors) {
     // ida e volta em programas diferentes: milheiro de baixo + adicional (Smiles 16,50 + 0,50 = 17; LATAM 26 + 1 = 27)
     milh = t => FAIXA_MIL[t.programa] ? FAIXA_MIL[t.programa][2] + (MIL_MISTO[t.programa] || 0) : null;
   }
-  const novo = [];
+  const novo = [], adm = await ehAdmin(req, env).catch(() => false);   // dono logado: devolve também custo e lucro novos
   for (const t of x) {
     const m = milh(t), custo = m ? Math.round(t.milhas / 1000 * m + (t.taxas || 0)) : t.custo;
     if (!m || custo === t.custo || (mesmo && custo > t.custo)) { novo.push({ preco: t.preco, ref: null }); continue; }
     const p = precoVenda(custo, undefined, env);
-    novo.push({ ...p, ref: await cifrar({ ...t, milheiro: m, custo, preco: p.preco }, env) });
+    novo.push({ ...p, ref: await cifrar({ ...t, milheiro: m, custo, preco: p.preco }, env),
+      ...(adm ? { interno: { programa: t.programa, milhas: t.milhas, taxas: t.taxas, milheiro: m, custo, lucro: p.preco - custo } } : {}) });
   }
   return novo.some(n => n.ref) ? json({ trechos: novo }, { ...cors, "Cache-Control": "no-store" }) : json({}, cors);
 }
@@ -161,12 +162,14 @@ const EMITE_POR = {
   AM: ["aeromexico", "flyingblue", "delta"], UX: ["suma", "flyingblue", "delta"], VS: ["virginatlantic", "flyingblue", "delta"],
   EK: ["emirates", "qantas"], EY: ["etihad", "american"], AR: ["delta", "flyingblue", "aeromexico"],
 };
+// Chave pública (anon) do Supabase: a mesma que está no site; usada só para conferir quem está logado
+const SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpoaXV3aWVvanloZm9tem14Y3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1NzE5NTEsImV4cCI6MjExMjE0Nzk1MX0.S4jvnpQs6f5LfhPNgVUc6v_mSLhldi2F4W8V8q9wgUI";
 const ehDono = (req, env) => !!env.DONO_CHAVE && req.headers.get("X-Dono") === env.DONO_CHAVE;
 // Dono logado no site (Supabase, papel admin): vê milhas, programa, taxas, custo e lucro de cada voo
 async function ehAdmin(req, env) {
   const tok = (req.headers.get("Authorization") || "").replace("Bearer ", "");
   if (!tok || !env.SUPABASE_URL) return false;
-  const sb = path => fetch(env.SUPABASE_URL + path, { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: "Bearer " + tok } });
+  const sb = path => fetch(env.SUPABASE_URL + path, { headers: { apikey: env.SUPABASE_ANON_KEY || SB_ANON, Authorization: "Bearer " + tok } });
   const ru = await sb("/auth/v1/user").catch(() => null), user = ru?.ok ? await ru.json() : null;
   const perfil = user ? (await (await sb(`/rest/v1/perfis?select=papel&id=eq.${user.id}`)).json().catch(() => []))[0] : null;
   return perfil?.papel === "admin";
@@ -308,7 +311,7 @@ async function buscaAoVivo(q, env, cors) {
 async function buscaMilhas(req, q, env, cors) {
   // Confere se quem pede é o dono
   const tok = (req.headers.get("Authorization") || "").replace("Bearer ", "");
-  const sb = path => fetch(env.SUPABASE_URL + path, { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: "Bearer " + tok } });
+  const sb = path => fetch(env.SUPABASE_URL + path, { headers: { apikey: env.SUPABASE_ANON_KEY || SB_ANON, Authorization: "Bearer " + tok } });
   const ru = tok ? await sb("/auth/v1/user") : null, user = ru?.ok ? await ru.json() : null;
   const perfil = user ? (await (await sb(`/rest/v1/perfis?select=papel&id=eq.${user.id}`)).json())[0] : null;
   if (perfil?.papel !== "admin") return json({ erro: "Acesso restrito ao dono." }, cors, 403);

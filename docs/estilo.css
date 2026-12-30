@@ -815,3 +815,13 @@ body{padding-bottom:120px}
 .passo input{height:auto!important}.pesq-destaque .passo{height:52px}
 .total-v .btn.pdf-cot{background:rgba(255,255,255,.18)!important;color:#fff!important;border:1px solid rgba(255,255,255,.6);box-shadow:none!important;margin-left:auto}
 .pdf1{display:block;margin-top:6px;background:#f6e9ea;color:#8a1c28;border:0;border-radius:999px;padding:4px 10px;font:700 12px inherit;font-family:inherit;cursor:pointer}
+/* Lucro (dono) */
+.lucro-box{background:#fff;color:#2a0d12;border-radius:12px;padding:10px 12px;display:grid;gap:6px;font-size:13px;text-align:left;width:100%;grid-column:1/-1}
+.lucro-box>b{color:#8a1c28}.lucro-box small{color:#7a5a5e;font-size:11.5px}
+.lu-l{display:grid;gap:1px;border-top:1px solid #f0dfe1;padding-top:6px}.lu-l span{font-size:12.5px}
+.lu-tot{background:#f6e9ea;border-radius:8px;padding:6px 8px}.lu-tot b{color:#1a7f37}
+.total-v .lucro-box,.total-v .lucro-box *{color:#2a0d12!important;font-size:13px!important;font-weight:400}
+.total-v .lucro-box>b,.total-v .lucro-box .lu-l>b{color:#8a1c28!important;font-weight:800}
+.total-v .lucro-box .lu-l span b,.total-v .lucro-box .lu-tot b{font-weight:800}
+.total-v .lucro-box .lu-tot b{color:#1a7f37!important}
+.total-v .lucro-box small{color:#7a5a5e!important;font-size:11.5px!important}
