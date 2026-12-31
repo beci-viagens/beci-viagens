@@ -879,3 +879,4 @@ body{padding-bottom:120px}
 .toast-aviso.av-pago{border-color:#2fbf71}.toast-aviso.av-checkout{border-color:#e0a21c}
 .toast-aviso.sai{opacity:0;transform:translateY(12px)}
 @keyframes avEntra{from{opacity:0;transform:translateY(16px)}}
+.pq-rest .pq-cont{margin:0 0 6px}.pq-rest small{display:block;font-size:13px}

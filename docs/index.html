@@ -512,11 +512,11 @@ function salvaBuscas(ids) { localStorage.setItem("beci_buscas", JSON.stringify({
 function contaBusca(id) { const ids = buscasHoje(); if (ids.includes(id)) return true; if (ids.length >= MAX_BUSCAS) return false; salvaBuscas([...ids, id]); return true; }
 function desfazBusca(id) { salvaBuscas(buscasHoje().filter(x => x != id)); }
 function mostraRestantes() {
-  let el = $("pq-rest"); if (!el) { el = document.createElement("p"); el.id = "pq-rest"; el.className = "pq-rest"; $("pq-form").after(el); }
+  let el = $("pq-rest"); if (!el) { el = document.createElement("div"); el.id = "pq-rest"; el.className = "pq-rest"; $("pq-form").after(el); }
   if (admin()) return el.hidden = true;
   const n = Math.max(0, MAX_BUSCAS - buscasHoje().length); el.hidden = false;
-  el.innerHTML = n ? `🔎 Você tem <b>${n} de ${MAX_BUSCAS}</b> pesquisas ao vivo hoje (ida e volta contam como uma). Depois, cotamos para você pelo WhatsApp.`
-    : `Você já usou as ${MAX_BUSCAS} pesquisas de hoje. Novas cotações pelo WhatsApp, com os dados já preenchidos.`;
+  el.innerHTML = contador() + (n ? `<small>Você ainda tem <b>${n}</b> hoje (ida e volta contam como uma). Depois, cotamos para você pelo WhatsApp.</small>`
+    : `<small>Você já usou as ${MAX_BUSCAS} pesquisas de hoje. Novas cotações pelo WhatsApp, com os dados já preenchidos.</small>`);
 }
 // Link do WhatsApp da Beci com os dados da pesquisa já preenchidos
 function linkCotacao(f) {
