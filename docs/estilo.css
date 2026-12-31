@@ -863,3 +863,19 @@ body{padding-bottom:120px}
 .mercado-dl .mk-info>*,.mercado-dl .mk-tab,.mercado-dl .mk-tab *{max-width:100%!important;box-sizing:border-box}
 .mercado-dl .mk-info{display:flex!important;flex-direction:column;gap:4px}.mercado-dl .mk-info>*{width:auto!important}.mercado-dl details.mk-tab{width:auto!important;display:block}
 .tab-lu{min-width:0!important}
+/* Avisos do dono (sininho) */
+.sino{margin-right:6px}
+.modal.avisos{width:100%;box-sizing:border-box}
+.av-leg{color:var(--creme2,#aaa);font-size:13px;margin:4px 0 12px}
+.av-lista{display:flex;flex-direction:column;gap:8px;max-height:65vh;overflow:auto}
+.av-it{display:flex;gap:12px;padding:11px 13px;border-radius:12px;border:1px solid var(--linha);background:var(--vidro)}
+.av-it.novo{border-color:var(--verm2);box-shadow:0 0 0 1px var(--verm2) inset}
+.av-it small{display:block;opacity:.85;margin-top:2px}
+.av-it .btn{margin-top:6px}
+.av-ic{font-size:22px;line-height:1}
+.av-pago{background:rgba(30,160,90,.12)}
+.av-checkout{background:rgba(220,150,20,.10)}
+.toast-aviso{position:fixed;right:18px;bottom:18px;z-index:9999;max-width:340px;text-align:left;display:flex;flex-direction:column;gap:3px;padding:13px 16px;border-radius:14px;border:1px solid var(--linha);background:#1c0d10;color:#fff;font:14px var(--f-txt,system-ui);box-shadow:0 14px 40px rgba(0,0,0,.45);cursor:pointer;animation:avEntra .35s ease-out;transition:opacity .5s,transform .5s}
+.toast-aviso.av-pago{border-color:#2fbf71}.toast-aviso.av-checkout{border-color:#e0a21c}
+.toast-aviso.sai{opacity:0;transform:translateY(12px)}
+@keyframes avEntra{from{opacity:0;transform:translateY(16px)}}

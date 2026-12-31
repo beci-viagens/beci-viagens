@@ -373,6 +373,46 @@ async function gravarCusto(req, env, cors) {
   return json({ ok: r.ok, ...(r.ok ? {} : { motivo: "gravar " + r.status }) }, cors);
 }
 
+// ---------- Avisos para o dono: carrinho, compra quase concluída e pagamento (e-mail + sininho no Painel) ----------
+// Grava na tabela "avisos" do Supabase (só o dono lê) e manda e-mail pelo Resend para EMAIL_DONO. AVISO_EMAIL_CARRINHO=0 desliga só o e-mail do carrinho.
+async function umaVez(chave, seg) {   // evita aviso repetido (mesmo carrinho/pedido) por "seg" segundos
+  const c = caches.default, k = new Request("https://cache.beci.local/aviso/" + encodeURIComponent(chave));
+  if (await c.match(k)) return false;
+  await c.put(k, new Response("1", { headers: { "Cache-Control": "public, max-age=" + seg } })); return true;
+}
+async function registrarAviso(env, tipo, titulo, detalhe, html) {
+  const sk = env.SUPABASE_SERVICE_KEY, tarefas = [];
+  if (env.SUPABASE_URL && sk) tarefas.push(fetch(`${env.SUPABASE_URL}/rest/v1/avisos`, { method: "POST",
+    headers: { apikey: sk, ...(sk.startsWith("eyJ") ? { Authorization: "Bearer " + sk } : {}), "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ tipo, titulo: titulo.slice(0, 200), detalhe }) }).catch(() => {}));
+  if (env.RESEND_KEY && env.EMAIL_DONO && html && !(tipo == "carrinho" && String(env.AVISO_EMAIL_CARRINHO) === "0"))
+    tarefas.push(fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env.RESEND_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: env.EMAIL_REMETENTE || "Site Beci Viagens <onboarding@resend.dev>", to: [env.EMAIL_DONO], subject: titulo.slice(0, 200), html }) }).catch(() => {}));
+  await Promise.all(tarefas);
+}
+const cartaoAviso = (cab, cor, linhas) => `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:600px">
+  <h2 style="color:${cor};margin:0 0 8px">${cab}</h2><table>${linhas.filter(x => x[1]).map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#777">${k}</td><td><b>${v}</b></td></tr>`).join("")}</table>
+  <p style="color:#999;font-size:12px">Aviso automático do site da Beci Viagens · veja todos no sininho 🔔 do seu Painel.</p></div>`;
+async function avisoCarrinho(req, env, cors) {
+  const b = await req.json().catch(() => ({})), of = b.of || {}, c = b.cliente || {};
+  const iata = x => /^[A-Z]{3}$/.test(x) ? x : "", o = iata(of.origem), d = iata(of.destino);
+  if (!o || !d) return json({ erro: "Aviso inválido." }, cors, 400);
+  const ip = req.headers.get("CF-Connecting-IP") || "?";
+  if (!await umaVez(`car/${ip}/${o}${d}/${of.data}/${of.volta || ""}`, 1800)) return json({ ok: true, repetido: true }, cors);
+  {   // trava abuso: no máximo 12 avisos de carrinho por hora do mesmo IP
+    const c = caches.default, k = new Request(`https://cache.beci.local/aviso/carip/${encodeURIComponent(ip)}/${Math.floor(Date.now() / 3600e3)}`);
+    const n = +(await (await c.match(k))?.text() || 0); if (n >= 12) return json({ ok: true }, cors);
+    await c.put(k, new Response(String(n + 1), { headers: { "Cache-Control": "public, max-age=3600" } }));
+  }
+  const pes = Math.max(1, Math.min(9, +of.pessoas || 1)), valor = +of.valor > 0 && +of.valor < 200000 ? +of.valor * pes : null;
+  const det = { origem: o, destino: d, cidade: h(of.cidade), ida: of.data, volta: of.volta || null, voo: h(of.resumo), pessoas: pes, valor,
+    nome: h(c.nome).slice(0, 80) || null, email: h(c.email).slice(0, 120) || null, telefone: h(c.telefone).slice(0, 30) || null };
+  const titulo = `🛒 Adicionou ao carrinho · ${o}→${d} · ida ${dataBR(of.data)}${valor ? " · " + brl(valor) : ""}`;
+  await registrarAviso(env, "carrinho", titulo, det, cartaoAviso("Alguém adicionou uma viagem ao carrinho", "#7a1730", [
+    ["Viagem", `${o} → ${d}${det.cidade ? " · " + det.cidade : ""}`], ["Datas", `ida ${dataBR(of.data)}${of.volta ? " · volta " + dataBR(of.volta) : " · só ida"}`],
+    ["Voo", det.voo], ["Pessoas", pes], ["Valor no Pix", valor ? brl(valor) : ""], ["Cliente", [det.nome, det.email, det.telefone].filter(Boolean).join(" · ") || "visitante sem login"]]));
+  return json({ ok: true }, cors);
+}
 async function criarPagamento(req, env, cors) {
   if (!env.INFINITEPAY_HANDLE) return json({ erro: "Pagamento ainda não configurado." }, cors, 503);
   const b = await req.json().catch(() => ({}));
@@ -397,6 +437,15 @@ async function criarPagamento(req, env, cors) {
   const j = await r.json().catch(() => ({}));
   const url = j.url || j.link || j.checkout_url || j.data?.url;
   if (!r.ok || !url) return json({ erro: "Não foi possível gerar o pagamento.", ...(env.DEBUG ? { detalhe: j } : {}) }, cors, 502);
+  if (await umaVez("chk/" + b.codigo, 3 * 3600)) {   // compra quase concluída: abriu o pagamento e ainda não pagou
+    const tel = String(b.telefone || "").replace(/\D/g, ""), wa = tel ? (tel.length <= 11 ? "55" : "") + tel : "";
+    await registrarAviso(env, "checkout", `⏳ Quase comprou · ${b.codigo} · ${brl(valor)} no Pix · ${h(b.nome).slice(0, 40)}`,
+      { codigo: b.codigo, valor, metodo, nome: h(b.nome).slice(0, 80), telefone: h(b.telefone).slice(0, 30), email: h(b.email).slice(0, 120), descricao: h(b.descricao) },
+      cartaoAviso(`Compra quase concluída · ${h(b.codigo)}`, "#b26a00", [["Cliente", h(b.nome)], ["Telefone", h(b.telefone)], ["E-mail", h(b.email)],
+        ["Viagem", h(b.descricao)], ["Valor", `${brl(valor)} no Pix${metodo == "cartao" ? " (escolheu cartão)" : ""}`],
+        ["Situação", "Abriu o pagamento e ainda <u>não pagou</u>. Se não chegar o aviso de pago, chame no WhatsApp."],
+        ["WhatsApp", wa ? `<a href="https://wa.me/${wa}">abrir conversa</a>` : ""]]));
+  }
   return json({ url, total: Math.round(total * 100) / 100 }, cors);
 }
 async function verificarPagamento(q, env, cors) {
@@ -429,6 +478,9 @@ async function avisarEmail(req, env, cors) {
   if (env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) await fetch(`${env.SUPABASE_URL}/rest/v1/pedidos?id=eq.${+b.codigo.slice(5)}`, { method: "PATCH",
     headers: { apikey: env.SUPABASE_SERVICE_KEY, ...(env.SUPABASE_SERVICE_KEY.startsWith("eyJ") ? { Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY } : {}), "Content-Type": "application/json", Prefer: "return=minimal" },
     body: JSON.stringify({ status: "pago", pago_valor: pago.valor, pago_metodo: pago.metodo, pago_parcelas: pago.parcelas, pago_em: new Date().toISOString() }) }).catch(() => {});
+  if (await umaVez("pago/" + b.codigo, 86400)) await registrarAviso(env, "pago", `✅ Pago · ${b.codigo} · ${brl(pago.valor)} no ${pago.metodo} · ${of.origem || ""}→${of.destino || ""}`,
+    { codigo: b.codigo, valor: pago.valor, metodo: pago.metodo, parcelas: pago.parcelas, origem: h(of.origem), destino: h(of.destino), ida: p.data_ida, volta: p.data_volta, nome: h(p.nome), telefone: h(p.telefone) }, null);   // o e-mail completo sai logo abaixo
+  else return json({ ok: true, repetido: true }, cors);
   if (!env.RESEND_KEY || !env.EMAIL_DONO) return json({ ok: true, email: false }, cors);
   const pax = (Array.isArray(p.passageiros) ? p.passageiros : []).slice(0, 20);
   const rota = `${h(of.origem)} → ${h(of.destino)}`;
@@ -463,6 +515,7 @@ export default {
       if (modo === "custo" && req.method === "POST") return await gravarCusto(req, env, cors);
       if (modo === "combo" && req.method === "POST") return await precoCombo(req, env, cors);
       if (modo === "email" && req.method === "POST") return await avisarEmail(req, env, cors);
+      if (modo === "aviso" && req.method === "POST") return await avisoCarrinho(req, env, cors);
       if (modo === "dono") return await infoDono(req, env, cors);
       if (modo === "verificar") return await verificarPagamento(q, env, cors);
       return modo === "aovivo" ? await buscaAoVivo(q, env, cors) : modo === "publico" ? await buscaPublica(q, env, cors, ehDono(req, env) || await ehAdmin(req, env).catch(() => false), req) : await buscaMilhas(req, q, env, cors);

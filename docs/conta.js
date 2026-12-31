@@ -40,6 +40,8 @@
       async interno() { return (await fetch("interno-demo.json")).json(); },
       async salvarCotacao(id, c) { const d = db(); Object.assign(d.pedidos.find(p => p.id == id), c); gravar(d); },
       async token() { return null; },
+      async avisos() { return ler().avisos || []; },
+      async marcarLidos(ids) { const d = ler(); (d.avisos || []).forEach(a => { if (ids.includes(a.id)) a.lido = true; }); gravar(d); },
     };
   }
   function supa() {
@@ -65,6 +67,8 @@
       async custos() { return ok(await sb.from("pedidos_interno").select("*")); },
       async salvarCotacao(id, c) { ok(await sb.from("pedidos").update(c).eq("id", id)); },
       async token() { return (await sb.auth.getSession()).data.session?.access_token || null; },
+      async avisos() { return ok(await sb.from("avisos").select("*").order("criado_em", { ascending: false }).limit(60)); },
+      async marcarLidos(ids) { if (ids.length) ok(await sb.from("avisos").update({ lido: true }).in("id", ids)); },
     };
   }
   // Com Supabase configurado nunca cai no modo demonstração (senão a conta ficaria só no navegador)
@@ -79,7 +83,8 @@
     eu = await API.usuario().catch(() => null);
     const qtd = carLer().length;
     const carrinho = eu?.papel != "admin" ? `<button type="button" class="carrinho" id="car-btn" title="Carrinho" aria-label="Carrinho${qtd ? ", " + qtd + " item(ns)" : ""}">${qtd ? `<span class="car-n">${qtd}</span>` : ""}<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 11.4a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6"/></svg></button>` : "";
-    $("conta").innerHTML = carrinho + (eu
+    const sino = eu?.papel == "admin" ? `<button type="button" class="carrinho sino" id="sino-btn" title="Avisos" aria-label="Avisos"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>` : "";
+    $("conta").innerHTML = sino + carrinho + (eu
       ? `<div class="perfil"><button class="conta-btn" id="perfil-btn" aria-haspopup="menu" aria-expanded="false"><span>${esc((eu.nome || eu.email)[0]).toUpperCase()}</span>${esc((eu.nome || "").split(" ")[0] || "Conta")}${eu.papel == "admin" ? " · Dono" : ""} <small>▾</small></button>
         <div class="perfil-menu" id="perfil-menu" role="menu" hidden>${eu.papel != "admin" ? `<button type="button" id="meus-ped" role="menuitem">Meus pedidos</button>` : ""}<button type="button" id="sair" role="menuitem">Sair</button></div></div>`
       : `<button class="btn pri mini" id="entrar">Entrar</button>`);
@@ -88,6 +93,7 @@
     window.INT = eu?.papel == "admin" ? await API.interno().catch(() => null) : null;
     window.dispatchEvent(new Event("conta"));
     $("car-btn") && ($("car-btn").onclick = abrirCarrinho);
+    if ($("sino-btn")) { $("sino-btn").onclick = abrirAvisos; vigiarAvisos(); } else pararAvisos();
     if (eu) { const m = $("perfil-menu"), b = $("perfil-btn");
       b.onclick = e => { e.stopPropagation(); m.hidden = !m.hidden; b.setAttribute("aria-expanded", !m.hidden); };
       m.onclick = () => { m.hidden = true; };
@@ -110,6 +116,52 @@
   function carAdd(of) {
     const id = [of.origem, of.destino, of.data, of.volta || "", of.resumo].join("|"), L = carLer().filter(x => x.id != id);
     carSalvar([...L, { id, of, em: Date.now() }]);
+    if (WK && eu?.papel != "admin") fetch(WK + "?modo=aviso", { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+      body: JSON.stringify({ of: { origem: of.origem, destino: of.destino, cidade: of.cidade, data: of.data, volta: of.volta, resumo: of.resumo, valor: of.valor, pessoas: of.pessoas },
+        cliente: eu ? { nome: eu.nome, email: eu.email, telefone: eu.telefone } : null }) }).catch(() => {});
+  }
+  // ---------- Avisos do dono (sininho): carrinho, compra quase concluída e pagamento ----------
+  let AV = [], avTimer = null, avVistos = null;
+  const AV_ICO = { carrinho: "🛒", checkout: "⏳", pago: "✅" }, AV_NOME = { carrinho: "Adicionou ao carrinho", checkout: "Quase comprou", pago: "Pagamento confirmado" };
+  function pararAvisos() { clearInterval(avTimer); avTimer = null; avVistos = null; }
+  function vigiarAvisos() { if (avTimer) return; carregarAvisos(); avTimer = setInterval(carregarAvisos, 45000); }
+  async function carregarAvisos() {
+    if (!API.avisos) return; AV = await API.avisos().catch(() => AV);
+    const b = $("sino-btn"); if (!b) return;
+    const n = AV.filter(a => !a.lido).length; let s = b.querySelector(".car-n");
+    if (n) { if (!s) { s = document.createElement("span"); s.className = "car-n"; b.prepend(s); } s.textContent = n > 99 ? "99+" : n; } else s?.remove();
+    b.setAttribute("aria-label", `Avisos${n ? ", " + n + " novo(s)" : ""}`);
+    const novos = avVistos ? AV.filter(a => !avVistos.has(a.id) && !a.lido) : [];
+    avVistos = new Set(AV.map(a => a.id));
+    for (const a of novos.slice(0, 3).reverse()) {
+      toastAviso(a);
+      try { if (Notification.permission == "granted") new Notification("Beci Viagens · " + AV_NOME[a.tipo], { body: a.titulo, icon: "logo.png" }); } catch (e) {}
+    }
+  }
+  function toastAviso(a) {
+    const t = document.createElement("button"); t.type = "button"; t.className = "toast-aviso av-" + a.tipo;
+    t.innerHTML = `<b>${AV_ICO[a.tipo] || "🔔"} ${AV_NOME[a.tipo] || "Aviso"}</b><span>${esc(a.titulo.replace(/^\S+\s/, ""))}</span>`;
+    t.onclick = () => { t.remove(); abrirAvisos(); };
+    document.body.append(t); setTimeout(() => t.classList.add("sai"), 9000); setTimeout(() => t.remove(), 9600);
+  }
+  async function abrirAvisos() {
+    try { if (window.Notification && Notification.permission == "default") Notification.requestPermission(); } catch (e) {}
+    await carregarAvisos();
+    const quando = d => { const m = Math.round((Date.now() - new Date(d)) / 60000);
+      return m < 1 ? "agora" : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
+    const linha = a => { const d = a.detalhe || {}, tel = String(d.telefone || "").replace(/\D/g, ""), wa = tel ? (tel.length <= 11 ? "55" : "") + tel : "";
+      const info = a.tipo == "carrinho" ? [`${esc(d.origem)} → ${esc(d.destino)}${d.cidade ? " · " + esc(d.cidade) : ""}`, `ida ${dBR(d.ida)}${d.volta ? " · volta " + dBR(d.volta) : " · só ida"} · ${d.pessoas || 1} pessoa(s)`,
+          d.valor ? reais(d.valor) + " no Pix" : "", [d.nome, d.email].filter(Boolean).map(esc).join(" · ") || "visitante sem login"]
+        : a.tipo == "checkout" ? [esc(d.descricao), `${reais2(d.valor)} no Pix${d.metodo == "cartao" ? " · escolheu cartão" : ""}`, [d.nome, d.telefone, d.email].filter(Boolean).map(esc).join(" · ")]
+        : [`${esc(d.codigo)} · ${esc(d.origem)} → ${esc(d.destino)} · ida ${dBR(d.ida)}`, `${reais2(d.valor)} no ${esc(d.metodo)}${d.parcelas > 1 ? " em " + d.parcelas + "x" : ""}`, [d.nome, d.telefone].filter(Boolean).map(esc).join(" · ")];
+      return `<div class="av-it av-${a.tipo}${a.lido ? "" : " novo"}"><div class="av-ic">${AV_ICO[a.tipo] || "🔔"}</div><div><b>${AV_NOME[a.tipo]}</b> <small>${quando(a.criado_em)}</small>
+        ${info.filter(Boolean).map(x => `<small>${x}</small>`).join("")}${wa && a.tipo != "carrinho" ? `<a class="btn sec mini wa" href="https://wa.me/${wa}" target="_blank" rel="noopener">${ICO_WA} WhatsApp</a>` : ""}</div></div>`; };
+    $("dlg").innerHTML = `<div class="modal avisos"><button type="button" class="x" aria-label="Fechar">×</button><div class="eyebrow">Avisos</div>
+      <h3>Movimento no site</h3><p class="av-leg">🛒 carrinho · ⏳ abriu o pagamento e não pagou · ✅ pago. Também chegam no seu e-mail.</p>
+      <div class="av-lista">${AV.length ? AV.map(linha).join("") : '<p class="car-vazio">Nenhum aviso ainda.</p>'}</div></div>`;
+    abrirDlg();
+    const ids = AV.filter(a => !a.lido).map(a => a.id);
+    if (ids.length) { await API.marcarLidos(ids).catch(() => {}); AV.forEach(a => a.lido = true); $("sino-btn")?.querySelector(".car-n")?.remove(); }
   }
   const ICO_MALA = '<svg class="ico-campo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="2.5"/><path d="M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7M8.5 7v13M15.5 7v13"/></svg>';
 const ICO_PIX = '<svg class="ico-pag" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.283 18.36a3.505 3.505 0 0 0 2.493-1.032l3.6-3.6a.684.684 0 0 1 .946 0l3.613 3.613a3.504 3.504 0 0 0 2.493 1.032h.71l-4.56 4.56a3.647 3.647 0 0 1-5.156 0L4.85 18.36ZM18.428 5.627a3.505 3.505 0 0 0-2.493 1.032l-3.613 3.614a.67.67 0 0 1-.946 0l-3.6-3.6A3.505 3.505 0 0 0 5.283 5.64h-.434l4.573-4.572a3.646 3.646 0 0 1 5.156 0l4.559 4.559ZM1.068 9.422 3.79 6.699h1.492a2.483 2.483 0 0 1 1.744.722l3.6 3.6a1.73 1.73 0 0 0 2.443 0l3.614-3.613a2.482 2.482 0 0 1 1.744-.723h1.767l2.737 2.737a3.646 3.646 0 0 1 0 5.156l-2.736 2.736h-1.768a2.482 2.482 0 0 1-1.744-.722l-3.613-3.613a1.77 1.77 0 0 0-2.444 0l-3.6 3.6a2.483 2.483 0 0 1-1.744.722H3.791l-2.723-2.723a3.646 3.646 0 0 1 0-5.156"/></svg>', ICO_CARTAO = '<svg class="ico-pag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg>';
